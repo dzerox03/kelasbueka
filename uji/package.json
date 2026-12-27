@@ -1,0 +1,12 @@
+{
+  "name": "uji-kelas-bu-eka",
+  "private": true,
+  "description": "Uji otomatis Kelas Bu Eka. Lihat BACA.md.",
+  "scripts": { "test": "node hilang.js && node uji.js" },
+  "dependencies": {
+    "@supabase/supabase-js": "2.119.2",
+    "pg": "8.22.0",
+    "playwright": "1.63.0",
+    "xlsx": "0.18.5"
+  }
+}

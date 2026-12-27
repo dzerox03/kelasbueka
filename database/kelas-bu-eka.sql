@@ -2034,32 +2034,137 @@ end $$;
 -- ---------------------------------------------------------------------
 --  Cadangan (backup): dipanggil Apps Script dengan kunci rahasia
 -- ---------------------------------------------------------------------
+-- Google Sheet memuat paling banyak 50.000 huruf per sel, dan Excel 32.767. Isi yang lebih panjang dilanjutkan
+-- di kolom berikutnya: "info", "info (lanjutan 2)", dan seterusnya. Semua baris mendapat kolom yang sama.
+create or replace function public._bagi_sel(p jsonb)
+returns jsonb language plpgsql immutable set search_path = public as $$
+declare k record;
+begin
+  for k in select e.key, ((max(length(e.value)) + 29999) / 30000)::int as n from jsonb_array_elements(p) r cross join lateral jsonb_each_text(r) e
+            group by e.key having max(length(e.value)) > 30000 loop
+    select jsonb_agg((r - k.key) || (select jsonb_object_agg(k.key || case when i = 1 then '' else ' (lanjutan ' || i || ')' end,
+             coalesce(substr(r->>k.key, (i - 1) * 30000 + 1, 30000), '')) from generate_series(1, k.n) i) order by o)
+      into p from jsonb_array_elements(p) with ordinality z(r, o);
+  end loop;
+  return p;
+end $$;
+
+-- Tabel yang bisa dikembalikan dari cadangan, beserta syarat bahwa baris x milik guru $1 dan induknya masih ada.
+create or replace function public._syarat_pulih(p_tabel text)
+returns text language plpgsql immutable set search_path = public as $$
+declare
+  kls text := 'exists (select 1 from public.kelas k where k.id = x.id_kelas and k.id_guru = $1)';
+  sis text := 'exists (select 1 from public.siswa s join public.kelas k on k.id = s.id_kelas where s.id = x.id_siswa and k.id_guru = $1)';
+  tgs text := 'exists (select 1 from public.tugas t join public.kelas k on k.id = t.id_kelas where t.id = x.id_tugas and k.id_guru = $1)';
+begin
+  return case
+    when p_tabel = 'kelas' then 'x.id_guru = $1 and (x.induk is null or exists (select 1 from public.kelas k where k.id = x.induk and k.id_guru = $1))'
+    when p_tabel in ('siswa', 'pertemuan', 'jadwal', 'pengumuman', 'soal_game', 'rekap_manual', 'wali_kelas', 'wali_harian') then kls
+    when p_tabel in ('absen', 'sikap', 'riwayat_kelas', 'wali_catatan') then kls || ' and ' || sis
+    when p_tabel = 'tugas' then kls || ' and (x.remedial_dari is null or exists (select 1 from public.tugas t join public.kelas k on k.id = t.id_kelas where t.id = x.remedial_dari and k.id_guru = $1))'
+    when p_tabel = 'soal' then tgs
+    when p_tabel in ('kumpul', 'kuis_susulan', 'kuis_mulai', 'kirim_ulang') then tgs || ' and ' || sis
+    when p_tabel in ('skor_game', 'lab_kerja', 'wali_biodata') then sis
+    when p_tabel = 'deskripsi_rapor' then sis || ' and (x.id_mapel is null or exists (select 1 from public.kelas k where k.id = x.id_mapel and k.id_guru = $1))'
+    when p_tabel = 'tanya' then kls || ' and ' || sis || ' and (x.id_tugas is null or ' || tgs || ') and (x.id_materi is null or exists (select 1 from public.materi m where m.id = x.id_materi and m.id_guru = $1))'
+    when p_tabel = 'tanya_balas' then 'exists (select 1 from public.tanya q join public.kelas k on k.id = q.id_kelas where q.id = x.id_tanya and k.id_guru = $1)'
+    when p_tabel = 'materi_isi' then 'exists (select 1 from public.materi m where m.id = x.id_materi and m.id_guru = $1)'
+    when p_tabel in ('materi', 'bank_soal', 'kisi', 'perangkat_ajar', 'tukin', 'gambar_soal', 'materi_gambar') then 'x.id_guru = $1'
+  end;
+end $$;
+
+-- Data milik guru ini untuk lembar "pemulihan" di unduhan Excel, sebagian demi sebagian. Kata sandi siswa tidak ikut.
+create or replace function public.cadangan_tabel(p_token text, p_tabel text, p_mulai int default 0)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); v_syarat text := public._syarat_pulih(p_tabel); v_urut text; v jsonb;
+begin
+  perform public._tolak_demo(s);
+  if v_syarat is null then raise exception 'Tabel tidak dikenal.'; end if;
+  select string_agg(format('x.%I', a.attname), ', ') into v_urut from pg_index i join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+   where i.indrelid = format('public.%I', p_tabel)::regclass and i.indisprimary;
+  execute format('select coalesce(jsonb_agg(to_jsonb(z) - ''hash''), ''[]''::jsonb) from (select x.* from public.%I x where %s order by %s offset $2 limit $3) z',
+    p_tabel, v_syarat, coalesce(v_urut, 'x::text')) into v
+    using s.id_user, greatest(coalesce(p_mulai, 0), 0), case when p_tabel in ('gambar_soal', 'materi_gambar', 'materi_isi') then 20 else 1000 end;
+  return v;
+end $$;
+
+-- Dari daftar id per tabel, mana yang sekarang tidak ada lagi. "nis" = NISN yang belum terdaftar.
+create or replace function public.cek_pulih(p_token text, p_id jsonb)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); r record; v jsonb; hasil jsonb := '{}'::jsonb;
+begin
+  perform public._tolak_demo(s);
+  for r in select e.key, e.value from jsonb_each(p_id) e loop
+    if r.key = 'nis' then
+      select coalesce(jsonb_agg(z), '[]'::jsonb) into v from jsonb_array_elements_text(r.value) z where not exists (select 1 from public.siswa x where x.nis = z);
+    elsif r.key in ('kelas', 'siswa', 'tugas', 'materi', 'pertemuan', 'jadwal', 'pengumuman', 'sikap', 'wali_catatan', 'kisi', 'perangkat_ajar', 'bank_soal', 'tanya') then
+      execute format('select coalesce(jsonb_agg(z), ''[]''::jsonb) from jsonb_array_elements_text($1) z where not exists (select 1 from public.%I x where x.id = z::uuid)', r.key) into v using r.value;
+    else raise exception 'Tabel tidak dikenal.';
+    end if;
+    hasil := hasil || jsonb_build_object(r.key, v);
+  end loop;
+  return hasil;
+end $$;
+
+-- Mengembalikan baris yang hilang. Yang masih ada di database tidak pernah ditimpa, dan baris yang bukan milik guru ini dilewati.
+-- peta = id siswa lama -> id sekarang, untuk siswa yang sudah didaftarkan lagi dengan NISN yang sama.
+create or replace function public.pulihkan_tabel(p_token text, p_tabel text, p_baris jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); v_syarat text := public._syarat_pulih(p_tabel); v_kolom text; n int; peta jsonb := '{}'::jsonb;
+begin
+  perform public._tolak_demo(s);
+  if v_syarat is null then raise exception 'Tabel tidak dikenal.'; end if;
+  if jsonb_typeof(p_baris) is distinct from 'array' or jsonb_array_length(p_baris) > 1000 then raise exception 'Data tidak valid.'; end if;
+  if jsonb_array_length(p_baris) = 0 then return jsonb_build_object('masuk', 0, 'peta', peta); end if;
+  if p_tabel = 'siswa' then
+    select coalesce(jsonb_object_agg(r->>'id', x.id), '{}'::jsonb) into peta from jsonb_array_elements(p_baris) r
+      join public.siswa x on x.nis = r->>'nis' and x.id::text <> r->>'id' join public.kelas k on k.id = x.id_kelas where k.id_guru = s.id_user;
+    -- tanpa kata sandi lama, sandinya kembali ke NISN dan wajib diganti
+    select jsonb_agg(case when coalesce(r->>'hash', '') ~ '^\$2[abxy]\$\d\d\$.{53}$' then r
+             when exists (select 1 from public.siswa x where x.nis = r->>'nis' or x.id::text = r->>'id') then r || '{"hash": "-"}'::jsonb
+             else r || jsonb_build_object('hash', public._hash(r->>'nis'), 'wajib_ganti', true) end)
+      into p_baris from jsonb_array_elements(p_baris) r;
+  elsif p_tabel = 'kumpul' then
+    select jsonb_agg(case when exists (select 1 from public.siswa x where x.id::text = r->>'oleh') then r else r || '{"oleh": null}'::jsonb end) into p_baris from jsonb_array_elements(p_baris) r;
+  elsif p_tabel = 'wali_kelas' and exists (select 1 from public.wali_kelas w join public.kelas k on k.id = w.id_kelas where k.id_guru = s.id_user and w.aktif) then
+    select jsonb_agg(r || '{"aktif": false}'::jsonb) into p_baris from jsonb_array_elements(p_baris) r;
+  end if;
+  -- hanya kolom yang ada di cadangan; kolom yang dibuat sesudahnya memakai nilai bawaan
+  select string_agg(format('%I', a.attname), ', ') into v_kolom from pg_attribute a
+   where a.attrelid = format('public.%I', p_tabel)::regclass and a.attnum > 0 and not a.attisdropped and p_baris->0 ? a.attname::text;
+  execute format('insert into public.%1$I (%2$s) select %2$s from jsonb_populate_recordset(null::public.%1$I, $2) x where %3$s on conflict do nothing', p_tabel, v_kolom, v_syarat)
+    using s.id_user, p_baris;
+  get diagnostics n = row_count;
+  return jsonb_build_object('masuk', n, 'peta', peta);
+end $$;
+
+-- Cadangan mingguan, dipanggil Apps Script dengan kunci rahasia: satu lembar per tabel untuk dibaca, ditambah lembar
+-- "pemulihan" yang dibaca aplikasi. Isinya diawali "~" supaya Google Sheet tidak mengubah angka dan tanggal.
 -- pelanggaran dan pelanggaran_jenis hanya ada bila filenya pernah dijalankan
 create or replace function public.ekspor_semua()
 returns jsonb language plpgsql stable security definer set search_path = public as $$
-declare v jsonb := '{}'::jsonb; isi jsonb; n text;
+declare v jsonb := '{}'::jsonb; isi jsonb; semua jsonb := '[]'::jsonb; n text;
 begin
   foreach n in array array['guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen',
     'jadwal', 'pengumuman', 'materi', 'sikap', 'skor_game', 'soal_game', 'wali_kelas', 'wali_biodata',
-    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'pelanggaran',
-    'pelanggaran_jenis'] loop
+    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'materi_isi', 'pelanggaran',
+    'pelanggaran_jenis', 'gambar_soal', 'materi_gambar'] loop
     continue when to_regclass('public.' || n) is null;
-    execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', n) into isi;
-    v := v || jsonb_build_object(n, isi);
+    if n not in ('gambar_soal', 'materi_gambar') then -- gambar hanya ada di lembar pemulihan
+      execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', n) into isi;
+      v := v || jsonb_build_object(n, public._bagi_sel(isi));
+    end if;
+    if n = 'guru' then
+      select coalesce(jsonb_agg(jsonb_build_object('tabel', n, 'nomor', z.o, 'bagian', 1, 'isi', '~' || jsonb_build_object('id', z.id, 'username', z.username)::text)), '[]'::jsonb)
+        into isi from (select g.id, g.username, row_number() over () o from public.guru g) z;
+      semua := semua || isi;
+    elsif public._syarat_pulih(n) is not null then
+      execute format('select coalesce(jsonb_agg(jsonb_build_object(''tabel'', %1$L::text, ''nomor'', z.o, ''bagian'', b, ''isi'', ''~'' || substr(z.t, (b - 1) * 30000 + 1, 30000)) order by z.o, b), ''[]''::jsonb)
+        from (select to_jsonb(x)::text t, row_number() over () o from public.%1$I x) z cross join lateral generate_series(1, (length(z.t) + 29999) / 30000) b', n) into isi;
+      semua := semua || isi;
+    end if;
   end loop;
-  -- satu sel Google Sheet memuat paling banyak 50.000 huruf, jadi isi gambar dibagi ke beberapa kolom
-  select coalesce(jsonb_agg(jsonb_build_object('id_guru', x.id_guru, 'id', x.id, 'dibuat', x.dibuat, 'data1', substr(x.data, 1, 45000), 'data2', substr(x.data, 45001, 45000),
-    'data3', substr(x.data, 90001, 45000), 'data4', substr(x.data, 135001, 45000), 'data5', substr(x.data, 180001, 45000))), '[]'::jsonb) into isi from public.gambar_soal x;
-  v := v || jsonb_build_object('gambar_soal', isi);
-  if to_regclass('public.materi_isi') is not null then
-    select coalesce(jsonb_agg(jsonb_build_object('id_guru', x.id_guru, 'id', x.id, 'dibuat', x.dibuat, 'data1', substr(x.data, 1, 45000), 'data2', substr(x.data, 45001, 45000),
-      'data3', substr(x.data, 90001, 45000), 'data4', substr(x.data, 135001, 45000), 'data5', substr(x.data, 180001, 45000))), '[]'::jsonb) into isi from public.materi_gambar x;
-    v := v || jsonb_build_object('materi_gambar', isi);
-    select coalesce(jsonb_agg(jsonb_build_object('id_materi', x.id_materi, 'bagian', b, 'isi', substr(x.isi, (b - 1) * 45000 + 1, 45000), 'info', x.info, 'gambar', x.gambar, 'diubah', x.diubah) order by x.id_materi, b), '[]'::jsonb)
-      into isi from public.materi_isi x cross join lateral generate_series(1, (length(x.isi) + 44999) / 45000) b;
-    v := v || jsonb_build_object('materi_isi', isi);
-  end if;
-  return v;
+  return v || jsonb_build_object('pemulihan', semua);
 end $$;
 -- pembungkus dari file SQL terpisah yang lama, sudah tidak dipakai
 do $$
@@ -3425,7 +3530,7 @@ begin
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
               'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online',
-              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'reset_data_demo', 'reset_demo',
+              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
               'ekspor_semua', 'izin_berkas', 'kumpul_file', 'kumpul_drive')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('izin_berkas', 'kumpul_file', 'kumpul_drive', 'ekspor_semua') then

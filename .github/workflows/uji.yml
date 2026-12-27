@@ -1,0 +1,39 @@
+name: Uji
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  uji:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: --health-cmd pg_isready --health-interval 5s --health-timeout 5s --health-retries 10
+    defaults:
+      run:
+        working-directory: uji
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: uji/package-lock.json
+      - run: npm ci
+      - name: Cari fitur yang tidak sengaja terhapus
+        run: node hilang.js
+        env:
+          DASAR: ${{ github.event_name == 'push' && github.event.before || '' }}
+      - run: npx playwright install --with-deps chromium
+      - name: Uji aplikasi dan database
+        run: node uji.js
