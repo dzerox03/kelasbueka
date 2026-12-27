@@ -127,6 +127,47 @@ const uji = {
     await q('delete from tugas where id = any($1)', [[t.id, l]]);
   },
 
+  async 'detektif patogen: main bersama'() {
+    const nis = [1, 2, 3, 4, 5, 6].map(n => '300000010' + n), sesi = await Promise.all(nis.map(n => rpc('login', { p_peran: 'siswa', p_user: n, p_sandi: 'siswa123' })));
+    const tuan = await buka(...SISWA), p = tuan.p; await ke(p, 'game'); await p.click('.petak:has-text("Detektif Patogen")'); await p.click('text=Buat ruang baru'); await p.waitForSelector('#ptLobi');
+    const kode = (await teks(p, '.pt-kodebesar')).trim(); assert(/^[A-Z0-9]{5}$/.test(kode), kode); assert(/Tunggu 3 pemain lagi/.test(await teks(p)));
+    // teman kedua masuk lewat tautan undangan, sisanya lewat fungsi database
+    const teman = await buka('siswa', nis[1], 'siswa123'), t = teman.p; await t.evaluate(k => { location.hash = '#patogen=' + k; }, kode); await t.waitForSelector('#ptKode'); assert.strictEqual(await t.inputValue('#ptKode'), kode);
+    await t.click('.pt-kode .btn'); await t.waitForSelector('text=memulai permainan');
+    const main_ = [2, 3, 4, 5], aksi = (i, a, d) => rpc('pato_aksi', { p_token: sesi[i].token, p_kode: kode, p_aksi: a, p_data: d || {} }), lihat = i => rpc('pato_sinkron', { p_token: sesi[i].token, p_kode: kode });
+    await assert.rejects(rpc('pato_gabung', { p_token: sesi[2].token, p_kode: 'XXXXX' }), /tidak ditemukan/); for (const i of main_) await rpc('pato_gabung', { p_token: sesi[i].token, p_kode: kode.toLowerCase() });
+    await assert.rejects(aksi(2, 'mulai'), /Hanya pembuat ruang/); await p.click('text=Mulai permainan'); await p.waitForSelector('#ptKanvas'); await t.waitForSelector('#ptKanvas');
+    const semua = async () => Promise.all(sesi.map((_, i) => lihat(i))), id = (await q('select id from pato_ruang where kode = $1', [kode]))[0].id, set = (k, i) => q(`update pato_main set ${k} where id_ruang = $1 and id_siswa = (select id from siswa where nis = $2)`, [id, nis[i]]);
+    let s = await semua(); const peran = s.map(x => x.saya.peran), pato = peran.indexOf('patogen'), det = peran.indexOf('detektif'), sel = peran.map((x, i) => x === 'sel' ? i : -1).filter(i => i >= 0);
+    assert.deepStrictEqual(peran.slice().sort(), ['detektif', 'patogen', 'sel', 'sel', 'sel', 'sel']); s.forEach(x => assert.deepStrictEqual(x.pemain.filter(y => y.p).map(y => y.n), [x.n], 'peran orang lain terkirim'));
+    const no = s.map(x => x.n), korban = sel[0], saksi = sel[1]; await tunggu(p, 300); assert.strictEqual(await p.locator('.pt-tugas').count(), 1);
+    // kuis satu tugas dikerjakan di layar pembuat ruang
+    if (pato !== 0) { await p.click('text="Mulai"'); await p.evaluate(() => { const o = ORGANEL[S.game.st.saya.tugas[0].t]; S.game.p.x = o.x; S.game.p.y = o.y; }); await p.click('.pt-btn.tugas');
+      for (let k = 0; k < 2; k++) { await p.waitForFunction(() => S.game.kuis && S.game.kuis.q); await p.click(`.im-jawab >> nth=${await p.evaluate(() => S.game.kuis.q.b)}`); await tunggu(p, 400); } await p.waitForFunction(() => S.game.st.saya.tugas[0].ok); }
+    await assert.rejects(aksi(pato, 'infeksi', { n: no[korban] }), /Belum siap/); await set("siap = now()", pato); await assert.rejects(aksi(saksi, 'infeksi', { n: no[korban] }), /ditolak/);
+    // letak pemain di layar terus dikirim, jadi patogen didekatkan ke korban
+    const letak = (await lihat(pato)).pemain.find(x => x.n === no[korban]), k = await aksi(pato, 'infeksi', { n: no[korban], ronde: 1, x: letak.x, y: letak.y, di: -1 }); assert.strictEqual(k.mayat.length, 1);
+    assert(!(await lihat(korban)).saya.hidup); const awam = (await lihat(saksi)).pemain.find(x => x.n === no[korban]); assert(awam.h && awam.x === undefined, 'korban diumumkan sebelum rapat');
+    await assert.rejects(aksi(korban, 'lapor', { n: no[korban] }), /ditolak/); await aksi(saksi, 'lapor', { n: no[korban], ronde: 1, x: letak.x, y: letak.y, di: -1 });
+    await p.waitForSelector('.pt-rapat'); await t.waitForSelector('.pt-rapat'); const kasus = (await lihat(saksi)).rapat.kasus;
+    assert.strictEqual((await aksi(saksi, 'diagnosis', { n: kasus })).saya.temuan.length, 1); assert.strictEqual((await aksi(pato, 'diagnosis', { n: kasus })).saya.temuan.length, 0);
+    await assert.rejects(aksi(korban, 'pesan', { isi: 'Hantu' }), /gugur/); await assert.rejects(aksi(saksi, 'suara', { n: 0 }), /Diskusikan dulu/); await aksi(saksi, 'pesan', { isi: '<img src=x onerror=alert(1)> buktinya' });
+    await p.click('.pt-tab [data-t=diskusi]'); await p.waitForSelector('#ptChat >> text=<img src=x'); if (korban !== 0) { await p.fill('#ptPesan', 'Aku di ribosom'); await p.click('.pt-kirim .btn'); await t.waitForFunction(() => /Aku di ribosom/.test(document.querySelector('#ptChat').textContent)); }
+    assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rapat melebar');
+    await q("update pato_ruang set mulai = now() - interval '30 seconds' where id = $1", [id]); for (let i = 0; i < 6; i++) if (i !== korban) await aksi(i, 'suara', { n: i === pato ? no[saksi] : no[pato] });
+    let r = await lihat(saksi); assert.deepStrictEqual([r.fase, r.hasil.n, r.hasil.pato], ['hasil', no[pato], true]); await q('update pato_ruang set sampai = now() where id = $1', [id]);
+    r = await lihat(saksi); assert.deepStrictEqual([r.fase, r.akhir.menang], ['selesai', 'sel']); await p.waitForSelector('text=Peran sebenarnya'); await tunggu(p, 500);
+    const skor = (await q("select terbaik from skor_game g join siswa x on x.id = g.id_siswa where x.nis = $1 and game = 'patogen'", [nis[0]]))[0]; assert.strictEqual(skor.terbaik, (await lihat(0)).saya.skor);
+    // main lagi: semua kuis selesai, dan patogen yang terputus dianggap keluar
+    await p.click('text=Main lagi dengan ruang ini'); await t.waitForSelector('#ptLobi'); await p.click('text=Mulai permainan'); await p.waitForSelector('#ptKanvas'); s = await semua(); const pato2 = s.findIndex(x => x.saya.peran === 'patogen');
+    await q("update pato_main set terakhir = now() - interval '2 minutes' where id_ruang = $1 and peran = 'patogen'", [id]); await q("update pato_main set tugas = '[{\"t\": 0, \"ok\": true}]' where id_ruang = $1 and id_siswa <> (select id from siswa where nis = $2)", [id, nis[(pato2 + 1) % 6]]);
+    const akhir = (pato2 + 1) % 6; for (const x of s[akhir].saya.tugas) { await set('tugas_di = null', akhir); await aksi(akhir, 'tugas', { t: x.t }); } assert.strictEqual((await lihat(akhir)).fase, 'selesai');
+    // guru kelas ini bisa membaca diskusinya, guru lain dan siswa tidak
+    const g = await rpc('login', { p_peran: 'guru', p_user: 'guru', p_sandi: 'guru1234' }), g2 = await rpc('login', { p_peran: 'guru', p_user: 'guru2', p_sandi: 'guru1234' });
+    assert(JSON.stringify(await rpc('pato_guru', { p_token: g.token })).includes('buktinya')); assert.deepStrictEqual(await rpc('pato_guru', { p_token: g2.token }), []); await assert.rejects(rpc('pato_guru', { p_token: sesi[0].token }), /ditolak/);
+    assert.deepStrictEqual([...tuan.galat, ...teman.galat], []); await tuan.tutup(); await teman.tutup();
+  },
+
   async 'konseling dan anekdot'() {
     const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
     await p.click('button.chip:has-text("Konseling")'); await p.waitForSelector('#ctIsi li button'); await p.click('#ctIsi li button >> nth=0');
@@ -207,7 +248,8 @@ const uji = {
 
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
-    const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);
+    // ruang Detektif Patogen (pato_*) hanya sementara dan tidak dicadangkan; skornya ada di skor_game
+    const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai') and relname not like 'pato\\_%'")).map(x => x.n);
     const potret = async (tanpaSandi) => { const h = {}; for (const n of TABEL) h[n] = (await q(`select ${n === 'siswa' && tanpaSandi ? "(to_jsonb(x) - 'hash' - 'wajib_ganti')" : 'to_jsonb(x)'}::text t from ${n} x order by 1`)).map(x => x.t); return h; };
     const f = path.join(os.tmpdir(), 'cadangan-uji.xlsx');
 

@@ -3184,6 +3184,362 @@ begin
 end $$;
 
 -- =====================================================================
+--  Detektif Patogen: game bersama dengan kode ruang
+-- =====================================================================
+-- Hanya data sementara: ruang yang 7 hari tidak dipakai dihapus saat ruang baru dibuat, dan tidak ikut dicadangkan.
+create table if not exists public.pato_ruang (
+  id      uuid primary key default gen_random_uuid(),
+  kode    text not null unique,
+  tuan    uuid not null references public.siswa(id) on delete cascade,  -- pembuat ruang
+  fase    text not null default 'lobi',                                  -- lobi, main, rapat, hasil, selesai
+  ronde   int not null default 0,
+  ke      int not null default 0,                                        -- permainan ke berapa di ruang ini
+  mulai   timestamptz not null default now(),                            -- awal fase ini
+  sampai  timestamptz,                                                   -- akhir fase rapat dan hasil
+  topik   text not null default 'semua',
+  data    jsonb not null default '{}'::jsonb,                            -- rapat, hasil, toksin, akhir
+  dibuat  timestamptz not null default now(),
+  ubah    timestamptz not null default now()
+);
+create table if not exists public.pato_main (
+  id_ruang    uuid not null references public.pato_ruang(id) on delete cascade,
+  id_siswa    uuid not null references public.siswa(id) on delete cascade,
+  nomor       int not null,
+  nama        text not null,
+  peran       text,                                 -- sel, detektif, patogen
+  hidup       boolean not null default true,
+  keluar      boolean not null default false,       -- meninggalkan ruang atau lama tidak terhubung
+  blokir      boolean not null default false,       -- dikeluarkan pembuat ruang
+  terbuka     boolean not null default false,       -- perannya sudah diumumkan
+  x           real not null default 1000,
+  y           real not null default 990,
+  tempat      int not null default -1,              -- nomor organel, -1 = sitoplasma
+  terakhir    timestamptz not null default now(),
+  tugas       jsonb not null default '[]'::jsonb,   -- [{ t: organel, ok }]
+  tugas_di    timestamptz,
+  siap        timestamptz,                          -- patogen: boleh menginfeksi lagi
+  siap_toksin timestamptz,
+  darurat     boolean not null default false,       -- rapat darurat sudah dipakai
+  periksa     int not null default 0,               -- ronde terakhir detektif memeriksa
+  mayat       jsonb,                                -- korban yang belum dilaporkan: { x, y, t, p: { nomor: tempat } }
+  suara       int,                                  -- nomor yang dipilih, 0 = lewati
+  diagnosis   int,
+  temuan      jsonb not null default '[]'::jsonb,
+  skor        int not null default 0,
+  primary key (id_ruang, id_siswa)
+);
+create index if not exists pato_main_siswa_idx on public.pato_main(id_siswa);
+create table if not exists public.pato_chat (
+  id        bigint generated always as identity primary key,
+  id_ruang  uuid not null references public.pato_ruang(id) on delete cascade,
+  id_siswa  uuid not null references public.siswa(id) on delete cascade,
+  nomor     int not null,
+  nama      text not null,
+  ke        int not null,
+  ronde     int not null,
+  isi       text not null,
+  waktu     timestamptz not null default now()
+);
+create index if not exists pato_chat_ruang_idx on public.pato_chat(id_ruang);
+alter table public.pato_ruang enable row level security;
+alter table public.pato_main enable row level security;
+alter table public.pato_chat enable row level security;
+revoke all on public.pato_ruang, public.pato_main, public.pato_chat from public, anon, authenticated;
+
+create or replace function public._pato_ms(t timestamptz)
+returns int language sql stable set search_path = public as $$
+  select greatest(0, floor(extract(epoch from t - clock_timestamp()) * 1000))::int
+$$;
+
+-- Keadaan ruang menurut satu pemain. Peran orang lain hanya ikut terkirim bila memang boleh diketahuinya.
+create or replace function public._pato_lihat(p_ruang uuid, p_siswa uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare r public.pato_ruang; m public.pato_main; v_awas boolean;
+begin
+  select * into r from public.pato_ruang where id = p_ruang;
+  select * into m from public.pato_main where id_ruang = p_ruang and id_siswa = p_siswa;
+  v_awas := not m.hidup or r.fase = 'selesai'; -- yang sudah gugur melihat semua pemain
+  return jsonb_build_object('kode', r.kode, 'fase', r.fase, 'ronde', r.ronde, 'ke', r.ke, 'topik', r.topik, 'n', m.nomor,
+    'jam', floor(extract(epoch from clock_timestamp()) * 1000)::bigint, 'sisa', public._pato_ms(r.sampai),
+    'lewat', floor(extract(epoch from clock_timestamp() - r.mulai) * 1000)::bigint,
+    'tuan', (select p.nomor from public.pato_main p where p.id_ruang = r.id and p.id_siswa = r.tuan),
+    'pemain', (select coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object('n', p.nomor, 'nama', p.nama, 'k', p.keluar or (r.fase = 'lobi' and p.terakhir < now() - interval '20 seconds'), 't', p.tempat,
+        'h', p.hidup or (p.mayat is not null and not v_awas), 's', p.suara is not null,
+        'x', case when p.hidup or v_awas then round(p.x) end, 'y', case when p.hidup or v_awas then round(p.y) end,
+        'p', case when p.nomor = m.nomor or p.terbuka or r.fase = 'selesai' or (m.peran = 'patogen' and p.peran = 'patogen') then p.peran end,
+        'skor', case when r.fase = 'selesai' then p.skor end)) order by p.nomor), '[]'::jsonb)
+      from public.pato_main p where p.id_ruang = r.id and not p.blokir),
+    'mayat', (select coalesce(jsonb_agg(jsonb_build_object('n', p.nomor, 'x', p.mayat->'x', 'y', p.mayat->'y', 't', p.mayat->'t')), '[]'::jsonb)
+      from public.pato_main p where p.id_ruang = r.id and p.mayat is not null),
+    'maju', (select coalesce(round(100.0 * count(*) filter (where (z->>'ok')::boolean) / nullif(count(*), 0)), 0)
+      from public.pato_main p, jsonb_array_elements(p.tugas) z where p.id_ruang = r.id and p.peran <> 'patogen' and (not p.keluar or (z->>'ok')::boolean)),
+    'toksin', public._pato_ms((r.data->>'toksin')::timestamptz),
+    'saya', jsonb_build_object('peran', m.peran, 'hidup', m.hidup, 'tugas', m.tugas, 'siap', public._pato_ms(m.siap), 'siapToksin', public._pato_ms(m.siap_toksin),
+      'darurat', m.darurat, 'periksa', m.periksa = r.ronde, 'temuan', m.temuan, 'suara', m.suara, 'diagnosis', m.diagnosis, 'skor', m.skor),
+    'rapat', case when r.fase in ('rapat', 'hasil') then r.data->'rapat' end,
+    'hasil', case when r.fase = 'hasil' then r.data->'hasil' end,
+    'akhir', case when r.fase = 'selesai' then r.data->'akhir' end,
+    'chat', case when r.fase in ('rapat', 'hasil') then (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'n', c.nomor, 'isi', c.isi) order by c.id), '[]'::jsonb)
+      from (select * from public.pato_chat c where c.id_ruang = r.id and c.ke = r.ke and c.ronde = r.ronde order by c.id desc limit 80) c) end);
+end $$;
+
+-- Pemenang menurut keadaan sekarang, atau null bila permainan masih berlanjut
+create or replace function public._pato_pemenang(p_ruang uuid)
+returns text language plpgsql stable security definer set search_path = public as $$
+declare v_pato int; v_sel int; v_sisa int; v_tugas int;
+begin
+  select count(*) filter (where peran = 'patogen'), count(*) filter (where peran <> 'patogen') into v_pato, v_sel
+    from public.pato_main where id_ruang = p_ruang and hidup and not keluar;
+  select count(*), count(*) filter (where not (z->>'ok')::boolean) into v_tugas, v_sisa
+    from public.pato_main p, jsonb_array_elements(p.tugas) z where p.id_ruang = p_ruang and p.peran <> 'patogen' and not p.keluar;
+  return case when v_pato = 0 then 'sel' when v_pato >= v_sel then 'patogen' when v_tugas > 0 and v_sisa = 0 then 'tugas' end;
+end $$;
+
+create or replace function public._pato_tamat(p_ruang uuid, p_sebab text)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_menang text := case when p_sebab = 'patogen' then 'patogen' else 'sel' end;
+begin
+  update public.pato_ruang set fase = 'selesai', mulai = now(), ubah = now(), sampai = null, data = data || jsonb_build_object('akhir', jsonb_build_object('menang', v_menang, 'sebab', p_sebab)) where id = p_ruang;
+  update public.pato_main set skor = skor + 50 where id_ruang = p_ruang and not keluar and (peran = 'patogen') = (v_menang = 'patogen');
+end $$;
+
+-- Semua pemain kembali mengelilingi inti sel
+create or replace function public._pato_ronde(p_ruang uuid)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  update public.pato_ruang set fase = 'main', ronde = ronde + 1, mulai = now(), ubah = now(), sampai = null, data = data - 'rapat' - 'hasil' - 'toksin' where id = p_ruang;
+  update public.pato_main set x = 1000 + 330 * cos(nomor * 0.5236), y = 740 + 270 * sin(nomor * 0.5236), tempat = -1, mayat = null, suara = null, diagnosis = null,
+    siap = now() + interval '20 seconds', siap_toksin = now() + interval '25 seconds', terakhir = now() where id_ruang = p_ruang and not keluar;
+end $$;
+
+-- Merapikan ruang: pemain yang terputus, waktu yang habis, dan pemenang. Dilewati bila ruang sedang diurus permintaan lain.
+create or replace function public._pato_urus(p_ruang uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare r public.pato_ruang; v_n int; v_top int; v_sama int; v_lewati int; v_menang text; v_pato boolean;
+begin
+  select * into r from public.pato_ruang where id = p_ruang for update skip locked;
+  if not found then return; end if;
+  if r.fase = 'lobi' then delete from public.pato_main where id_ruang = r.id and not blokir and (keluar or terakhir < now() - interval '5 minutes'); -- sempat keluar untuk mengirim undangan
+  else update public.pato_main set keluar = true where id_ruang = r.id and not keluar and terakhir < now() - interval '75 seconds'; end if;
+  if not exists (select 1 from public.pato_main where id_ruang = r.id and id_siswa = r.tuan and not keluar) then
+    update public.pato_ruang set tuan = coalesce((select id_siswa from public.pato_main where id_ruang = r.id and not keluar and not blokir order by nomor limit 1), tuan) where id = r.id;
+  end if;
+  if r.fase = 'rapat' and (r.sampai <= now() or not exists (select 1 from public.pato_main where id_ruang = r.id and hidup and not keluar and suara is null)) then
+    select coalesce(max(c), 0) into v_top from (select count(*) c from public.pato_main where id_ruang = r.id and hidup and suara > 0 group by suara) z;
+    select count(*), min(suara) into v_sama, v_n from (select suara from public.pato_main where id_ruang = r.id and hidup and suara > 0 group by suara having count(*) = v_top) z;
+    select count(*) into v_lewati from public.pato_main where id_ruang = r.id and hidup and suara = 0;
+    if v_top = 0 or v_sama > 1 or v_lewati >= v_top then v_n := null; end if;
+    update public.pato_main set hidup = false, terbuka = true where id_ruang = r.id and nomor = v_n returning peran = 'patogen' into v_pato;
+    update public.pato_main p set skor = p.skor + 20 where p.id_ruang = r.id and p.peran <> 'patogen'
+      and exists (select 1 from public.pato_main q where q.id_ruang = r.id and q.nomor = p.suara and q.peran = 'patogen');
+    update public.pato_ruang set fase = 'hasil', mulai = now(), ubah = now(), sampai = now() + interval '9 seconds', data = data || jsonb_build_object('hasil', jsonb_build_object('n', v_n, 'pato', v_pato, 'seri', v_top > 0 and v_n is null,
+      'suara', (select coalesce(jsonb_agg(jsonb_build_array(nomor, suara) order by nomor), '[]'::jsonb) from public.pato_main where id_ruang = r.id and suara is not null))) where id = r.id;
+  elsif r.fase = 'hasil' and r.sampai <= now() then
+    v_menang := public._pato_pemenang(r.id);
+    if v_menang is null then perform public._pato_ronde(r.id); else perform public._pato_tamat(r.id, v_menang); end if;
+  elsif r.fase = 'main' then
+    v_menang := public._pato_pemenang(r.id);
+    if v_menang is not null then perform public._pato_tamat(r.id, v_menang); end if;
+  end if;
+end $$;
+
+create or replace function public._pato_masuk(p_ruang uuid, p_siswa uuid)
+returns void language plpgsql security definer set search_path = public as $$
+declare v_n int; v_nama text;
+begin
+  update public.pato_main set keluar = true where id_siswa = p_siswa and id_ruang <> p_ruang and not keluar; -- satu siswa hanya di satu ruang
+  select nama into v_nama from public.siswa where id = p_siswa;
+  select min(i) into v_n from generate_series(1, 12) i where not exists (select 1 from public.pato_main where id_ruang = p_ruang and nomor = i and not blokir);
+  if v_n is null then raise exception 'Ruang sudah penuh (12 pemain).'; end if;
+  insert into public.pato_main (id_ruang, id_siswa, nomor, nama) values (p_ruang, p_siswa, v_n, v_nama);
+end $$;
+
+create or replace function public.pato_buat(p_token text, p_topik text default 'semua')
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'siswa'); v_kode text; v_id uuid; huruf text := 'BCDFGHJKMNPQRSTVWXYZ23456789';
+begin
+  perform public._tolak_demo(s);
+  delete from public.pato_ruang where ubah < now() - interval '7 days';
+  if (select count(*) from public.pato_ruang where tuan = s.id_user and dibuat > now() - interval '1 hour') >= 12 then raise exception 'Terlalu banyak ruang dibuat. Coba lagi nanti.'; end if;
+  loop
+    select string_agg(substr(huruf, 1 + floor(random() * length(huruf))::int, 1), '') into v_kode from generate_series(1, 5);
+    insert into public.pato_ruang (kode, tuan, topik) values (v_kode, s.id_user, left(coalesce(p_topik, 'semua'), 12)) on conflict (kode) do nothing returning id into v_id;
+    exit when v_id is not null;
+  end loop;
+  perform public._pato_masuk(v_id, s.id_user);
+  return public._pato_lihat(v_id, s.id_user);
+end $$;
+
+create or replace function public.pato_gabung(p_token text, p_kode text)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'siswa'); r public.pato_ruang; m public.pato_main;
+begin
+  perform public._tolak_demo(s);
+  select * into r from public.pato_ruang where kode = upper(regexp_replace(coalesce(p_kode, ''), '\s', '', 'g')) for update;
+  if not found then raise exception 'Ruang tidak ditemukan. Periksa lagi kodenya.'; end if;
+  select * into m from public.pato_main where id_ruang = r.id and id_siswa = s.id_user;
+  if m.blokir then raise exception 'Kamu dikeluarkan dari ruang ini.'; end if;
+  perform public._pato_urus(r.id);
+  if exists (select 1 from public.pato_main where id_ruang = r.id and id_siswa = s.id_user) then
+    update public.pato_main set keluar = true where id_siswa = s.id_user and id_ruang <> r.id and not keluar;
+    update public.pato_main set keluar = false, terakhir = now() where id_ruang = r.id and id_siswa = s.id_user;
+  elsif r.fase <> 'lobi' then raise exception 'Permainan di ruang ini sudah dimulai. Tunggu sampai selesai, lalu coba lagi.';
+  else perform public._pato_masuk(r.id, s.id_user); perform public._pato_urus(r.id); end if;
+  return public._pato_lihat(r.id, s.id_user);
+end $$;
+
+-- Dipanggil kira-kira sekali sedetik oleh tiap pemain: mengirim letaknya dan menerima keadaan ruang.
+create or replace function public.pato_sinkron(p_token text, p_kode text, p_ronde int default null, p_x real default null, p_y real default null, p_t int default null)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'siswa'); r public.pato_ruang; v_blokir boolean;
+begin
+  select * into r from public.pato_ruang where kode = p_kode;
+  update public.pato_main set terakhir = now(), keluar = false,
+      x = case when r.fase = 'main' and p_ronde = r.ronde then least(2000, greatest(0, coalesce(p_x, x))) else x end,
+      y = case when r.fase = 'main' and p_ronde = r.ronde then least(1500, greatest(0, coalesce(p_y, y))) else y end,
+      tempat = case when r.fase = 'main' and p_ronde = r.ronde then least(8, greatest(-1, coalesce(p_t, tempat))) else tempat end
+    where id_ruang = r.id and id_siswa = s.id_user and not blokir;
+  if not found then raise exception 'PATO_KELUAR'; end if;
+  if r.sampai <= now() or exists (select 1 from public.pato_main where id_ruang = r.id and not blokir
+      and ((not keluar and terakhir < now() - interval '60 seconds') or (keluar and r.fase = 'lobi'))) then perform public._pato_urus(r.id); end if;
+  return public._pato_lihat(r.id, s.id_user);
+end $$;
+
+create or replace function public.pato_aksi(p_token text, p_kode text, p_aksi text, p_data jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'siswa'); r public.pato_ruang; m public.pato_main; q public.pato_main;
+        v_n int := (p_data->>'n')::int; v_t int := (p_data->>'t')::int; v_banyak int; v_kasus int; v_jejak jsonb; v_a int; v_b int; v_isi text;
+begin
+  select * into r from public.pato_ruang where kode = p_kode for update; -- ruang dikunci dulu, supaya dua aksi tidak saling mendahului
+  select * into m from public.pato_main where id_ruang = r.id and id_siswa = s.id_user and not blokir;
+  if not found then raise exception 'PATO_KELUAR'; end if;
+  if p_data ? 'x' and r.fase = 'main' and (p_data->>'ronde')::int = r.ronde then
+    update public.pato_main set x = least(2000, greatest(0, (p_data->>'x')::real)), y = least(1500, greatest(0, (p_data->>'y')::real)), tempat = least(8, greatest(-1, (p_data->>'di')::int)), terakhir = now()
+      where id_ruang = r.id and id_siswa = m.id_siswa returning * into m;
+  end if;
+  select * into q from public.pato_main where id_ruang = r.id and nomor = v_n and not blokir;
+
+  if p_aksi = 'keluar' then
+    update public.pato_main set keluar = true where id_ruang = r.id and id_siswa = m.id_siswa;
+    perform public._pato_urus(r.id);
+    return '{}'::jsonb;
+
+  elsif p_aksi in ('mulai', 'ulang', 'usir', 'topik') then
+    if r.tuan <> s.id_user then raise exception 'Hanya pembuat ruang yang bisa melakukan ini.'; end if;
+    if p_aksi = 'topik' then update public.pato_ruang set topik = left(coalesce(p_data->>'topik', 'semua'), 12) where id = r.id;
+    elsif p_aksi = 'usir' then
+      if r.fase <> 'lobi' or q.id_siswa is null or q.id_siswa = s.id_user then raise exception 'Pemain ini tidak bisa dikeluarkan sekarang.'; end if;
+      update public.pato_main set blokir = true, keluar = true where id_ruang = r.id and id_siswa = q.id_siswa;
+    elsif p_aksi = 'ulang' and r.fase = 'selesai' then
+      update public.pato_ruang set fase = 'lobi', mulai = now(), ubah = now(), data = '{}'::jsonb where id = r.id;
+      perform public._pato_urus(r.id);
+    elsif p_aksi = 'mulai' and r.fase = 'lobi' then
+      delete from public.pato_main where id_ruang = r.id and not blokir and (keluar or terakhir < now() - interval '20 seconds');
+      select count(*) into v_banyak from public.pato_main where id_ruang = r.id and not blokir;
+      if v_banyak < 4 then raise exception 'Perlu minimal 4 pemain.'; end if;
+      with u as (select id_siswa, row_number() over (order by random()) i from public.pato_main where id_ruang = r.id and not blokir)
+      update public.pato_main p set peran = case when u.i <= (case when v_banyak >= 8 then 2 else 1 end) then 'patogen' when u.i = 3 and v_banyak >= 5 then 'detektif' else 'sel' end,
+          hidup = true, terbuka = false, darurat = false, periksa = 0, temuan = '[]'::jsonb, skor = 0, tugas_di = null,
+          tugas = (select jsonb_agg(jsonb_build_object('t', z.t, 'ok', false)) from (select t from generate_series(0, 8) t order by random() + p.nomor * 0 limit 4) z)
+        from u where p.id_ruang = r.id and p.id_siswa = u.id_siswa;
+      update public.pato_ruang set ronde = 0, ke = ke + 1, data = '{}'::jsonb where id = r.id;
+      perform public._pato_ronde(r.id);
+    end if;
+
+  elsif p_aksi = 'tugas' and r.fase = 'main' then -- kuis di organel v_t sudah dijawab benar
+    if m.tugas_di > now() - interval '3 seconds' then raise exception 'Tunggu sebentar.'; end if;
+    if m.peran = 'patogen' then update public.pato_main set tugas_di = now(), siap = siap - interval '5 seconds' where id_ruang = r.id and id_siswa = m.id_siswa;
+    elsif m.tugas @> jsonb_build_array(jsonb_build_object('t', v_t, 'ok', false)) then
+      update public.pato_main set tugas_di = now(), skor = skor + 10,
+        tugas = (select jsonb_agg(case when (z->>'t')::int = v_t then z || '{"ok": true}'::jsonb else z end order by o) from jsonb_array_elements(tugas) with ordinality a(z, o)) where id_ruang = r.id and id_siswa = m.id_siswa;
+    end if;
+    perform public._pato_urus(r.id);
+
+  elsif p_aksi = 'infeksi' and r.fase = 'main' then
+    if m.peran <> 'patogen' or not m.hidup then raise exception 'Akses ditolak.'; end if;
+    if m.siap > now() + interval '500 milliseconds' then raise exception 'Belum siap menginfeksi.'; end if;
+    -- letak korban bisa tertinggal sekitar satu detik, jadi jaraknya diberi kelonggaran
+    if q.id_siswa is null or not q.hidup or q.keluar or q.peran = 'patogen' or sqrt((q.x - m.x) ^ 2 + (q.y - m.y) ^ 2) > 340 then raise exception 'Sasaran sudah menjauh.'; end if;
+    update public.pato_main set hidup = false, mayat = jsonb_build_object('x', round(q.x), 'y', round(q.y), 't', q.tempat, 'w', extract(epoch from now()),
+      'p', (select jsonb_object_agg(p.nomor, p.tempat) from public.pato_main p where p.id_ruang = r.id and p.hidup and not p.keluar and p.nomor <> q.nomor)) where id_ruang = r.id and id_siswa = q.id_siswa;
+    update public.pato_main set siap = now() + interval '30 seconds', skor = skor + 15 where id_ruang = r.id and id_siswa = m.id_siswa;
+    perform public._pato_urus(r.id);
+
+  elsif p_aksi = 'toksin' and r.fase = 'main' then
+    if m.peran <> 'patogen' or not m.hidup then raise exception 'Akses ditolak.'; end if;
+    if m.siap_toksin > now() + interval '500 milliseconds' then raise exception 'Toksin belum siap.'; end if;
+    update public.pato_main set siap_toksin = now() + interval '70 seconds' where id_ruang = r.id and id_siswa = m.id_siswa;
+    update public.pato_ruang set data = data || jsonb_build_object('toksin', now() + interval '20 seconds') where id = r.id;
+
+  elsif p_aksi = 'periksa' and r.fase = 'main' then
+    if m.peran <> 'detektif' or not m.hidup or m.periksa = r.ronde then raise exception 'Pemeriksaan ronde ini sudah dipakai.'; end if;
+    if q.id_siswa is null or not q.hidup or q.nomor = m.nomor or sqrt((q.x - m.x) ^ 2 + (q.y - m.y) ^ 2) > 340 then raise exception 'Sasaran sudah menjauh.'; end if;
+    update public.pato_main set periksa = r.ronde, temuan = temuan || jsonb_build_array(jsonb_build_object('r', r.ronde, 'j', 'antigen', 'n', q.nomor, 'asing', q.peran = 'patogen')) where id_ruang = r.id and id_siswa = m.id_siswa;
+
+  elsif p_aksi in ('lapor', 'darurat') and r.fase = 'main' then
+    if not m.hidup then raise exception 'Akses ditolak.'; end if;
+    if p_aksi = 'lapor' then
+      if q.mayat is null or sqrt(((q.mayat->>'x')::real - m.x) ^ 2 + ((q.mayat->>'y')::real - m.y) ^ 2) > 340 then raise exception 'Korban terlalu jauh.'; end if;
+      v_jejak := q.mayat;
+    else
+      if m.darurat then raise exception 'Kamu sudah memakai rapat daruratmu.'; end if;
+      if r.mulai > now() - interval '15 seconds' then raise exception 'Rapat darurat belum bisa dipanggil.'; end if;
+      select mayat into v_jejak from public.pato_main where id_ruang = r.id and mayat is not null order by (mayat->>'w')::numeric desc limit 1;
+    end if;
+    select k into v_kasus from generate_series(0, 15) k where not coalesce(r.data->'sudah', '[]'::jsonb) @> to_jsonb(k) order by random() limit 1;
+    v_kasus := coalesce(v_kasus, floor(random() * 16)::int);
+    update public.pato_ruang set fase = 'rapat', mulai = now(), ubah = now(), sampai = now() + interval '120 seconds',
+      data = (data - 'toksin') || jsonb_build_object('sudah', coalesce(data->'sudah', '[]'::jsonb) || to_jsonb(v_kasus), 'jejak', v_jejak,
+        'rapat', jsonb_build_object('jenis', p_aksi, 'oleh', m.nomor, 't', v_jejak->'t', 'kasus', v_kasus,
+          'korban', (select coalesce(jsonb_agg(nomor), '[]'::jsonb) from public.pato_main where id_ruang = r.id and mayat is not null),
+          'pilihan', (select jsonb_agg(k order by random()) from (select v_kasus k union all (select k from generate_series(0, 15) k where k <> v_kasus order by random() limit 3)) z))) where id = r.id;
+    update public.pato_main set mayat = null, suara = null, diagnosis = null, terakhir = case when keluar then terakhir else now() end, darurat = darurat or (p_aksi = 'darurat' and nomor = m.nomor) where id_ruang = r.id;
+
+  elsif p_aksi = 'diagnosis' and r.fase = 'rapat' then
+    if m.hidup and m.diagnosis is null and v_n is not null then
+      v_jejak := null;
+      if v_n = (r.data->'rapat'->>'kasus')::int and m.peran <> 'patogen' and jsonb_typeof(r.data->'jejak') = 'object' then
+        select p.nomor, (r.data->'jejak'->'p'->>p.nomor::text)::int into v_banyak, v_a from public.pato_main p
+          where p.id_ruang = r.id and p.hidup and not p.keluar and p.nomor <> m.nomor and r.data->'jejak'->'p' ? p.nomor::text order by random() limit 1;
+        if v_banyak is not null then
+          select t into v_b from generate_series(-1, 8) t where t <> v_a order by random() limit 1;
+          v_jejak := jsonb_build_array(jsonb_build_object('r', r.ronde, 'j', 'jejak', 'n', v_banyak, 'a', least(v_a, v_b), 'b', greatest(v_a, v_b)));
+        end if;
+      end if;
+      update public.pato_main set diagnosis = v_n, skor = skor + case when v_n = (r.data->'rapat'->>'kasus')::int then 10 else 0 end, temuan = temuan || coalesce(v_jejak, '[]'::jsonb) where id_ruang = r.id and id_siswa = m.id_siswa;
+    end if;
+
+  elsif p_aksi = 'suara' and r.fase = 'rapat' then
+    if not m.hidup then raise exception 'Hanya pemain yang masih hidup yang bisa memilih.'; end if;
+    if r.mulai > now() - interval '14 seconds' then raise exception 'Diskusikan dulu buktinya.'; end if;
+    if v_n is null or (v_n <> 0 and (q.id_siswa is null or not q.hidup or q.keluar)) then raise exception 'Pilihan tidak berlaku.'; end if;
+    update public.pato_main set suara = v_n, terakhir = now() where id_ruang = r.id and id_siswa = m.id_siswa and suara is null;
+    perform public._pato_urus(r.id);
+
+  elsif p_aksi = 'pesan' and r.fase in ('rapat', 'hasil') then
+    v_isi := left(btrim(regexp_replace(coalesce(p_data->>'isi', ''), '\s+', ' ', 'g')), 160);
+    if not m.hidup then raise exception 'Pemain yang sudah gugur tidak bisa ikut berdiskusi.'; end if;
+    if v_isi = '' then raise exception 'Tulis pesannya dulu.'; end if;
+    if (select count(*) from public.pato_chat where id_ruang = r.id and id_siswa = m.id_siswa and waktu > now() - interval '10 seconds') >= 6 then raise exception 'Pelan-pelan, beri giliran temanmu.'; end if;
+    insert into public.pato_chat (id_ruang, id_siswa, nomor, nama, ke, ronde, isi) values (r.id, m.id_siswa, m.nomor, m.nama, r.ke, r.ronde, v_isi);
+  end if;
+  return public._pato_lihat(r.id, s.id_user);
+end $$;
+
+-- guru: ruang 7 hari terakhir yang diikuti siswanya, beserta isi diskusinya
+create or replace function public.pato_guru(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('kode', r.kode, 'waktu', public._iso(r.ubah), 'fase', r.fase,
+      'pemain', (select coalesce(jsonb_agg(p.nama order by p.nomor), '[]'::jsonb) from public.pato_main p where p.id_ruang = r.id),
+      'chat', (select coalesce(jsonb_agg(jsonb_build_object('nama', c.nama, 'isi', c.isi, 'ke', c.ke, 'ronde', c.ronde) order by c.id), '[]'::jsonb) from public.pato_chat c where c.id_ruang = r.id)) order by r.ubah desc), '[]'::jsonb)
+    from (select * from public.pato_ruang r where r.ke > 0 and r.ubah > now() - interval '7 days'
+      and exists (select 1 from public.pato_main p join public.siswa x on x.id = p.id_siswa join public.kelas k on k.id = x.id_kelas where p.id_ruang = r.id and k.id_guru = s.id_user)
+      order by r.ubah desc limit 30) r);
+end $$;
+
+-- =====================================================================
 --  Laporan Tukin
 -- =====================================================================
 -- bagian = 'atur' (identitas dan kegiatan rutin) atau bulan 'YYYY-MM' (perubahan kegiatan bulan itu)
@@ -3658,7 +4014,7 @@ begin
   for f in select format('public.%I', c.relname) t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in (
       'guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen', 'jadwal', 'pengumuman', 'materi', 'sikap', 'sesi', 'gagal_login', 'perangkat',
       'skor_game', 'soal_game', 'lab_kerja', 'wali_kelas', 'wali_biodata', 'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'aktif_siswa',
-      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar', 'catatan_siswa') loop
+      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar', 'catatan_siswa', 'pato_ruang', 'pato_main', 'pato_chat') loop
     execute format('alter table %s enable row level security', f.t);
     execute format('revoke all on %s from public, anon, authenticated', f.t);
   end loop;
@@ -3672,7 +4028,7 @@ begin
               'simpan_pengumuman', 'hapus_pengumuman', 'simpan_materi', 'hapus_materi', 'simpan_sikap', 'hapus_sikap',
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
-              'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online',
+              'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online', 'pato_buat', 'pato_gabung', 'pato_sinkron', 'pato_aksi', 'pato_guru',
               'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_catatan_siswa', 'simpan_catatan_siswa', 'hapus_catatan_siswa', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
               'ekspor_semua', 'izin_berkas', 'kumpul_file', 'kumpul_drive')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);

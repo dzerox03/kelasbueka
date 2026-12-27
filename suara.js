@@ -166,6 +166,13 @@ const SUARA = (() => {
         B: { a: '6 7 1 1 6 7 1 1', m: "3' - - 1' 6 - 1' -|2' - - 7 4 - 7 -|1' - - 5 3 - 5 -|1' - - - . . . .|6 - 1' - 3' - - -|7 - 2' - 4' - - -|3' - 1' - 5 - 3 -|1 - - . 1 . . ." }
       },
       iring: [['pizz', '0 2 1 2 0 2 1 2', 1, .2], ['pad', 'x - - -', 0, .1]], bas: ['bas', '0 . 0 0 0 . 1 .', .42], tabuh: [['senar', 'x..ox.ooo..ox.o.', .13], ['gendang', 'x...x...', .34]] },
+    // detektif: bas berjalan dan petikan mengendap, dengan denyut jantung sel
+    patogen: { bpm: 92, k: 4, ayun: .14, dasar: 62, skala: 'dorian', gema: .32, vol: 1, alat: ['vibra', 'pizz', 'marimba'], om: 0, urut: 'ABAB',
+      bag: {
+        A: { a: '1 1 4 1 1 1 5 1', m: "1 . 3 . 5 - . .|4 3 1 . 7, - . .|4 . 6 . 1' - . .|7 6 5 . 3 - . .|1 . 3 . 5 - . b5|4 3 1 . 7, - . .|2 . 4 . 5 - 4 .|1 - - . . . . ." },
+        B: { a: '4 4 1 1 7 7 5 1', m: "6 - . 4 6 . 1' .|7 - 6 - 4 - . .|5 - . 3 5 . 7 .|5 - 3 - 1 - . .|4 . 2 . 7, . 2 .|4 - 5 - 6 - . .|5 . 4 . 3 . 2 .|1 - - . . . . ." }
+      },
+      iring: [['pizz', '0 . 2 . 1 . 2 .', 0, .16], ['pad', 'x - - -', -1, .07]], bas: ['bas', '0 . 1 . 2 . 1 .', .4], tabuh: [['jantung', 'x...x...', .16], ['senar', '..o...o.', .07]] },
     // kalipso dari drum baja, di bawah permukaan air
     ikan: { bpm: 110, k: 4, dasar: 65, skala: 'mayor', gema: .25, vol: 1.15, alat: ['baja', 'marimba', 'vibra'], om: 0, urut: 'ABAB',
       bag: {
