@@ -1053,7 +1053,6 @@ h2+.atur-baris>summary{border-top:0}
 [data-tema=terarium] .pjh{--k1:#064e3b;--k2:#047857;--k3:#34d399;--k4:#d1fae5;--k-tepi:#10966c;--k-tulis:#053d2e;--k-mapel:#05694c;--k-b1:#068a63;--k-b2:#065f46;--k-b3:#033c2c;--k-m1:#f2fdf8;--k-m2:#cdf5e2;--k-m3:#86d3b4;--k-rgb:4,72,54}
 .card.pjh{background:radial-gradient(120% 90px at 50% 0,rgba(255,255,255,.2),transparent),linear-gradient(174deg,var(--k1) 0,var(--k2) 120px,var(--k3) 64%,var(--k4));color:var(--k-tulis);
   box-shadow:inset 0 2px 0 rgba(255,255,255,.4),inset 0 -5px 8px rgba(var(--k-rgb),.16),0 6px 0 var(--k-tepi),0 14px 24px rgba(var(--k-rgb),.32);margin-bottom:24px}
-#kPresensiJurnal,.panggung+.dash{margin-top:60px} /* panggung di atasnya bermargin bawah -44px */
 .pjh .judul-kartu{flex-wrap:wrap}.pjh .judul-kartu,.pjh .judul-kartu svg{color:#fff}.pjh .judul-kartu{text-shadow:0 2px 3px rgba(0,0,0,.35)}
 .pjh .pjh-ket{margin:0;color:#fff}.pjh .pjh-kaki{margin:14px 0 0;color:var(--k-tulis);font-weight:600}
 .pjh-sesi{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:linear-gradient(#fff,var(--k-m1));color:#1d2126;border-radius:18px;padding:14px;margin-top:12px;box-shadow:inset 0 2px 0 #fff,0 4px 0 rgba(var(--k-rgb),.38),0 9px 16px rgba(var(--k-rgb),.24)}
@@ -5751,6 +5750,13 @@ async function gBeranda(){
   main.innerHTML = `
     ${panggung_(esc(S.user.nama.replace(/,.*$/, '')), salamTanggal_(salam), mapel.length ? 'Guru ' + esc(mapel.join(', ')) : 'Guru',
       berikut ? (menit(berikut.selesai) > new Date().getHours() * 60 + new Date().getMinutes() ? `Pukul ${esc(berikut.mulai)} ada kelas ${esc(berikut.kelas)}.` : `Presensi ${esc(berikut.kelas)} hari ini belum dicatat.`) : totalNilai ? `${totalNilai} file menunggu dinilai.` : 'Semua beres hari ini.', tamanGuru_(d.kelas))}
+    <div class="angka3">
+      <button style="background:#fde4f0;color:#9c1f62" onclick="${lompat('bNilai')}"><b data-naik>${totalNilai}</b>file perlu dinilai</button>
+      <button style="background:#e6eaff;color:#2a3a9e" onclick="${lompat('bTenggat')}"><b data-naik>${d.tugasAktif.length}</b>tugas aktif</button>
+      <button style="background:#fff0c4;color:#7a4b00" onclick="${lompat('bPerhatian')}"><b data-naik>${d.perhatian.length}</b>siswa perlu perhatian</button>
+    </div>
+    <div class="pintas">${[['presensi', 'Presensi'], ['tugas', 'Tugas'], ['umum', 'Umumkan'], ['materi', 'Materi']].map(x =>
+      `<button onclick="go('${x[0]}')"><span style="background:${WARNA_TAB[x[0]]}">${ikon(x[0], 28)}</span>${x[1]}</button>`).join('')}</div>
     ${kartuPresensiJurnal_(d.jadwalHariIni, !!(g.jadwal || []).length)}
     <div class="dash">
       <div>
@@ -5808,14 +5814,7 @@ async function gBeranda(){
         </dl>
           <div class="row" style="margin-top:14px"><button class="btn sm" onclick="go('akun')">Ubah</button></div></details>
       </div>
-    </div>
-    <div class="angka3">
-      <button style="background:#fde4f0;color:#9c1f62" onclick="${lompat('bNilai')}"><b data-naik>${totalNilai}</b>file perlu dinilai</button>
-      <button style="background:#e6eaff;color:#2a3a9e" onclick="${lompat('bTenggat')}"><b data-naik>${d.tugasAktif.length}</b>tugas aktif</button>
-      <button style="background:#fff0c4;color:#7a4b00" onclick="${lompat('bPerhatian')}"><b data-naik>${d.perhatian.length}</b>siswa perlu perhatian</button>
-    </div>
-    <div class="pintas">${[['presensi', 'Presensi'], ['tugas', 'Tugas'], ['umum', 'Umumkan'], ['materi', 'Materi']].map(x =>
-      `<button onclick="go('${x[0]}')"><span style="background:${WARNA_TAB[x[0]]}">${ikon(x[0], 28)}</span>${x[1]}</button>`).join('')}</div>`;
+    </div>`;
   hitungNaik_();
   denyutOnline_();
   ingatTukin_();
