@@ -175,6 +175,10 @@ body.uj-aktif #side,body.uj-aktif .top,body.uj-aktif .crumb,body.uj-aktif #navBa
 body.uj-aktif .isi{margin-left:0}
 body.uj-aktif #kuisIsi{user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body.uj-aktif #kuisIsi input,body.uj-aktif #kuisIsi textarea{user-select:text;-webkit-user-select:text}
+body.uj-kabur #kuisIsi{filter:blur(16px)}
+body.uj-aktif .badan{position:relative}
+.uj-cap{position:absolute;inset:0;z-index:1;pointer-events:none;opacity:.16;background-repeat:repeat}
+@media print{body.uj-aktif{display:none!important}}
 .uj-pita{background:#b91c1c;color:#fff;font-weight:800;font-size:14px;text-align:center;padding:8px 12px}
 #ujAwas{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:24px;background:#1e2a5a;color:#fff;text-align:center;overflow:auto}
 #ujAwas.merah{background:#b91c1c}
@@ -1530,7 +1534,7 @@ const KOLOM = {
   Jadwal:    ['id', 'idKelas', 'hari', 'mulai', 'selesai', 'jamKe', 'ruang', 'catatan', 'semester'], // hari 1 = Senin ... 7 = Minggu
   Pengumuman: ['id', 'idKelas', 'judul', 'isi', 'dibuat', 'sematkan'],
   Soal:      ['id', 'idTugas', 'nomor', 'pertanyaan', 'pilihan', 'kunci', 'jenis', 'gambar', 'jawab', 'pasangan'], // lihat JENIS_SOAL
-  Ujian:     ['id', 'idTugas', 'idSiswa', 'mulai', 'keluar', 'detik', 'jawaban', 'terkunci', 'dibuka', 'terakhir'], // pengerjaan kuis mode ujian; dibuka = jumlah keluar saat kuncinya terakhir dibuka guru
+  Ujian:     ['id', 'idTugas', 'idSiswa', 'mulai', 'keluar', 'detik', 'jawaban', 'terkunci', 'dibuka', 'terakhir', 'salin', 'tangkap'], // pengerjaan kuis mode ujian; dibuka = jumlah keluar saat kuncinya terakhir dibuka guru
   Bank:      ['id', 'idGuru', 'topik', 'jenis', 'pertanyaan', 'pilihan', 'kunci', 'jawab', 'gambar', 'tanda'],
   Materi:    ['id', 'idGuru', 'judul', 'deskripsi', 'kelas', 'fileId', 'fileNama', 'fileUrl', 'tautan', 'dibuat', 'kartu'],
   Sikap:     ['id', 'idKelas', 'idSiswa', 'tanggal', 'jenis', 'aspek', 'catatan'],
@@ -2851,6 +2855,7 @@ const JENIS_SOAL = { pg: 'Pilihan ganda', bs: 'Benar / Salah', ganda: 'Pilihan g
 /** Database sudah mengenal bank soal, jenis soal baru, mode ujian, remedial, kelompok, dan rubrik. */
 const adaBaru_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 2);
 const adaMapelLain_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 3); // database sudah mengenal beberapa mapel per kelas
+const adaKunci_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 5); // catatan menyalin/screenshot dan guru bisa mengunci soal siswa
 const adaEsai_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 4); // halaman Buat soal, soal esai, dan ujian terkunci
 function ujian_(t) { return t.jenis === 'kuis' && (+t.durasi > 0 || t.pantau === 'true' || t.pantau === true); }
 function cekDurasi_(v) {
@@ -2863,7 +2868,7 @@ function batasKuis_(t, idSiswa) { const x = susulan_(t.id, idSiswa); return x &&
 function infoUjian_(t, m) {
   if (!m) return null;
   const batas = +new Date(batasKuis_(t, m.idSiswa)), akhir = +t.durasi ? Math.min(batas, +new Date(m.mulai) + t.durasi * 60000) : batas;
-  return { mulai: m.mulai, akhir: new Date(akhir).toISOString(), habis: Date.now() > akhir + 120000, keluar: +m.keluar || 0, detik: +m.detik || 0, terkunci: String(m.terkunci) === 'true', dibuka: +m.dibuka || 0 };
+  return { mulai: m.mulai, akhir: new Date(akhir).toISOString(), habis: Date.now() > akhir + 120000, keluar: +m.keluar || 0, detik: +m.detik || 0, terkunci: String(m.terkunci) === 'true', dibuka: +m.dibuka || 0, salin: +m.salin || 0, tangkap: +m.tangkap || 0 };
 }
 function soalTugas_(idTugas, denganKunci) {
   return ST.rowsMentah('Soal').filter(function (q) { return q.idTugas === idTugas; })
@@ -3074,7 +3079,7 @@ function kirimKuis(token, idTugas, jawaban) {
     const m = mulaiSaya_(idTugas, u.id);
     if (!m) err_('Kuis ini harus dimulai dari tombol Mulai kuis.');
     const x = infoUjian_(t, m);
-    if (x.terkunci && Date.now() < new Date(x.akhir)) err_('Pekerjaanmu terkunci karena keluar dari halaman ujian. Minta gurumu membukanya.');
+    if (x.terkunci && Date.now() < new Date(x.akhir)) err_('Soalmu terkunci. Datangi gurumu untuk membukanya.');
     return Object.assign(simpanKuis_(t, u.id, x.habis || x.terkunci ? json_(m.jawaban, {}) : jawaban, new Date(Math.min(Date.now(), new Date(x.akhir))).toISOString()), x.habis ? { telat: true } : {});
   }
   if (new Date() > new Date(batasKuis_(t, u.id))) err_('Kuis sudah ditutup. Minta izin susulan ke gurumu.');
@@ -3114,10 +3119,21 @@ function pantauUjian(token) {
     const s = ST.rowsMentah('Siswa').find(function (x) { return x.id === m.idSiswa; });
     if (!k || !s || !m.terakhir || Date.now() - new Date(m.terakhir) > 432e5) return;
     const x = infoUjian_(t, m);
-    out.push({ idTugas: t.id, judul: t.judul, kelas: k.nama, idSiswa: s.id, nama: s.nama, keluar: x.keluar, dibuka: x.dibuka, terkunci: x.terkunci, waktu: m.terakhir,
+    out.push({ idTugas: t.id, judul: t.judul, kelas: k.nama, idSiswa: s.id, nama: s.nama, keluar: x.keluar, dibuka: x.dibuka, terkunci: x.terkunci, salin: x.salin, tangkap: x.tangkap, waktu: m.terakhir,
       selesai: Date.now() > new Date(x.akhir) || ST.rowsMentah('Kumpul').some(function (c) { return c.idTugas === t.id && c.idSiswa === s.id && (c.jawaban || c.nilai !== ''); }) });
   });
   return out.sort(function (a, b) { return b.waktu.localeCompare(a.waktu); });
+}
+function catatCurang(token, idTugas, jenis) {
+  const m = mulaiSaya_(idTugas, auth_(token, 'siswa').id); if (!m) return false;
+  ST.update('Ujian', m._row, { [jenis]: (+m[jenis] || 0) + 1, terakhir: new Date().toISOString() });
+  return true;
+}
+function kunciUjian(token, idTugas, idSiswa) {
+  cekTugas_(auth_(token, 'guru'), idTugas);
+  const m = mulaiSaya_(idTugas, idSiswa); if (!m) err_('Siswa ini belum mulai mengerjakan.');
+  ST.update('Ujian', m._row, { terkunci: 'true' });
+  return true;
 }
 function bukaKunci(token, idTugas, idSiswa) {
   cekTugas_(auth_(token, 'guru'), idTugas);
@@ -4358,6 +4374,8 @@ const API = {
   },
   async aturKelompok(t, id, k) { await perluSql_(rpc('atur_kelompok', { p_token: t, p_tugas: id, p_kelompok: k })); basi(); return true; },
   async aturRubrik(t, id, r) { await perluSql_(rpc('atur_rubrik', { p_token: t, p_tugas: id, p_rubrik: r })); basi(); return true; },
+  catatCurang: (t, id, jenis) => rpc('catat_curang', { p_token: t, p_tugas: id, p_jenis: jenis }),
+  async kunciUjian(t, id, siswa) { const r = await rpc('kunci_ujian', { p_token: t, p_tugas: id, p_siswa: siswa }); basi(); return r; },
   pantauUjian: t => rpc('pantau_ujian', { p_token: t }),
   async bukaKunci(t, id, siswa) { const r = await rpc('buka_kunci', { p_token: t, p_tugas: id, p_siswa: siswa }); basi(); return r; },
   async nilaiEsai(t, id, siswa, skor) { await rpc('nilai_esai', { p_token: t, p_tugas: id, p_siswa: siswa, p_skor: skor }); await segarkan_(); return monitor(t, id); },
@@ -5782,11 +5800,13 @@ async function gJadwal(){
 
 /* ================= GURU: Tugas ================= */
 const isianUjian_ = (a, t) => !adaBaru_() ? '' : `<label style="margin-top:0">Batas waktu pengerjaan dalam menit (opsional)<input id="${a}Durasi" type="number" min="1" max="600" inputmode="numeric" value="${t.durasi || ''}" placeholder="Tanpa batas"></label>
-  <label style="margin-top:12px">Bila siswa membuka tab atau aplikasi lain<select id="${a}Pantau">${[['', 'Biarkan saja'], ['0', 'Peringatkan siswa dan guru']].concat(adaEsai_() ? [1, 2, 3, 5].map(n => [String(n), `Peringatkan, lalu kunci setelah ${n} kali keluar`]) : [])
+  <label style="margin-top:12px">Bila siswa membuka tab atau aplikasi lain<select id="${a}Pantau">${[['', 'Biarkan saja'], ['0', 'Peringatkan siswa dan guru']].concat(adaEsai_() ? [1, 2, 3, 5].map(n => [String(n), n === 1 ? 'Langsung kunci soalnya' : `Peringatkan, lalu kunci setelah ${n} kali keluar`]) : [])
     .map(o => `<option value="${o[0]}" ${(t.pantau ? String(t.batasKeluar || 0) : '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
-  <div class="small muted">Dengan batas waktu atau peringatan, soal baru terbuka setelah siswa menekan Mulai. Siswa yang terkunci hanya bisa lanjut setelah Anda membukanya.</div>`;
+  <div class="small muted">Dengan batas waktu atau peringatan, soal baru terbuka setelah siswa menekan Mulai. Siswa yang terkunci hanya bisa lanjut setelah Anda menekan <b>Buka kunci</b>. Menyalin atau mengambil screenshot memunculkan peringatan di layar siswa.</div>`;
+/** Bawaan kuis baru: soal langsung terkunci begitu siswa keluar. Guru bisa mengubahnya. */
+const KETAT = { pantau: true, batasKeluar: 1 };
 const bacaUjian_ = a => { const p = $('#' + a + 'Pantau'); return p ? { durasi: $('#' + a + 'Durasi').value.trim(), pantau: p.value !== '', batasKeluar: +p.value || 0 } : {}; };
-const lencanaUjian_ = t => (t.durasi ? `<span class="badge warn">Waktu ${t.durasi} menit</span>` : '') + (t.pantau ? `<span class="badge warn">${t.batasKeluar ? 'Terkunci setelah ' + t.batasKeluar + '× keluar' : 'Dipantau'}</span>` : '');
+const lencanaUjian_ = t => (t.durasi ? `<span class="badge warn">Waktu ${t.durasi} menit</span>` : '') + (t.pantau ? `<span class="badge warn">${t.batasKeluar ? t.batasKeluar === 1 ? 'Langsung terkunci bila keluar' : 'Terkunci setelah ' + t.batasKeluar + '× keluar' : 'Dipantau'}</span>` : '');
 /** Tenggat bawaan: seminggu lagi, tetapi tidak lewat ke semester berikutnya karena tugas dikelompokkan menurut tenggatnya. */
 function tenggatAwal_(){
   const x = new Date(Date.now() + 7 * 864e5), akhir = akhirSemester_(SEMESTER_AKTIF || semesterKini_());
@@ -5820,7 +5840,7 @@ async function gTugas(){
           <label>Tautan materi/video (opsional)<input id="tTautan" type="url" placeholder="https://…"></label>
         </div>
         <label id="boxTenggat"><span id="lblTenggat">Tenggat</span><input id="tTenggat" type="datetime-local"></label>
-        <div id="boxUjian" hidden>${isianUjian_('t', {})}</div>
+        <div id="boxUjian" hidden>${isianUjian_('t', KETAT)}</div>
         <div class="catatan" id="infoLatihan" hidden>Latihan langsung muncul di menu <b>Materi → Latihan mandiri</b> semua siswa di kelas yang dipilih, bisa dikerjakan berulang kali, dan <b>tidak masuk nilai</b>. Setelah dibuat, tekan <b>Kelola soal</b> untuk mengisi soal.</div>
         <button class="btn" onclick="act.buatTugas(this)">Buat tugas</button>
       </div></details>` : `<p class="muted">Belum ada kelas. Tambahkan kelas dan siswa dulu di menu <b>Kelas &amp; Siswa</b>.</p>`}
@@ -9094,7 +9114,7 @@ function renderPantauKuis(scroll){
       ${d.tugas.ujian ? `<div class="badges">${lencanaUjian_(d.tugas)}</div>
         <div class="small muted" style="margin-top:8px">${belum.filter(s => s.ujian).length} siswa sedang mengerjakan${d.tugas.pantau ? ` · ${d.siswa.filter(s => s.ujian && s.ujian.keluar).length} siswa tercatat keluar dari halaman kuis` : ''}</div>
         <div class="row"><button class="btn sec sm" onclick="act.segarkanPantau()">Perbarui</button></div>
-        ${d.tugas.pantau ? '<div class="catatan">Catatan keluar adalah petunjuk, bukan bukti. Layar terkunci, telepon masuk, atau pindah aplikasi juga tercatat.</div>' : ''}` : ''}
+        ${d.tugas.pantau ? '<div class="catatan">Catatan keluar adalah petunjuk, bukan bukti. Layar terkunci, telepon masuk, atau pindah aplikasi juga tercatat. Screenshot di kebanyakan HP tidak bisa terdeteksi.</div>' : ''}` : ''}
     </div>
     ${tungguEsai ? `<div class="card" style="background:var(--warn-soft);color:var(--ink)"><b>${tungguEsai} siswa menunggu esainya dinilai</b><div class="small">Nilai mereka keluar setelah semua esai diberi skor.</div></div>` : ''}
     ${kartuRemedial_(d)}
@@ -9105,9 +9125,10 @@ function renderPantauKuis(scroll){
     ${d.siswa.map(s => `<div class="card item">
       <div class="item-head"><div class="grow"><b>${esc(s.nama)}</b>
         <div class="muted small">NISN ${esc(s.nis)}${s.jawaban ? ' · dikirim ' + tgl(s.waktu) + ' · ' + esc(s.namaFile.replace('Kuis online · ', '')) : ''}</div>
-        ${s.ujian && s.ujian.keluar ? `<span class="badge bad" style="margin-top:6px">Keluar ${s.ujian.keluar}×${s.ujian.detik ? ' · total ' + lamaDetik_(s.ujian.detik) : ''}</span>` : ''}</div>
+        ${s.ujian && s.ujian.keluar ? `<span class="badge bad" style="margin-top:6px">Keluar ${s.ujian.keluar}×${s.ujian.detik ? ' · total ' + lamaDetik_(s.ujian.detik) : ''}</span>` : ''}${s.ujian && s.ujian.salin ? ` <span class="badge bad" style="margin-top:6px">Menyalin soal ${s.ujian.salin}×</span>` : ''}${s.ujian && s.ujian.tangkap ? ` <span class="badge bad" style="margin-top:6px">Screenshot ${s.ujian.tangkap}×</span>` : ''}</div>
         ${s.jawaban && s.nilai === '' ? '<span class="badge warn">Esai belum dinilai</span>' : !s.jawaban && s.ujian && s.ujian.terkunci && !s.ujian.habis ? '<span class="badge bad">Terkunci</span>' : s.jawaban ? badge(s.status) : s.nilai !== '' ? '<span class="badge pri">Dinilai manual</span>' : s.ujian ? `<span class="badge warn">${s.ujian.habis ? 'Waktu habis' : d.tugas.durasi ? 'Mengerjakan · sisa ' + lamaDetik_(Math.max(0, (new Date(s.ujian.akhir) - Date.now()) / 1000)) : 'Mengerjakan'}</span>` : badge('Belum', d.tugas.tenggat)}</div>
-      ${!s.jawaban && s.ujian && s.ujian.terkunci && !s.ujian.habis ? `<div class="row"><button class="btn sm" onclick="act.bukaKunci('${d.tugas.id}', '${s.id}')">Buka kunci</button></div>` : ''}
+      ${!s.jawaban && s.ujian && s.ujian.terkunci && !s.ujian.habis ? `<div class="row"><button class="btn sm" onclick="act.bukaKunci('${d.tugas.id}', '${s.id}')">Buka kunci</button></div>`
+        : !s.jawaban && s.nilai === '' && s.ujian && !s.ujian.habis && d.tugas.pantau && adaKunci_() ? `<div class="row"><button class="btn danger sm" onclick="act.kunciUjian('${d.tugas.id}', '${s.id}')">Kunci soal</button></div>` : ''}
       ${s.jawaban ? `<div class="row">${adaEsai ? `<button class="btn ${s.nilai === '' ? '' : 'sec'} sm" onclick="act.nilaiEsai('${s.id}')">${s.nilai === '' ? 'Nilai esai' : 'Ubah skor esai'}</button>` : ''}<button class="btn sec sm" onclick="act.lihatJawaban('${s.id}')">Lihat jawaban</button>
         <button class="btn danger sm" onclick="act.ulangKuis('${s.id}')">Izinkan kerjakan ulang</button></div>`
         : d.kuisTutup && lewat && s.nilai === '' ? (new Date(s.susulan || 0) > new Date()
@@ -9317,8 +9338,10 @@ function kartuRemedial_(d){
 
 /* ---------- Peringatan ujian di tempat guru: siswa yang keluar dari halaman ujian ----------
    Diperiksa tiap 10 detik selama aplikasi guru terbuka dan ada kuis berpantau yang belum lewat tenggat.
-   S.kabarUjian = { idTugas|idSiswa: jumlah keluar yang sudah dikabarkan }, S.tutupUjian = yang sudah ditutup guru */
+   S.kabarUjian = { idTugas|idSiswa: jumlah pelanggaran yang sudah dikabarkan }, S.tutupUjian = yang sudah ditutup guru */
 const kunciUjian_ = x => x.idTugas + '|' + x.idSiswa;
+const jumlahLanggar_ = x => x.keluar + (x.salin || 0) + (x.tangkap || 0);
+const ketLanggar_ = x => [x.keluar ? `keluar ${x.keluar}×` : '', x.salin ? `menyalin soal ${x.salin}×` : '', x.tangkap ? `screenshot ${x.tangkap}×` : ''].filter(Boolean).join(', ');
 async function denyutUjian_(){
   const u = S.user;
   if (!u || u.role !== 'guru' || document.hidden || S.denyutUjian || (!DEMO && !SNAP) || !adaEsai_()) return;
@@ -9327,10 +9350,10 @@ async function denyutUjian_(){
   try {
     const list = DEMO ? pantauUjian(u.token) : await API.pantauUjian(u.token);
     if (S.user !== u) return;
-    const lama = S.kabarUjian || {}, baru = list.filter(x => !x.selesai && x.keluar > (lama[kunciUjian_(x)] || 0)), sebelum = JSON.stringify(S.peringatan);
-    S.kabarUjian = {}; list.forEach(x => { S.kabarUjian[kunciUjian_(x)] = x.keluar; });
+    const lama = S.kabarUjian || {}, baru = list.filter(x => !x.selesai && jumlahLanggar_(x) > (lama[kunciUjian_(x)] || 0)), sebelum = JSON.stringify(S.peringatan);
+    S.kabarUjian = {}; list.forEach(x => { S.kabarUjian[kunciUjian_(x)] = jumlahLanggar_(x); });
     S.peringatan = list; if (JSON.stringify(list) !== sebelum) tampilPeringatan_();
-    if (baru.length) toast(`${baru[0].nama}${baru.length > 1 ? ` dan ${baru.length - 1} siswa lain` : ''} membuka tab atau aplikasi lain saat ujian`, true);
+    if (baru.length) toast(`${baru[0].nama}${baru.length > 1 ? ` dan ${baru.length - 1} siswa lain` : ` (${ketLanggar_(baru[0])})`} terdeteksi melanggar saat ujian`, true);
     if (baru.length && navigator.vibrate) try { navigator.vibrate([200, 100, 200]); } catch (e) {}
     // halaman pantau yang sedang dibuka ikut diperbarui, kecuali guru sedang mengetik
     const el = $('[data-pantau]'), fokus = document.activeElement;
@@ -9345,11 +9368,11 @@ setInterval(denyutUjian_, 10000);
 document.addEventListener('visibilitychange', denyutUjian_);
 function tampilPeringatan_(){
   const b = $('#bannerUjian'), tutup = S.user ? load('tutup_ujian_' + S.user.id) || {} : {};
-  const list = (S.user && S.peringatan || []).filter(x => !x.selesai && x.keluar > (tutup[kunciUjian_(x)] || 0));
+  const list = (S.user && S.peringatan || []).filter(x => !x.selesai && jumlahLanggar_(x) > (tutup[kunciUjian_(x)] || 0));
   b.hidden = !list.length;
-  b.innerHTML = !list.length ? '' : `<div class="uj-kepala"><b>⚠ ${list.length} siswa membuka tab atau aplikasi lain saat ujian</b><button class="btn sm" onclick="act.tutupPeringatan()">Tutup</button></div>
-    ${list.slice(0, 5).map(x => `<div class="uj-baris"><span class="grow"><b>${esc(x.nama)}</b> (${esc(x.kelas)}) · keluar ${x.keluar}×, terakhir ${new Date(x.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}<br><span class="small">${esc(x.judul)}${x.terkunci ? ' · <b>terkunci</b>' : ''}</span></span>
-      ${x.terkunci ? `<button class="btn sm" onclick="act.bukaKunci('${x.idTugas}', '${x.idSiswa}')">Buka kunci</button>` : `<button class="btn sm" onclick="pindah_(() => act.pantau('${x.idTugas}'))">Lihat</button>`}</div>`).join('')}
+  b.innerHTML = !list.length ? '' : `<div class="uj-kepala"><b>⚠ ${list.length} siswa terdeteksi melanggar saat ujian</b><button class="btn sm" onclick="act.tutupPeringatan()">Tutup</button></div>
+    ${list.slice(0, 5).map(x => `<div class="uj-baris"><span class="grow"><b>${esc(x.nama)}</b> (${esc(x.kelas)}) · ${ketLanggar_(x)}, terakhir ${new Date(x.waktu).toLocaleTimeString('id-ID', { hour: '2-digit', minute: '2-digit' })}<br><span class="small">${esc(x.judul)}${x.terkunci ? ' · <b>terkunci</b>' : ''}</span></span>
+      ${x.terkunci ? `<button class="btn sm" onclick="act.bukaKunci('${x.idTugas}', '${x.idSiswa}')">Buka kunci</button>` : `${adaKunci_() ? `<button class="btn sm" onclick="act.kunciUjian('${x.idTugas}', '${x.idSiswa}')">Kunci</button>` : ''}<button class="btn sm" onclick="pindah_(() => act.pantau('${x.idTugas}'))">Lihat</button>`}</div>`).join('')}
     ${list.length > 5 ? `<div class="small">dan ${list.length - 5} siswa lain</div>` : ''}`;
 }
 
@@ -9462,8 +9485,8 @@ function renderKuisSiswa(){
   if (U && U.terkunci) {
     main.innerHTML = `<div class="kuis1" id="kuisIsi"><div class="kepala" style="background:#991b1b"><div class="tng"><div class="grow"><b>${esc(t.judul)}</b></div>${t.durasi ? '<span class="uj-jam" id="ujJam" role="timer"></span>' : ''}</div></div>
       <div class="badan" style="text-align:center"><div class="uj-tanda" aria-hidden="true">!</div><h2 style="color:var(--bad)">Ujianmu terkunci</h2>
-        <p>Kamu keluar dari halaman ujian ${U.keluar} kali, dan gurumu sudah mendapat peringatan.</p>
-        <p><b>Minta gurumu membuka kunci.</b> Soal terbuka lagi sendiri setelah itu.</p>
+        <p>${lewatBatas_(U) ? `Kamu membuka tab, halaman, atau aplikasi lain (${U.keluar} kali), dan gurumu sudah mendapat peringatan.` : 'Gurumu mengunci soal ini.'}</p>
+        <p><b>Datangi gurumu untuk membuka kunci.</b> Soal terbuka lagi sendiri setelah itu.</p>
         <p class="small muted">Jawabanmu tetap tersimpan.${t.durasi ? ' Waktu tetap berjalan.' : ''}</p>
         <button class="btn sec" style="width:100%;min-height:48px" onclick="go('tugas')">Keluar dari halaman ini</button></div></div>`;
     jamUjian_(); return;
@@ -9478,8 +9501,8 @@ function renderKuisSiswa(){
       ${U && t.durasi ? '<span class="uj-jam" id="ujJam" role="timer"></span>' : ''}
       <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${i + 1}/${urut.length}</span></div>
       <div class="titik">${urut.map((x, k) => { const ada = terjawab_(x, jwb[x.id]); return `<button aria-label="Soal ${k + 1}${ada ? ', sudah dijawab' : ''}" class="${k === i ? 'kini' : ada ? 'isi' : ''}" onclick="act.kuisKe(${k})"></button>`; }).join('')}</div></div>
-    ${U && U.pantau ? '<div class="uj-pita">Dipantau guru. Jangan buka tab atau aplikasi lain.</div>' : ''}
-    <div class="badan">
+    ${U && U.pantau ? '<div class="uj-pita">Dalam pengawasan guru. Jawablah dengan jujur.</div>' : ''}
+    <div class="badan">${U && U.pantau ? `<div class="uj-cap" aria-hidden="true" style="background-image:${capNama_()}"></div>` : ''}
       ${i === 0 && (t.deskripsi || t.lampiranNama || t.tautan) ? `<div class="catatan" style="margin:0 0 14px">${t.deskripsi ? `<div class="pre" style="margin:0">${esc(t.deskripsi)}</div>` : ''}${lampiranHTML(t)}</div>` : ''}
       <div class="small" style="font-weight:800;color:var(--pri)">SOAL ${i + 1}</div>
       ${gambarSoal_(q)}<div class="tanya1">${esc(q.pertanyaan)}</div>
@@ -9518,7 +9541,7 @@ const halamanKuis_ = () => !!$('#kuisIsi');
 function modeUjian_(on){
   if (document.body.classList.contains('uj-aktif') === on) return;
   document.body.classList.toggle('uj-aktif', on);
-  if (!on) { tutupAwas_(); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
+  if (!on) { tutupAwas_(); document.body.classList.remove('uj-kabur'); if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); }
 }
 const ujianDipantau_ = () => !!(S.ujian && S.ujian.pantau && !S.ujian.selesai && halamanKuis_());
 /** Layar penuh menyembunyikan tab. iPhone tidak mendukungnya, dan ujian tetap jalan tanpa itu. */
@@ -9527,33 +9550,80 @@ function layarPenuh_(){
   if (el.requestFullscreen && !document.fullscreenElement) Promise.resolve(el.requestFullscreen({ navigationUI: 'hide' })).catch(() => {});
 }
 function tutupAwas_(){ const el = $('#ujAwas'); if (el) el.remove(); }
-/** Peringatan menutupi soal sampai siswa menekan tombolnya. merah = siswa baru saja keluar. */
-function awasUjian_(merah){
+/** Nama dan NISN siswa samar di belakang soal, supaya foto atau screenshot ketahuan asalnya. */
+function capNama_(){
+  const teks = esc(`${S.user.nama} · ${S.user.nis || ''}`);
+  return `url(&quot;data:image/svg+xml,${encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' width='300' height='130'><text x='150' y='70' text-anchor='middle' transform='rotate(-18 150 65)' font-family='sans-serif' font-size='15' font-weight='700' fill='#808080'>${teks}</text></svg>`).replace(/'/g, '%27')}&quot;)`;
+}
+/** Peringatan menutupi soal sampai siswa menekan tombolnya.
+    jenis: keluar = baru saja membuka tab lain, salin = mencoba menyalin soal, tangkap = mencoba mengambil screenshot, layar = layar penuh tertutup */
+function awasUjian_(jenis){
   const U = S.ujian; tutupAwas_();
   if (!U || U.terkunci) return;
-  const sisa = U.batas ? U.batas - (U.keluar - U.dibuka) : 0, el = document.createElement('div');
+  const sisa = U.batas ? U.batas - (U.keluar - U.dibuka) : 0, el = document.createElement('div'), merah = jenis !== 'layar';
+  const lanjut = sisa === 1 ? ' Bila keluar sekali lagi, ujianmu terkunci.' : sisa > 1 ? ` Bila keluar ${sisa} kali lagi, ujianmu terkunci.` : '';
   el.id = 'ujAwas'; el.className = merah ? 'merah' : ''; el.setAttribute('role', 'alertdialog'); el.setAttribute('aria-modal', 'true');
   el.innerHTML = `<div class="uj-awas-isi"><div class="uj-tanda" aria-hidden="true">!</div>
-    ${merah ? `<h2>Jangan buka tab lain!</h2><p><b>Kamu terpantau oleh guru.</b></p><p>Kamu sudah tercatat keluar ${U.keluar} kali.${sisa > 0 ? ` Bila keluar ${sisa} kali lagi, ujianmu terkunci.` : ''}</p>`
-      : '<h2>Layar penuh tertutup</h2><p>Kerjakan ujian dalam layar penuh supaya kamu tidak tercatat keluar.</p>'}
+    ${jenis === 'keluar' ? `<h2>Jangan buka tab lain!</h2><p><b>Kamu terpantau oleh guru.</b></p><p>Kamu sudah tercatat keluar ${U.keluar} kali.${lanjut}</p>`
+      : jenis !== 'layar' ? `<h2>${jenis === 'tangkap' ? 'Aplikasi ini tidak bisa di-screenshot!' : 'Soal tidak boleh disalin!'}</h2><p><b>Aplikasi ini dalam pengawasan guru.</b></p><p>Jangan menyalin soal, mengambil screenshot, membuka tab lain, atau mencontek.${sisa === 1 ? ' Bila membuka tab lain, ujianmu langsung terkunci.' : ''}</p><p><b>Jawablah dengan jujur.</b></p>`
+      : `<h2>Layar penuh tertutup</h2><p>Kerjakan ujian dalam layar penuh supaya kamu tidak tercatat keluar.${lanjut}</p>`}
     <button class="btn" type="button">${merah ? 'Saya mengerti, lanjutkan' : 'Kembali ke soal'}</button></div>`;
   const b = el.querySelector('button');
   b.onclick = () => { tutupAwas_(); layarPenuh_(); };
   document.body.appendChild(el); b.focus();
 }
+/** Siswa mencoba menyalin atau mengambil screenshot: diperingatkan, tidak dikunci. */
+function cegahCurang_(jenis){
+  const U = S.ujian;
+  if (!ujianDipantau_() || U.terkunci || $('#ujAwas')) return;
+  awasUjian_(jenis); (U.curang = U.curang || []).push(jenis); kirimCurang_(U);
+}
+/** Catatan untuk guru. Bila sinyal putus, dikirim lagi bersama catatan berikutnya. */
+async function kirimCurang_(U){
+  if (U.kirimCurang || !adaKunci_()) return;
+  U.kirimCurang = true;
+  try { while (U.curang && U.curang.length) { if (DEMO) catatCurang(S.user.token, U.id, U.curang[0]); else await API.catatCurang(S.user.token, U.id, U.curang[0]); U.curang.shift(); } }
+  catch (e) { /* dicoba lagi oleh catatUjian_ */ }
+  finally { U.kirimCurang = false; }
+}
 document.addEventListener('fullscreenchange', () => {
   if (document.fullscreenElement) { if ($('#ujAwas') && !$('#ujAwas').classList.contains('merah')) tutupAwas_(); }
-  else if (ujianDipantau_() && !document.hidden && !$('#ujAwas')) awasUjian_(false);
+  else if (ujianDipantau_() && !document.hidden && !$('#ujAwas')) awasUjian_('layar');
 });
-['copy', 'cut', 'paste', 'contextmenu', 'dragstart'].forEach(n => document.addEventListener(n, e => { if (ujianDipantau_()) e.preventDefault(); }));
+['copy', 'cut', 'paste', 'contextmenu', 'dragstart'].forEach(n => document.addEventListener(n, e => {
+  if (!ujianDipantau_()) return;
+  e.preventDefault();
+  if (n !== 'contextmenu' || !e.target.closest('input,textarea,button')) cegahCurang_('salin'); // menekan lama kolom jawaban itu wajar
+}));
+/* Screenshot tidak bisa dicegah atau selalu diketahui dari halaman web. Yang dikenali: tombol Print Screen dan
+   pintasan cetak/simpan di komputer, serta usapan tiga jari yang dipakai sebagian HP Android. */
+const tombolCuri_ = e => e.key === 'PrintScreen' || ((e.ctrlKey || e.metaKey) && /^[ps]$/i.test(e.key));
+['keydown', 'keyup'].forEach(n => document.addEventListener(n, e => {
+  if (!tombolCuri_(e) || !ujianDipantau_()) return;
+  e.preventDefault();
+  if (e.key === 'PrintScreen' && navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText('').catch(() => {}); // gambar yang tersalin diganti kosong
+  cegahCurang_('tangkap');
+}, true));
+window.addEventListener('beforeprint', () => cegahCurang_('tangkap'));
+let jamTekan_;
+document.addEventListener('touchstart', e => {
+  clearTimeout(jamTekan_);
+  if (!ujianDipantau_()) return;
+  if (e.touches.length > 2) return cegahCurang_('tangkap');
+  if (e.touches.length === 1 && e.target.closest('.badan') && !e.target.closest('input,textarea,select,button,a,label,audio')) jamTekan_ = setTimeout(() => cegahCurang_('salin'), 700); // menekan lama soal untuk menyalin
+}, { passive: true });
+['touchend', 'touchmove', 'touchcancel'].forEach(n => document.addEventListener(n, () => clearTimeout(jamTekan_), { passive: true }));
 /* Jendela lain di layar yang sama (layar terbagi, jendela melayang) tidak menyembunyikan halaman, jadi dilihat dari fokusnya.
    Ditunggu 3 detik, dan daftar pilihan (select) dikecualikan karena juga mengambil fokus. */
 let jamFokus_;
+const pilihTerbuka_ = () => !!(document.activeElement && document.activeElement.tagName === 'SELECT');
 window.addEventListener('blur', () => {
   clearTimeout(jamFokus_);
-  jamFokus_ = setTimeout(() => { if (ujianDipantau_() && !document.hidden && !document.hasFocus() && !(document.activeElement && document.activeElement.tagName === 'SELECT')) tinggalkanUjian_(); }, 3000);
+  if (ujianDipantau_() && !pilihTerbuka_()) document.body.classList.add('uj-kabur'); // soal dikaburkan selama jendela lain dipakai, termasuk alat potong layar
+  jamFokus_ = setTimeout(() => { if (ujianDipantau_() && !document.hidden && !document.hasFocus() && !pilihTerbuka_()) tinggalkanUjian_(); }, 3000);
 });
-window.addEventListener('focus', () => { clearTimeout(jamFokus_); if (!document.hidden && halamanKuis_()) kembaliUjian_(); });
+window.addEventListener('pointerdown', () => document.body.classList.remove('uj-kabur'), true);
+window.addEventListener('focus', () => { clearTimeout(jamFokus_); document.body.classList.remove('uj-kabur'); if (!document.hidden && halamanKuis_()) kembaliUjian_(); });
 function simpanUjian_(U){ store(U.simpan, { mulai: U.mulai, keluar: U.keluar, detik: U.detik, sejak: U.sejak }); }
 async function catatUjian_(U){
   U.kotor = false; U.catatLagi = Date.now() + (U.terkunci ? 5000 : 15000);
@@ -9561,6 +9631,7 @@ async function catatUjian_(U){
   try {
     const r = DEMO ? catatKuis(S.user.token, U.id, isi, U.keluar, U.detik) : await API.catatKuis(S.user.token, U.id, isi, U.keluar, U.detik);
     if (r.sisa != null) U.akhir = Date.now() + r.sisa * 1000; // guru bisa mengubah batas waktunya
+    kirimCurang_(U);
     if (r.dibuka != null) U.dibuka = r.dibuka;
     const kunci = !!r.terkunci || lewatBatas_(U);
     if (kunci !== U.terkunci) { U.terkunci = kunci; if (halamanKuis_()) { tutupAwas_(); renderKuisSiswa(); if (!kunci) toast('Gurumu sudah membuka ujianmu. Silakan lanjutkan.'); } }
@@ -9574,7 +9645,7 @@ function tinggalkanUjian_(){
 function kembaliUjian_(){
   const U = S.ujian; if (!U || !U.sejak) return;
   U.detik += Math.round((Date.now() - U.sejak) / 1000); U.sejak = 0; simpanUjian_(U); catatUjian_(U);
-  if (U.terkunci) { tutupAwas_(); if (halamanKuis_()) renderKuisSiswa(); } else awasUjian_(true);
+  if (U.terkunci) { tutupAwas_(); if (halamanKuis_()) renderKuisSiswa(); } else awasUjian_('keluar');
 }
 document.addEventListener('visibilitychange', () => { if (document.hidden) { if (halamanKuis_()) tinggalkanUjian_(); } else if (halamanKuis_()) kembaliUjian_(); });
 function jamUjian_(){
@@ -9586,7 +9657,7 @@ function jamUjian_(){
 setInterval(() => {
   const U = S.ujian; if (!U || U.selesai || !S.user) return;
   jamUjian_();
-  if ((U.kotor || (U.terkunci && halamanKuis_())) && Date.now() > U.catatLagi) catatUjian_(U);
+  if ((U.kotor || (halamanKuis_() && (U.terkunci || (U.pantau && adaKunci_())))) && Date.now() > U.catatLagi) catatUjian_(U);
   if (Date.now() >= U.akhir && !U.kirim && Date.now() > (U.kirimLagi || 0)) kirimUjian_(true);
 }, 1000);
 /** Mengirim jawaban; otomatis = waktunya habis. Bila sinyal putus, dicoba lagi tiap 10 detik. */
@@ -12701,7 +12772,7 @@ const act = {
       <div><label>Kelas</label><div class="pilih-kelas" id="bKelas">${S.g.kelas.map(k => { const on = f.kelas.indexOf(k.id) >= 0; return `<label class="${on ? 'on' : ''}"><input type="checkbox" value="${k.id}" ${on ? 'checked' : ''} onchange="this.parentNode.classList.toggle('on', this.checked)">${esc(k.nama)}</label>`; }).join('')}</div></div>
       ${lat ? '' : `<label>Nilai masuk ke<select id="bKat">${pilihKat_().map(k => `<option value="${k[0]}" ${k[0] === UNTUK_SOAL[f.untuk][1] ? 'selected' : ''}>${k[1]}</option>`).join('')}</select></label>
       <label>Tenggat<input id="bTenggat" type="datetime-local" value="${localDT(tenggatAwal_())}"></label>
-      <div>${isianUjian_('b', { durasi: besar ? Math.max(15, Math.min(180, Math.ceil(isi.length * 2 / 5) * 5)) : '', pantau: true, batasKeluar: besar ? 3 : 0 })}</div>`}
+      <div>${isianUjian_('b', { durasi: besar ? Math.max(15, Math.min(180, Math.ceil(isi.length * 2 / 5) * 5)) : '', ...KETAT })}</div>`}
       ${f.kisi.length ? '<label style="display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:500"><input type="checkbox" id="bKisi" checked style="margin-top:3px"><span>Tampilkan kisi-kisi ke siswa di keterangan tugas</span></label>' : ''}</div>`, async () => {
       const v = lat ? localDT(new Date()) : $('#bTenggat').value;
       sem = v ? semesterDari_(v) : '';
@@ -12713,16 +12784,25 @@ const act = {
     toast(`${isi.length} soal dibagikan ke ${n} kelas` + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : '')); go('tugas', true);
   }),
   /* --- peringatan ujian --- */
+  kunciUjian: (idTugas, idSiswa) => jalan(async () => {
+    if (!await tanya('Kunci soal siswa ini? Siswa tidak bisa melanjutkan sampai Anda menekan Buka kunci. Jawabannya tetap tersimpan, dan waktunya tetap berjalan.')) return;
+    await call('kunciUjian', S.user.token, idTugas, idSiswa);
+    const x = (S.peringatan || []).find(p => p.idTugas === idTugas && p.idSiswa === idSiswa);
+    if (x) { x.terkunci = true; tampilPeringatan_(); }
+    toast('Soal siswa dikunci. Layarnya terkunci dalam beberapa detik.');
+    const el = $('[data-pantau]');
+    if (el && el.dataset.pantau === idTugas) terimaPantau_(await call('monitor', S.user.token, idTugas), [], window.scrollY);
+  }),
   bukaKunci: (idTugas, idSiswa) => jalan(async () => {
     await call('bukaKunci', S.user.token, idTugas, idSiswa);
     const x = (S.peringatan || []).find(p => p.idTugas === idTugas && p.idSiswa === idSiswa);
-    if (x) { x.terkunci = false; const k = 'tutup_ujian_' + S.user.id, o = load(k) || {}; o[kunciUjian_(x)] = x.keluar; store(k, o); tampilPeringatan_(); }
+    if (x) { x.terkunci = false; const k = 'tutup_ujian_' + S.user.id, o = load(k) || {}; o[kunciUjian_(x)] = jumlahLanggar_(x); store(k, o); tampilPeringatan_(); }
     toast('Kunci dibuka. Siswa bisa melanjutkan dalam beberapa detik.');
     const el = $('[data-pantau]');
     if (el && el.dataset.pantau === idTugas) terimaPantau_(await call('monitor', S.user.token, idTugas), [], window.scrollY);
   }),
   tutupPeringatan(){
-    const o = {}; (S.peringatan || []).forEach(x => { o[kunciUjian_(x)] = x.keluar; });
+    const o = {}; (S.peringatan || []).forEach(x => { o[kunciUjian_(x)] = jumlahLanggar_(x); });
     store('tutup_ujian_' + S.user.id, o); tampilPeringatan_();
   },
   nilaiEsai: id => jalan(async () => {
@@ -12947,7 +13027,7 @@ const act = {
       if (!t.ujianSaya && !await modal('Mode ujian', `<ul style="margin:0;padding-left:20px;line-height:1.7">
         ${t.durasi ? `<li>Waktumu <b>${t.durasi} menit</b> sejak menekan Mulai, dan tetap berjalan walau aplikasi ditutup.</li><li>Saat waktu habis, jawaban dikirim otomatis.</li>` : ''}
         ${t.durasi && new Date(t.batas) - Date.now() < t.durasi * 6e4 ? `<li><b>Kuis ditutup ${tgl(t.batas)}</b>, jadi waktumu lebih pendek.</li>` : ''}
-        ${t.pantau ? `<li><b>Jangan buka tab atau aplikasi lain.</b> Bila keluar, gurumu mendapat peringatan${t.batasKeluar ? `, dan ujianmu <b>terkunci setelah ${t.batasKeluar} kali</b>` : ''}.</li>` : ''}
+        ${t.pantau ? `<li><b>Jangan buka tab atau aplikasi lain.</b> Bila keluar, gurumu mendapat peringatan${t.batasKeluar ? `, dan ujianmu <b>${t.batasKeluar === 1 ? 'langsung terkunci' : `terkunci setelah ${t.batasKeluar} kali`}</b>. Hanya guru yang bisa membukanya` : ''}.</li><li><b>Jangan menyalin atau mengambil screenshot soal.</b> Nama dan NISN-mu tercetak di layar soal.</li><li>Pastikan baterai cukup dan matikan notifikasi. Layar yang mati juga tercatat keluar.</li>` : ''}
         <li>${t.jumlahSoal} soal, hanya bisa dikirim sekali.</li></ul>`, 'Mulai', 'Nanti saja')) return;
       if (t.pantau) layarPenuh_(); // harus tepat setelah tombol ditekan
       const r = await call('mulaiKuis', S.user.token, id), lama = load(simpan + '_u'), sama = lama && lama.mulai === r.mulai;

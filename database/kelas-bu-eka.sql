@@ -457,6 +457,9 @@ alter table public.tugas add constraint tugas_kategori_check check (kategori in 
 alter table public.kuis_mulai add column if not exists terkunci boolean not null default false;
 alter table public.kuis_mulai add column if not exists dibuka int not null default 0;
 alter table public.kuis_mulai add column if not exists terakhir_keluar timestamptz;
+-- berapa kali siswa terdeteksi mencoba menyalin soal dan mengambil screenshot (terakhir_keluar ikut mencatat waktunya)
+alter table public.kuis_mulai add column if not exists salin int not null default 0;
+alter table public.kuis_mulai add column if not exists tangkap int not null default 0;
 -- soal esai (soal.jenis = 'esai', jawab = [contoh jawaban atau pedoman]) dinilai guru: {"<id soal>": 0 sampai 100}
 alter table public.kumpul add column if not exists skor_esai jsonb;
 -- [akhir: kolom]
@@ -669,7 +672,7 @@ begin
              from public.soal q join public.tugas t on t.id = q.id_tugas join public.kelas k on k.id = t.id_kelas
              where k.id_guru = p_guru and t.tenggat between v_a and v_b),
     'Ujian', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id_tugas || '|' || m.id_siswa, 'idTugas', m.id_tugas, 'idSiswa', m.id_siswa,
-              'mulai', public._iso(m.mulai), 'keluar', m.keluar::text, 'detik', m.detik::text, 'terkunci', m.terkunci::text, 'dibuka', m.dibuka::text) order by m.mulai), '[]'::jsonb)
+              'mulai', public._iso(m.mulai), 'keluar', m.keluar::text, 'detik', m.detik::text, 'terkunci', m.terkunci::text, 'dibuka', m.dibuka::text, 'salin', m.salin::text, 'tangkap', m.tangkap::text) order by m.mulai), '[]'::jsonb)
              from public.kuis_mulai m join public.tugas t on t.id = m.id_tugas join public.kelas k on k.id = t.id_kelas
              where k.id_guru = p_guru and t.tenggat between v_a and v_b),
     'Ulang', (select coalesce(jsonb_agg(jsonb_build_object('id', r.id_tugas || '|' || r.id_siswa, 'idTugas', r.id_tugas, 'idSiswa', r.id_siswa,
@@ -677,7 +680,7 @@ begin
               'dijawab', coalesce(public._iso(r.dijawab), ''), 'dikirim', coalesce(public._iso(r.dikirim), '')) order by r.dibuat), '[]'::jsonb)
              from public.kirim_ulang r join public.tugas t on t.id = r.id_tugas join public.kelas k on k.id = t.id_kelas
              where k.id_guru = p_guru and t.tenggat between v_a and v_b),
-    'Versi', 4, -- kemampuan database, dibaca aplikasi
+    'Versi', 5, -- kemampuan database, dibaca aplikasi
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
               'tautan', m.tautan, 'dibuat', public._iso(m.dibuat), 'kartu', m.kartu::text)), '[]'::jsonb)
@@ -792,7 +795,7 @@ begin
               'status', r.status, 'alasan', r.alasan, 'dibuat', public._iso(r.dibuat), 'catatan', r.catatan,
               'dijawab', coalesce(public._iso(r.dijawab), ''), 'dikirim', coalesce(public._iso(r.dikirim), ''))), '[]'::jsonb)
              from public.kirim_ulang r where r.id_siswa = s.id_user),
-    'Versi', 4,
+    'Versi', 5,
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
               'tautan', m.tautan, 'dibuat', public._iso(m.dibuat), 'kartu', m.kartu::text)), '[]'::jsonb)
@@ -1766,7 +1769,7 @@ begin
     if not found then raise exception 'Kuis ini harus dimulai dari tombol Mulai kuis. Tutup lalu buka lagi aplikasinya.'; end if;
     v_akhir := public._akhir_ujian(t, m);
     if m.terkunci then
-      if now() < v_akhir then raise exception 'Pekerjaanmu terkunci karena keluar dari halaman ujian. Minta gurumu membukanya.'; end if;
+      if now() < v_akhir then raise exception 'Soalmu terkunci. Datangi gurumu untuk membukanya.'; end if;
       return public._simpan_kuis(t, s.id_user, m.jawaban, v_akhir);
     end if;
     -- waktunya sudah habis: yang dinilai adalah jawaban yang tersimpan sebelum waktu habis
@@ -1805,11 +1808,38 @@ declare s public.sesi := public._sesi(p_token, 'guru');
 begin
   return (select coalesce(jsonb_agg(z.o order by z.w desc), '[]'::jsonb) from (
     select m.terakhir_keluar w, jsonb_build_object('idTugas', t.id, 'judul', t.judul, 'kelas', k.nama, 'idSiswa', x.id, 'nama', x.nama, 'keluar', m.keluar, 'dibuka', m.dibuka,
-             'terkunci', m.terkunci, 'waktu', public._iso(m.terakhir_keluar),
+             'terkunci', m.terkunci, 'salin', m.salin, 'tangkap', m.tangkap, 'waktu', public._iso(m.terakhir_keluar),
              'selesai', now() > public._akhir_ujian(t, m) or exists (select 1 from public.kumpul c where c.id_tugas = t.id and c.id_siswa = x.id and (c.jawaban is not null or c.nilai is not null))) o
       from public.kuis_mulai m join public.tugas t on t.id = m.id_tugas join public.kelas k on k.id = t.id_kelas join public.siswa x on x.id = m.id_siswa
      where k.id_guru = s.id_user and t.pantau and m.terakhir_keluar > now() - interval '12 hours'
      order by m.terakhir_keluar desc limit 100) z);
+end $$;
+
+-- Siswa terdeteksi mencoba menyalin soal ('salin') atau mengambil screenshot ('tangkap'). Dicatat untuk guru, tidak mengunci.
+create or replace function public.catat_curang(p_token text, p_tugas uuid, p_jenis text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'siswa');
+begin
+  if p_jenis is null or p_jenis not in ('salin', 'tangkap') then raise exception 'Jenis catatan tidak dikenal.'; end if;
+  update public.kuis_mulai m set terakhir_keluar = now(),
+         salin = least(m.salin + (p_jenis = 'salin')::int, 9999), tangkap = least(m.tangkap + (p_jenis = 'tangkap')::int, 9999)
+    from public.tugas t
+   where m.id_tugas = p_tugas and m.id_siswa = s.id_user and t.id = m.id_tugas and t.pantau
+     and not exists (select 1 from public.kumpul k where k.id_tugas = p_tugas and k.id_siswa = s.id_user and k.jawaban is not null);
+  return found;
+end $$;
+
+-- Guru mengunci soal seorang siswa yang sedang mengerjakan. Dibuka lagi dengan buka_kunci.
+create or replace function public.kunci_ujian(p_token text, p_tugas uuid, p_siswa uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  perform public._cek_tugas(s.id_user, p_tugas);
+  if exists (select 1 from public.kumpul where id_tugas = p_tugas and id_siswa = p_siswa and jawaban is not null) then raise exception 'Siswa ini sudah mengirim jawabannya.'; end if;
+  update public.kuis_mulai m set terkunci = true from public.tugas t
+   where m.id_tugas = p_tugas and m.id_siswa = p_siswa and t.id = m.id_tugas and t.pantau;
+  if not found then raise exception 'Siswa ini belum mulai mengerjakan.'; end if;
+  return true;
 end $$;
 
 create or replace function public.buka_kunci(p_token text, p_tugas uuid, p_siswa uuid)
@@ -3307,7 +3337,7 @@ begin
               'tambah_kelas', 'tambah_mapel', 'ubah_kelas', 'simpan_setelan', 'hapus_kelas', 'tambah_siswa', 'ubah_siswa', 'pindah_siswa', 'hapus_siswa', 'hapus_semua_siswa', 'reset_sandi',
               'buat_tugas', 'ubah_tugas', 'salin_tugas', 'hapus_tugas', 'simpan_nilai', 'simpan_remedial', 'atur_kelompok', 'atur_rubrik',
               'simpan_presensi', 'hapus_presensi', 'data_rekap_manual', 'simpan_rekap_manual', 'simpan_jadwal', 'hapus_jadwal', 'salin_jadwal', 'simpan_soal', 'kirim_kuis', 'data_susulan', 'atur_susulan',
-              'mulai_kuis', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
+              'mulai_kuis', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'catat_curang', 'kunci_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
               'simpan_pengumuman', 'hapus_pengumuman', 'simpan_materi', 'hapus_materi', 'simpan_sikap', 'hapus_sikap',
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
