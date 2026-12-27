@@ -115,11 +115,26 @@ const PA_MEDIA = ['LKPD', 'Presentasi (PPT)', 'Video pembelajaran', 'Gambar atau
 const PA_DIGITAL = /presentasi|ppt|video|virtual|aplikasi|kuis|internet|digital|canva|youtube/i;
 const PA_DPL = ['Keimanan dan Ketakwaan', 'Kewargaan', 'Penalaran Kritis', 'Kreativitas', 'Kolaborasi', 'Kemandirian', 'Kesehatan', 'Komunikasi'];
 const PA_CINTA = ['Cinta Allah dan Rasul-Nya', 'Cinta Ilmu', 'Cinta Lingkungan', 'Cinta Diri dan Sesama Manusia', 'Cinta Tanah Air'];
+/* Kurikulum Berbasis Cinta, sesuai Panduan Pembelajaran dan Asesmen Madrasah (Kemenag, 2025): materi integrasi dan kegiatan tiap topik pada tahap m, a, r. */
+const PA_KBC = {
+  'Cinta Allah dan Rasul-Nya': { materi: 'Menyadari kebesaran dan kasih sayang Allah Swt. melalui pelajaran tentang {j}, serta meneladani akhlak Rasulullah saw. dalam belajar.',
+    m: 'Guru mengajak murid merenungkan kebesaran dan kasih sayang Allah Swt. melalui pelajaran tentang {j}.', r: 'Murid menuliskan satu bentuk syukur kepada Allah Swt. setelah mempelajari {j}.' },
+  'Cinta Ilmu': { materi: 'Menumbuhkan rasa ingin tahu, ketekunan, dan kejujuran ilmiah saat mempelajari {j}.',
+    m: 'Guru menghargai setiap pertanyaan murid tentang {j} dan menguatkan bahwa kesalahan adalah bagian dari belajar.', a: 'Murid memeriksa kebenaran informasi tentang {j} dan menyebutkan sumbernya dengan jujur.' },
+  'Cinta Lingkungan': { materi: 'Menghubungkan pelajaran tentang {j} dengan tanggung jawab manusia menjaga alam dan tidak merusaknya.',
+    a: 'Murid mengusulkan satu tindakan menjaga lingkungan yang berkaitan dengan {j}, serta menggunakan air, listrik, dan bahan belajar secara hemat.', r: 'Murid menuliskan satu kebiasaan ramah lingkungan yang akan dilakukannya.' },
+  'Cinta Diri dan Sesama Manusia': { materi: 'Memakai pengetahuan tentang {j} untuk merawat diri, menghargai perbedaan, dan membantu sesama.',
+    a: 'Murid saling membantu dalam kelompok, mendengarkan pendapat teman, dan memastikan semua anggota berperan.', r: 'Murid menyampaikan apresiasi kepada teman yang telah membantunya belajar.' },
+  'Cinta Tanah Air': { materi: 'Mengenal contoh yang berkaitan dengan {j} di Indonesia dan memanfaatkan ilmu untuk kemajuan bangsa.',
+    m: 'Guru menampilkan contoh yang berkaitan dengan {j} di Indonesia, terutama di daerah murid.', a: 'Murid mengusulkan satu cara memakai pengetahuan tentang {j} untuk membantu masyarakat Indonesia.' }
+};
+/** Prinsip pembelajaran mendalam yang ditonjolkan pada tiap tahap (pilihan bawaan, bisa disunting guru). */
+const PA_PRINSIP = 'Kegiatan awal: berkesadaran dan menggembirakan\nMemahami: berkesadaran dan bermakna\nMengaplikasi: bermakna dan menggembirakan\nMerefleksi: berkesadaran dan bermakna\nKegiatan penutup: menggembirakan dan bermakna';
 const PA_PENILAIAN = 'Formatif: tanya jawab, observasi, LKPD\nSumatif: tes tertulis';
 const PA_JAWAB = [['garis', 'Garis jawaban'], ['tabel', 'Tabel'], ['kotak', 'Kotak gambar'], ['tanpa', 'Tanpa tempat jawaban']];
 /** Bagian modul yang bisa disunting guru: [kunci, judul]. */
-const PA_BAGIAN = [['kesiapan', 'Kesiapan peserta didik'], ['pemantik', 'Pertanyaan pemantik'], ['lingkungan', 'Lingkungan pembelajaran'], ['kemitraan', 'Kemitraan pembelajaran'], ['digital', 'Pemanfaatan digital'],
-  ['awal', 'Kegiatan awal'], ['m', 'Memahami'], ['a', 'Mengaplikasi'], ['r', 'Merefleksi'], ['penutup', 'Kegiatan penutup'], ['asesAwal', 'Asesmen awal'], ['asesProses', 'Asesmen proses'], ['asesAkhir', 'Asesmen akhir']];
+const PA_BAGIAN = [['kesiapan', 'Kesiapan peserta didik'], ['kbc', 'Materi integrasi KBC'], ['lintas', 'Lintas disiplin ilmu (opsional)'], ['pemantik', 'Pertanyaan pemantik'], ['lingkungan', 'Lingkungan pembelajaran'], ['kemitraan', 'Kemitraan pembelajaran'], ['digital', 'Pemanfaatan digital'],
+  ['prinsip', 'Prinsip pembelajaran tiap tahap'], ['awal', 'Kegiatan awal'], ['m', 'Memahami'], ['a', 'Mengaplikasi'], ['r', 'Merefleksi'], ['penutup', 'Kegiatan penutup'], ['asesAwal', 'Asesmen awal'], ['asesProses', 'Asesmen proses'], ['asesAkhir', 'Asesmen akhir']];
 
 /* ================= Perhitungan ================= */
 const paBaris_ = t => String(t || '').split(/\r?\n/).map(b => b.trim().replace(/^(?:[-•*▪]|\d{1,2}[.)])\s+/, '')).filter(Boolean);
@@ -193,9 +208,12 @@ function paSusunModul_(d){
   model.langkah.forEach(([tahap, nama, teks], i) => h[tahap].push((n > 1 ? `Pertemuan ${Math.floor(i * n / model.langkah.length) + 1}. ` : '') + `${nama}: ${isi(teks)}`));
   if (d.media.length) h.m.splice(1, 0, `Murid mempelajari ${paJudul_(d.judul)} dengan bantuan ${rangkai_(d.media.map(m => /^[A-Z][a-z]/.test(m) && !/^Lab Virtual/.test(m) ? m[0].toLowerCase() + m.slice(1) : m))}.`);
   d.metode.forEach(m => { const x = PA_METODE.find(y => y[0] === m); h[x ? x[1] : 'a'].push(x ? isi(x[2]) : `Murid mengikuti kegiatan ${paJudul_(m)}.`); });
+  const cinta = d.cinta.filter(c => PA_KBC[c]);
+  cinta.forEach(c => ['m', 'a', 'r'].forEach(t => { if (PA_KBC[c][t]) h[t].push(`${isi(PA_KBC[c][t])} (${c})`); }));
   h.r.push('Murid menuliskan hal yang sudah dipahami, yang masih membingungkan, dan manfaat materi ini bagi dirinya.');
   return {
     kesiapan: `Murid telah mengenal konsep dasar yang mendukung materi ${paJudul_(d.judul)}.\nKesiapan, minat, dan gaya belajar murid beragam, sehingga bantuan guru disesuaikan dengan kebutuhan.`,
+    kbc: cinta.map(c => `${c}: ${isi(PA_KBC[c].materi)}`).join('\n'), lintas: '', prinsip: PA_PRINSIP,
     pemantik: isi('Apa yang sudah kalian ketahui tentang {j}?\nDi mana kalian menemukan contoh {j} dalam kehidupan sehari-hari?\nMengapa {j} penting untuk dipelajari?'),
     lingkungan: (d.metode.includes('Praktikum') || d.model === 'inkuiri' ? 'Ruang fisik: laboratorium atau ruang kelas yang ditata untuk kerja kelompok.' : 'Ruang fisik: ruang kelas yang ditata untuk diskusi kelompok.') + '\nBudaya belajar: saling menghargai, berani bertanya, dan bekerja sama.',
     kemitraan: 'Guru mata pelajaran lain, orang tua, atau lingkungan sekitar madrasah sesuai kebutuhan.',
@@ -204,7 +222,7 @@ function paSusunModul_(d){
     m: h.m.join('\n'), a: h.a.join('\n'), r: h.r.join('\n'),
     penutup: [`Murid bersama guru menyimpulkan materi ${paJudul_(d.judul)}.`, 'Guru memberi umpan balik dan penghargaan atas usaha murid.', 'Guru menyampaikan tindak lanjut dan materi pertemuan berikutnya.', 'Pelajaran ditutup dengan doa dan salam.'].join('\n'),
     asesAwal: 'Tanya jawab atau kuis singkat tentang pengetahuan awal murid.',
-    asesProses: ['Observasi keaktifan dan kerja sama', 'Penilaian LKPD'].concat(d.metode.includes('Presentasi') ? ['Penilaian presentasi'] : [], d.metode.includes('Praktikum') || d.model === 'inkuiri' ? ['Penilaian kinerja praktikum'] : []).join('\n'),
+    asesProses: ['Observasi keaktifan dan kerja sama', 'Penilaian LKPD'].concat(d.metode.includes('Presentasi') ? ['Penilaian presentasi'] : [], d.metode.includes('Praktikum') || d.model === 'inkuiri' ? ['Penilaian kinerja praktikum'] : [], cinta.length ? [`Observasi sikap: ${cinta.join(', ')}`] : [], ['Refleksi diri murid']).join('\n'),
     asesAkhir: (d.model === 'pjbl' ? 'Penilaian produk proyek\n' : '') + 'Tes tertulis sesuai tujuan pembelajaran'
   };
 }
@@ -285,17 +303,17 @@ function paDokModul_(d){
   const pakai = PA_BAGIAN.reduce((a, b) => { a[b[0]] = paBaris_(s[b[0]]).length > 0; return a; }, {});
   const kriteria = [['Keaktifan', 'Bertanya, menjawab, dan memberi gagasan'], ['Kerja sama', 'Berbagi tugas dan menghargai teman'], ['Ketepatan konsep', `Menjelaskan ${paJudul_(d.judul)} dengan benar`], ['Tanggung jawab', 'Menyelesaikan tugas tepat waktu']];
   const isi = [['judul', 'MODUL AJAR', 'PEMBELAJARAN MENDALAM'], paIdent_(d, [['Semester', PA_SEM[d.sem]], ['Materi', d.judul], ['Alokasi waktu', `${d.jp} JP × ${d.menit} menit (${d.pertemuan} pertemuan)`]]),
-    ['h', 'A. Identifikasi'], dua([['Kesiapan peserta didik', daftar(s.kesiapan)], ['Materi pelajaran', daftar(d.materi)], ['Dimensi profil lulusan', daftar(d.dpl.join('\n'))]].concat(d.cinta.length ? [['Topik Panca Cinta', daftar(d.cinta.join('\n'))]] : [])),
-    ['h', 'B. Desain Pembelajaran'], dua((cp ? [['Capaian pembelajaran', cp]] : []).concat([['Tujuan pembelajaran', daftar(d.tujuan)], ['Topik pembelajaran', d.judul], ['Model pembelajaran', PA_MODEL[d.model].nama], ['Metode', d.metode.join(', ') || '-'], ['Media, alat, dan sumber', daftar(d.media.join('\n'))]],
-      [['kemitraan', 'Kemitraan pembelajaran'], ['lingkungan', 'Lingkungan pembelajaran'], ['digital', 'Pemanfaatan digital'], ['pemantik', 'Pertanyaan pemantik']].filter(x => pakai[x[0]]).map(x => [x[1], daftar(s[x[0]])]))),
-    ['h', 'C. Pengalaman Belajar'], ['p', 'Prinsip: berkesadaran, bermakna, dan menggembirakan.'],
+    ['h', 'A. Identifikasi'], dua([['Kesiapan peserta didik', daftar(s.kesiapan)], ['Materi pelajaran', daftar(d.materi)], ['Dimensi profil lulusan', daftar(d.dpl.join('\n'))]].concat(d.cinta.length ? [['Topik Panca Cinta', daftar(d.cinta.join('\n'))]] : [], pakai.kbc ? [['Materi integrasi KBC', daftar(s.kbc)]] : [])),
+    ['h', 'B. Desain Pembelajaran'], dua((cp ? [['Capaian pembelajaran', cp]] : []).concat([['Tujuan pembelajaran', daftar(d.tujuan)], ['Topik pembelajaran', d.judul], ['Praktik pedagogis', `Model: ${PA_MODEL[d.model].nama}\nMetode: ${d.metode.join(', ') || '-'}`], ['Media, alat, dan sumber', daftar(d.media.join('\n'))]],
+      [['lintas', 'Lintas disiplin ilmu'], ['kemitraan', 'Kemitraan pembelajaran'], ['lingkungan', 'Lingkungan pembelajaran'], ['digital', 'Pemanfaatan digital'], ['pemantik', 'Pertanyaan pemantik']].filter(x => pakai[x[0]]).map(x => [x[1], daftar(s[x[0]])]))),
+    ['h', 'C. Pengalaman Belajar'], ...(pakai.prinsip ? [['p', 'Prinsip pembelajaran yang ditonjolkan:'], ['no', paBaris_(s.prinsip)]] : []),
     ['tabel', [1900, 6338, 1400], [paKepala_(['Tahap', 'Kegiatan', 'Waktu']), [tebal('Kegiatan awal'), daftar(s.awal), tengah(`${tepi} menit${setiap}`)],
       [tebal('Kegiatan inti\nMemahami'), daftar(s.m), { t: `${inti} menit${d.pertemuan > 1 ? ' untuk semua pertemuan' : ''}`, rata: 'center', v: 1 }], [tebal('Mengaplikasi'), daftar(s.a), { t: '', v: 2 }], [tebal('Merefleksi'), daftar(s.r), { t: '', v: 2 }],
       [tebal('Kegiatan penutup'), daftar(s.penutup), tengah(`${tepi} menit${setiap}`)]], { kepala: 1 }],
     ['h', 'D. Asesmen Pembelajaran'], dua([['Asesmen awal', daftar(s.asesAwal)], ['Asesmen proses', daftar(s.asesProses)], ['Asesmen akhir', daftar(s.asesAkhir)]]), ['ttd', d.ttd]];
   const lampiran = [['judul', 'LAMPIRAN'], ['h', '1. Lembar observasi'], ['tabel', [600, 3438, 1400, 1400, 1400, 1400], [paKepala_(['No', 'Nama murid'].concat(kriteria.map(k => k[0])))].concat(Array.from({ length: 8 }, (_, i) => [tengah(i + 1), '', '', '', '', ''])), { kepala: 1 }],
     ['p', 'Skor: 4 = sangat baik, 3 = baik, 2 = cukup, 1 = perlu bimbingan. Nilai = jumlah skor : 16 × 100.'], ['tabel', [2700, 6938], [paKepala_(['Aspek', 'Yang diamati'])].concat(kriteria), { kepala: 1 }],
-    ['h', '2. Refleksi murid'], ['no', ['Apa hal terpenting yang saya pelajari hari ini?', 'Bagian mana yang masih sulit bagi saya?', 'Apa yang akan saya lakukan supaya lebih paham?']],
+    ['h', '2. Refleksi murid'], ['no', ['Apa hal terpenting yang saya pelajari hari ini?', 'Bagian mana yang masih sulit bagi saya?', 'Apa yang akan saya lakukan supaya lebih paham?'].concat(d.cinta.map(c => `Bagaimana pelajaran ini menumbuhkan ${c} dalam diri saya?`))],
     ['h', '3. Refleksi guru'], ['no', ['Apakah semua murid mencapai tujuan pembelajaran?', 'Kegiatan mana yang paling membantu murid belajar?', 'Apa yang perlu diperbaiki pada pertemuan berikutnya?']]];
   return [{ isi: isi }, { isi: lampiran }];
 }
@@ -649,11 +667,12 @@ const aksiPa = {
       const kosong = p.bab.filter(b => !b.jp).length; if (kosong) throw new Error(`${kosong} bab belum punya JP. Isi, atau tekan Bagi jam otomatis.`);
     } else {
       const d = paBacaIsian_(), lama = e.id && paCari_(e.id).data; wajib(d.judul, 'Judul materi'); wajib(d.tujuan, 'Tujuan pembelajaran'); wajib(d.materi, 'Materi'); wajib(d.mapel, 'Mata pelajaran');
+      if (e.jenis === 'modul') { wajib(d.dpl.length, 'Dimensi profil lulusan'); wajib(d.cinta.length, 'Topik Panca Cinta'); }
       if (e.jenis === 'modul') { d.jp = paAngka_('paJp', 1, 200, 'Jumlah JP'); d.pertemuan = paAngka_('paTemu', 1, 50, 'Jumlah pertemuan'); d.menit = paAngka_('paMenit', 20, 60, 'Menit per JP');
         if (d.jp * d.menit / d.pertemuan < 20) throw new Error('Jumlah pertemuan terlalu banyak untuk JP itu.'); }
       else d.menit = paAngka_('paMenit', 5, 600, 'Waktu mengerjakan');
       // suntingan lama memuat judul dan langkah lama, jadi guru yang memutuskan
-      if (d.ubah && (!lama || ['judul', 'model', 'metode', 'media', 'soal', 'pertemuan'].some(k => JSON.stringify(d[k]) !== JSON.stringify(lama[k])))
+      if (d.ubah && (!lama || ['judul', 'model', 'metode', 'media', 'soal', 'pertemuan', 'cinta'].some(k => JSON.stringify(d[k]) !== JSON.stringify(lama[k])))
         && await modal('Susun ulang?', '<p>Dokumen ini pernah Anda sunting. Susun ulang menurut isian baru, atau pertahankan suntingan Anda?</p>', 'Susun ulang', 'Pertahankan')) d.ubah = null;
     }
     const x = { id: e.id, jenis: e.jenis, data: e.data }; el.disabled = true;
