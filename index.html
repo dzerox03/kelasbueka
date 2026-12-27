@@ -1279,13 +1279,6 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 .guru[data-tema=lab] .panggung .meja-lab{transform:translateY(31px)}.guru[data-tema=lab] .panggung .pg-taman{bottom:15px}
 .guru[data-tema=lab] .panggung .pg-guru{bottom:19px}
 
-/* orang utan di pojok kiri atas; salam digeser ke kanan supaya tidak tertutup, balon ucapan tetap */
-.orang-utan{left:0;top:-4px;width:74px}.ou-ayun{transform-origin:41px 16px;animation:ou-ayun 4.4s infinite ease-in-out}
-@keyframes ou-ayun{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(8deg)}}
-.tm-gambar .orang-utan{display:none}
-@media(max-width:699px){[data-tema=hutan] .panggung .enggang{width:80px}[data-tema=hutan] .pg-teks>div{font-size:12.5px;white-space:nowrap;margin-right:-20px}[data-tema=hutan] .pg-teks>div,[data-tema=hutan] .pg-teks>h2{margin-left:54px}}
-@media(min-width:700px){.orang-utan{width:98px;left:4px}[data-tema=hutan] .pg-teks>div,[data-tema=hutan] .pg-teks>h2{margin-left:78px}}
-
 /* serangga terbang (sg-) di Hutan Kalimantan dan Terarium: di depan tanaman, di belakang Bu Eka dan balon ucapan */
 .sg,.sg-kunang{z-index:1}
 .sg-sayap{transform-box:fill-box;transform-origin:50% 100%;animation:sg-kepak .09s infinite alternate linear}.sg-sayap.bwh{transform-origin:50% 0}
@@ -4846,26 +4839,6 @@ const satwaTaman_ = () => hias_('', '<div class="ayun-pipit">' + pipit_('#3f8fe0
   + hias_('', pipit_('#e8643c', '#a83c1f', '#ffe3c4'), 'pipit') + hias_('', kupu_('#ff7a3d', '#ffb03a'), 'kupu-taman k1') + hias_('', kupu_('#c04fd0', '#f08ad0'), 'kupu-taman k2') + hias_('', kupu_('#2f8fe0', '#7cc8ff'), 'kupu-taman k3');
 /* enggang cula (Buceros rhinoceros): bertengger dan terbang, keduanya menghadap kiri */
 const PARUH = '<path d="M50 30C32 24 14 32 5 54c14-9 28-11 44-9z" fill="#ffc53d"/><path d="M8 50c13-7 27-9 41-8" stroke="#b86a08" stroke-width="2" fill="none"/><path d="M54 25C40 28 28 24 23 8c-8 12-2 27 14 27l15-1z" fill="#e2452b"/><path d="M23 8c-1 10 5 18 16 20" stroke="#ffc53d" stroke-width="3" fill="none" stroke-linecap="round"/>';
-/** orang utan bergelantungan di dahan pada pojok kiri atas; yang berayun hanya badannya, bertumpu di tangan */
-const ORANG_UTAN = (() => {
-  const tua = '#8a3508', bulu = '#c4581a', muda = '#e88437', kulit = '#5b4038';
-  const anggota = (d, t) => `<path d="${d}" stroke="${tua}" stroke-width="${t}"/><path d="${d}" stroke="${bulu}" stroke-width="${t - 2.5}"/><path d="${d}" stroke="${muda}" stroke-width="${t * .28}" stroke-dasharray="5 3" transform="translate(-1.500 -1)"/>`;
-  const rambut = (list, w) => `<path d="${list.map(([x, y, a, b]) => `M${x} ${y}q${a / 2 - 1} ${b / 2} ${a} ${b}`).join('')}" stroke="${w}" stroke-width="1.500"/>`;
-  return svg_(104, 142, `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M-8 6C18 18 48 10 96 15" stroke="#5a3417" stroke-width="9"/><path d="M-8 4C18 15 48 8 92 13" stroke="#96622f" stroke-width="2.500"/></g>
-  <path d="M96 15c4-9 13-11 20-7c-4 8-12 11-20 7zM92 16c4 6 11 9 18 6c-4-7-11-9-18-6zM70 13c1-8 8-13 15-12c0 8-7 13-15 12z" fill="#4c9f38"/><path d="M8 13c-2 9 2 15 9 18c3-7-1-15-9-18z" fill="#3a8430"/>
-  <g class="ou-ayun"><g fill="none" stroke-linecap="round" stroke-linejoin="round">
-    ${anggota('M43 106C34 110 28 118 35 127', 13)}${anggota('M62 106C74 108 78 118 69 126', 13)}
-    <path d="M34 128c4 4 9 4 13 2M70 127c-4 5-9 5-13 3" stroke="${kulit}" stroke-width="6"/>
-    <path d="M53 58C74 60 78 84 73 102C68 116 38 116 33 102C28 84 32 60 53 58z" fill="${bulu}" stroke="${tua}" stroke-width="1.500"/><path d="M53 76C64 76 67 88 64 100C60 109 46 109 42 100C39 88 42 76 53 76z" fill="${muda}" fill-opacity=".55"/>
-    ${rambut([[37, 84, -5, 9], [35, 94, -5, 9], [69, 84, 5, 9], [71, 94, 4, 9], [44, 108, -1, 7], [53, 110, 0, 7], [62, 108, 1, 7], [47, 84, 0, 8], [57, 88, 0, 8], [52, 96, 0, 7]], tua)}
-    ${anggota('M68 70C86 74 94 88 85 102', 12)}<path d="M85 103c0 3-2 5-4 6" stroke="${kulit}" stroke-width="7"/>
-    ${anggota('M38 70C28 56 38 36 41 18', 12)}<path d="M36 16c0-7 11-8 11-1M37 19c3 3 7 3 9 0" stroke="${kulit}" stroke-width="5.500"/></g>
-    <g><circle cx="80" cy="114" r="8" fill="#d8342b"/><path d="M80 104v-3M73 108l-2-2M87 108l2-2M71 115h-3M89 115h3M74 121l-2 2M86 121l2 2M80 123v3" stroke="#e9a13a" stroke-width="1.800" stroke-linecap="round"/><path d="M75 111q2-3 5-3" stroke="#fff" stroke-opacity=".6" stroke-width="1.800" fill="none" stroke-linecap="round"/></g>
-    <path d="M56 30l-3-7 7 5 2-7 4 8 7-4-3 8C78 38 80 48 77 57C73 70 45 71 40 58C36 46 42 34 56 30z" fill="${bulu}" stroke="${tua}" stroke-width="1.500" stroke-linejoin="round"/>
-    <path d="M59 38C72 34 77 46 73 55C71 66 47 67 45 56C41 46 47 35 59 38z" fill="${kulit}"/><ellipse cx="52" cy="47" rx="5.500" ry="5" fill="#a98068"/><ellipse cx="66" cy="47" rx="5.500" ry="5" fill="#a98068"/><ellipse cx="59" cy="57" rx="11" ry="7.500" fill="#cfa287"/>
-    <circle cx="52.500" cy="47" r="2.700" fill="#1d100b"/><circle cx="65.500" cy="47" r="2.700" fill="#1d100b"/><circle cx="53.300" cy="46" r=".9" fill="#fff"/><circle cx="66.300" cy="46" r=".9" fill="#fff"/><path d="M57 53.500v1M61 53.500v1" stroke="${kulit}" stroke-width="1.800" stroke-linecap="round"/><path d="M52.500 58q6.500 5 13 0" stroke="${kulit}" stroke-width="1.700" fill="none" stroke-linecap="round"/>
-  </g>`);
-})();
 const MATA_ENGGANG = '<circle cx="54" cy="35" r="4.5" fill="#fff"/><circle cx="53.5" cy="35" r="2.6" fill="#b3201a"/><circle cx="53" cy="35" r="1.2" fill="#120c0a"/>';
 const ENGGANG = svg_(130, 150, `<path d="M130 98C100 92 60 104 22 98" stroke="#6b3f1d" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M126 94C100 89 64 100 30 95" stroke="#9a6332" stroke-width="2.5" fill="none" stroke-linecap="round"/>
   <path d="M34 98c-12-2-18 6-20 15c10 1 18-5 20-15zM106 95c-2 12 4 19 13 21c1-10-4-18-13-21z" fill="#58ad3f"/>
@@ -5221,7 +5194,7 @@ const TEMA_ = {
     w: ['#a9dba0', '#f3f5c4', '#14301b', '#5f9f57', '#2f6b35'], m: ['#0c2a22', '#2b6150', '#f2fbe9', '#1d4a36', '#10301f'],
     siswa: 'Tiap tugas menumbuhkan satu pakis. Setelah dinilai, tumbuh kantong semar.', kosong: 'Hutanmu akan tumbuh dari sini.', guru: 'tinggi tumbuhan di hutan',
     latar: malam => lapis_('M0 128V40c10-22 30-22 40-4c8-26 36-26 44 2c10-18 32-16 40 4c10-30 44-28 52 0c10-16 28-14 36 4c12-30 44-28 52 2c10-18 30-18 38 2c10-24 38-22 46 2c10-16 30-18 52-4v80z', 1)
-      + hias_('right:-6px;top:-8px;width:104px', DAUN_BESAR, 'daun-besar') + hias_('', '<div style="transform:scaleX(-1)">' + ENGGANG_TERBANG + '</div>', 'enggang-terbang') + hias_('', ENGGANG, 'enggang') + hias_('', TALAWANG, 'talawang') + hias_('', ORANG_UTAN, 'orang-utan')
+      + hias_('right:-6px;top:-8px;width:104px', DAUN_BESAR, 'daun-besar') + hias_('', '<div style="transform:scaleX(-1)">' + ENGGANG_TERBANG + '</div>', 'enggang-terbang') + hias_('', ENGGANG, 'enggang') + hias_('', TALAWANG, 'talawang')
       + (malam ? kunang_() : hias_('', KUPU, 'kupu apung')
         + lintas_([[47, 50, 27, -9, 24, 0, capung_('#e2452b', '#8f1d10'), 'sg sg-capung'], [64, 30, 22, -13, 40, 1, LEBAH, 'sg'], [53, 32, 31, -17, 12, 0, KUMBANG_TERBANG, 'sg']])),
     tanah: lapis_('M0 74C40 58 70 84 120 76S210 60 260 78S360 66 400 74V128H0z', 2),
