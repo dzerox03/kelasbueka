@@ -9484,7 +9484,7 @@ function renderLaporan(){
 }
 
 /* ================= GURU: Perangkat Ajar ================= */
-const BERKAS_PERANGKAT = 'perangkat.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PERANGKAT = 'perangkat.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function gPerangkat(){
   await muatSkrip_(BERKAS_PERANGKAT, 'Perangkat Ajar belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
   if (S.user && S.tab === 'ajar') await tampilPerangkat_();
