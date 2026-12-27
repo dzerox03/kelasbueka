@@ -3302,7 +3302,7 @@ begin
       'darurat', m.darurat, 'periksa', m.periksa = r.ronde, 'temuan', m.temuan, 'suara', m.suara, 'diagnosis', m.diagnosis, 'skor', m.skor),
     -- jawaban diagnosis baru dikirim setelah pemain menjawab atau rapat selesai
     'rapat', case when r.fase in ('rapat', 'hasil') then
-      (r.data->'rapat' - 'kasus')
+      ((r.data->'rapat') - 'kasus')
       || jsonb_build_object('ciri', public._pato_ciri((r.data->'rapat'->>'kasus')::int))
       || case when m.diagnosis is not null or r.fase = 'hasil' then jsonb_build_object('kasus', r.data->'rapat'->'kasus') else '{}'::jsonb end
     end,
@@ -3360,7 +3360,7 @@ begin
     if v_top = 0 or v_sama > 1 or v_lewati >= v_top then v_n := null; end if;
     update public.pato_main set hidup = false, terbuka = true where id_ruang = r.id and nomor = v_n and not blokir returning peran = 'patogen' into v_pato;
     update public.pato_main p set skor = p.skor + 20 where p.id_ruang = r.id and p.peran <> 'patogen'
-      and exists (select 1 from public.pato_main q where q.id_ruang = r.id and q.nomor = p.suara and q.peran = 'patogen');
+      and exists (select 1 from public.pato_main q where q.id_ruang = r.id and q.nomor = p.suara and q.peran = 'patogen' and not q.blokir);
     update public.pato_ruang set fase = 'hasil', mulai = now(), ubah = now(), sampai = now() + interval '9 seconds', data = data || jsonb_build_object('hasil', jsonb_build_object('n', v_n, 'pato', v_pato, 'seri', v_top > 0 and v_n is null,
       'suara', (select coalesce(jsonb_agg(jsonb_build_array(nomor, suara) order by nomor), '[]'::jsonb) from public.pato_main where id_ruang = r.id and suara is not null))) where id = r.id;
   elsif r.fase = 'hasil' and r.sampai <= now() then
