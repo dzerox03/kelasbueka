@@ -1,0 +1,153 @@
+const assert = require('assert'), fs = require('fs'), os = require('os'), path = require('path'), XLSX = require('xlsx');
+const { siapkanDatabase, jalankanSql, q, rpc, nyalakan, matikan, buka } = require('./alat');
+const SQL = '../database/kelas-bu-eka.sql', SISWA = ['siswa', '3000000101', 'siswa123'], GURU = ['guru', 'guru', 'guru1234'];
+const tunggu = (p, ms) => p.waitForTimeout(ms), teks = (p, s) => p.innerText(s || '#main');
+const ke = async (p, t) => { await p.evaluate(t => go(t), t); await tunggu(p, 700); };
+
+const uji = {
+  async 'hak akses'() {
+    const tabel = await q("select relname, relrowsecurity r, has_table_privilege('anon', oid, 'select,insert,update,delete') a from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r'");
+    assert.deepStrictEqual(tabel.filter(t => !t.r || t.a).map(t => t.relname), [], 'tabel terbuka');
+    const fungsi = await q("select proname from pg_proc where pronamespace = 'public'::regnamespace and has_function_privilege('anon', oid, 'execute') and (left(proname, 1) = '_' or proname in ('ekspor_semua', 'reset_demo', 'izin_berkas', 'kumpul_file', 'kumpul_drive'))");
+    assert.deepStrictEqual(fungsi, [], 'fungsi dalam terbuka');
+  },
+
+  async 'semua menu'() {
+    await Promise.all([[GURU], [SISWA], [GURU, '2027-01-05T09:00:00+07:00']].map(async ([akun, jam]) => {
+      const { p, galat, tutup } = await buka(...akun, jam), menu = await p.$$eval('#nav button[data-tab]', l => l.map(b => b.dataset.tab));
+      assert(menu.length >= 8, 'menu ' + akun[0] + ' hanya ' + menu.length);
+      for (const t of menu) {
+        await ke(p, t);
+        const x = await p.evaluate(() => ({ lebih: document.documentElement.scrollWidth - innerWidth, isi: document.querySelector('#main').innerText.length }));
+        assert.deepStrictEqual(galat, [], `menu ${t} (${akun[0]})`);
+        assert(x.lebih <= 0, `menu ${t} (${akun[0]}) melebar ${x.lebih} piksel`);
+        assert(x.isi > 40, `menu ${t} (${akun[0]}) kosong`);
+      }
+      await tutup();
+    }));
+  },
+
+  async 'jadwal semester baru'() {
+    const { p, tutup } = await buka(...GURU, '2027-01-05T09:00:00+07:00');
+    await p.click('button:has-text("Salin jadwal")'); await p.waitForSelector('text=2 jadwal disalin');
+    assert.strictEqual((await q("select count(*)::int n from jadwal where semester = '2026-2'"))[0].n, 2);
+    await tunggu(p, 500); assert(!/masih kosong/.test(await teks(p)));
+    await tutup();
+  },
+
+  async 'daftar tugas guru'() {
+    const { p, galat, tutup } = await buka(...GURU); await ke(p, 'tugas');
+    assert.strictEqual(await p.locator('#daftarTugas > .card').count(), 15);
+    assert(/Pantau|Nilai/.test(await teks(p, '#daftarTugas > .card >> nth=0')), 'yang perlu dinilai tidak di atas');
+    await p.fill('#tCari', '13 kelas 2'); assert.strictEqual(await p.locator('#daftarTugas > .card').count(), 1);
+    await p.click('#daftarTugas summary'); assert(await p.locator('#daftarTugas button:visible').count() > 2);
+    await p.fill('#tCari', ''); await p.click('#tStatus button:has-text("Selesai")'); assert(await p.locator('#daftarTugas > details').count() === 15);
+    await p.click('text=/Tampilkan \\d+ lagi/'); assert(await p.locator('#daftarTugas > details').count() > 15);
+    assert.deepStrictEqual(galat, []); await tutup();
+  },
+
+  async 'tugas siswa: terlewat dan foto'() {
+    const { p, galat, tutup } = await buka(...SISWA);
+    assert(/\d+ tugas terlewat/.test(await teks(p, '#kTerlewat')), 'tugas terlewat tidak disebut');
+    assert(!/Semua tugas sudah dikirim/.test(await teks(p)));
+    await p.click('#kTerlewat button'); await tunggu(p, 500);
+    const id = await p.evaluate(() => S.sdata.tugas.find(t => t.jenis === 'unggah' && !t.sudah && statusSiswa_(t) === 'belum').id);
+    await p.evaluate(id => act.bukaTugas(id), id); await p.waitForSelector('#dr_' + id, { state: 'attached' });
+    await p.evaluate(() => { API.kirimTugas = async (t, id, f) => { const b = new Uint8Array(await f.arrayBuffer()); window.kiriman = { nama: f.name, jenis: f.type, isi: btoa(b.reduce((a, x) => a + String.fromCharCode(x), '')) }; }; });
+    await p.evaluate(async id => {
+      const d = new DataTransfer();
+      for (const [l, t] of [[3000, 4000], [2400, 1200]]) { const c = document.createElement('canvas'); c.width = l; c.height = t; const x = c.getContext('2d'); x.fillStyle = '#fc0'; x.fillRect(0, 0, l, t); x.fillStyle = '#024'; x.fillRect(l / 4, t / 4, l / 2, t / 2);
+        d.items.add(new File([await new Promise(r => c.toBlob(r, 'image/png'))], l + '.png', { type: 'image/png' })); }
+      const inp = document.querySelector(`#dr_${id} input`); inp.files = d.files; inp.dispatchEvent(new Event('change'));
+    }, id);
+    await p.waitForSelector('.foto-kirim > div:nth-child(2)'); await p.click('#kb_' + id); await p.waitForFunction(() => window.kiriman);
+    const k = await p.evaluate(() => window.kiriman), pdf = Buffer.from(k.isi, 'base64'), s = pdf.toString('latin1');
+    if (process.env.SIMPAN) fs.writeFileSync(process.env.SIMPAN, pdf);
+    assert.strictEqual(k.jenis, 'application/pdf'); assert(/\(2 halaman\)\.pdf$/.test(k.nama), k.nama);
+    assert(s.startsWith('%PDF-1.4') && s.trimEnd().endsWith('%%EOF') && /\/Count 2/.test(s) && /\/Width 1350\/Height 1800/.test(s), 'PDF salah');
+    s.match(/^\d{10} 00000 n/gm).forEach((x, i) => assert(s.slice(+x.slice(0, 10)).startsWith(i + 1 + ' 0 obj'), 'daftar isi PDF salah'));
+    assert.deepStrictEqual(galat, []); await tutup();
+  },
+
+  async 'ujian terkunci'() {
+    const id = (await q("insert into tugas (id_kelas, judul, tenggat, jenis, kategori, durasi, pantau, batas_keluar) select id, 'Ulangan', now() + interval '2 hours', 'kuis', 'UH', 30, true, 1 from kelas where nama = 'XI Contoh 1' returning id"))[0].id;
+    await q("insert into soal (id_tugas, nomor, pertanyaan, pilihan, kunci) select $1, n, 'Soal ' || n, '[\"A1\",\"B1\",\"C1\",\"D1\"]', 1 from generate_series(1, 5) n", [id]);
+    const { p, galat, tutup } = await buka(...SISWA, new Date().toISOString());
+    await p.waitForFunction(id => S.sdata && S.sdata.tugas.some(t => t.id === id), id);
+    p.evaluate(id => { act.kerjakanKuis(id); }, id); await p.waitForSelector('#dlg:not([hidden])');
+    assert(/Layar dijaga tetap menyala/.test(await teks(p, '#dlg')));
+    await p.click('#mOk'); await p.waitForSelector('body.uj-aktif'); await tunggu(p, 500);
+    assert(await p.evaluate(() => jumlahKunciLayar) >= 1, 'layar tidak dijaga menyala');
+    const pindah = h => p.evaluate(h => { Object.defineProperty(document, 'hidden', { get: () => h, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); }, h);
+    await pindah(true); await tunggu(p, 800); await pindah(false);
+    await p.waitForSelector('text=layar HP mati');
+    assert.strictEqual((await q('select terkunci from kuis_mulai where id_tugas = $1', [id]))[0].terkunci, true);
+    assert.deepStrictEqual(galat, []); await tutup();
+  },
+
+  async 'cadangan dan pemulihan'() {
+    // isi database tanpa urutan, untuk dibandingkan
+    const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);
+    const potret = async (tanpaSandi) => { const h = {}; for (const n of TABEL) h[n] = (await q(`select ${n === 'siswa' && tanpaSandi ? "(to_jsonb(x) - 'hash' - 'wajib_ganti')" : 'to_jsonb(x)'}::text t from ${n} x order by 1`)).map(x => x.t); return h; };
+    const f = path.join(os.tmpdir(), 'cadangan-uji.xlsx');
+
+    // 1. cadangan mingguan, ditulis seperti Apps Script lalu diunduh sebagai Excel
+    const e = await rpc('ekspor_semua', {}, 'service_role'), wb = XLSX.utils.book_new();
+    Object.entries(e).forEach(([n, rows]) => {
+      const k = Object.keys(rows[0] || { kosong: 1 }), sel = v => (v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : v);
+      const aoa = [k].concat(rows.map(r => k.map(x => sel(r[x]))));
+      aoa.forEach(r => r.forEach(v => assert(String(v).length <= 32767, 'sel terlalu panjang di ' + n)));
+      XLSX.utils.book_append_sheet(wb, XLSX.utils.aoa_to_sheet(aoa), n);
+    });
+    assert('info (lanjutan 2)' in e.wali_kelas[0], 'wali_kelas.info tidak dibagi'); XLSX.writeFile(wb, f);
+    const sebelum = await potret(), k = (await q("select id from kelas where nama = 'XI Contoh 1'"))[0].id;
+
+    const { p, galat, tutup } = await buka(...GURU); await ke(p, 'akun');
+    const pulihkan = async (berkas, pilih) => {
+      await p.setInputFiles('input[onchange^="act.pulihkan"]', berkas); await p.waitForSelector('#dlg:not([hidden])');
+      if (!pilih) return teks(p, '#dlg');
+      const isi = await teks(p, '#dlg'); for (const s of pilih) await p.check(s);
+      await p.click('#mOk'); await p.waitForSelector('text=Data sudah kembali', { timeout: 60000 }); const hasil = await teks(p, '#dlg'); await p.click('#mOk'); await tunggu(p, 300);
+      return isi + '\n' + hasil;
+    };
+    assert(/Tidak ada yang hilang/.test(await pulihkan(f))); await p.click('#mOk');
+
+    // satu kelas terhapus seluruhnya
+    await q('delete from siswa where id_kelas = $1', [k]); await q('delete from kelas where id = $1', [k]); await q('delete from gambar_soal');
+    await pulihkan(f, ['#dlg input[data-t=kelas]']);
+    const sesudah = await potret(); for (const n of TABEL) assert.deepStrictEqual(sesudah[n], sebelum[n], 'tabel ' + n + ' tidak kembali utuh');
+    await (await buka(...SISWA)).tutup(); // kata sandinya ikut kembali
+
+    // 2. unduhan guru, lalu satu tugas dan satu siswa terhapus; siswanya sudah didaftarkan lagi dengan NISN yang sama
+    const [unduhan] = await Promise.all([p.waitForEvent('download', { timeout: 60000 }), p.evaluate(() => { act.unduhSemua(); })]); await unduhan.saveAs(f);
+    assert(!/"hash"/.test(JSON.stringify(XLSX.utils.sheet_to_json(XLSX.readFile(f).Sheets.pemulihan))), 'kata sandi ikut terunduh');
+    const lama = await potret(true), t = (await q("select id from tugas where judul = 'Tugas 3 kelas 2'"))[0].id, s = (await q("select id, id_kelas, nama from siswa where nis = '3000000205'"))[0];
+    await q('delete from tugas where id = $1', [t]); await q('delete from siswa where id = $1', [s.id]);
+    const barunya = (await q("insert into siswa (nis, nama, id_kelas, hash, wajib_ganti) values ('3000000205', $1, $2, 'x', false) returning id", [s.nama, s.id_kelas]))[0].id;
+    await pulihkan(f, ['#dlg input[data-t=tugas]', '#dlg input[data-t=siswa]']);
+    const kini = await potret(true); for (const n of TABEL) assert.deepStrictEqual(kini[n].map(x => x.split(barunya).join(s.id)).sort(), [...lama[n]].sort(), 'tabel ' + n + ' tidak kembali utuh');
+    assert.deepStrictEqual(galat, []); await tutup();
+
+    // 3. guru lain tidak bisa mengisi data ke kelas yang bukan miliknya, dan tidak bisa membaca cadangannya
+    const g2 = await rpc('login', { p_peran: 'guru', p_user: 'guru2', p_sandi: 'guru1234' });
+    await q('delete from tugas where id = $1', [t]);
+    const r = await rpc('pulihkan_tabel', { p_token: g2.token, p_tabel: 'tugas', p_baris: lama.tugas.map(x => JSON.parse(x)) });
+    assert.strictEqual(r.masuk, 0); assert.deepStrictEqual(await rpc('cadangan_tabel', { p_token: g2.token, p_tabel: 'siswa' }), []);
+    await assert.rejects(rpc('pulihkan_tabel', { p_token: g2.token, p_tabel: 'guru', p_baris: [{ id: t }] }), /tidak dikenal/);
+  }
+};
+
+(async () => {
+  let gagal = 0; const pilih = process.argv.slice(2).join(' ');
+  try {
+    await siapkanDatabase(); await jalankanSql(SQL); await jalankanSql('isi.sql'); await jalankanSql(SQL); console.log('✓ SQL dijalankan dua kali');
+    await nyalakan();
+    for (const [nama, jalan] of Object.entries(uji)) {
+      if (!nama.includes(pilih)) continue;
+      const t0 = Date.now();
+      try { await jalan(); console.log(`✓ ${nama} (${((Date.now() - t0) / 1000).toFixed(1)} detik)`); }
+      catch (e) { gagal++; console.error(`✗ ${nama}: ${String(e.stack || e).slice(0, 2500)}`); }
+    }
+  } finally { await matikan(); }
+  process.exit(gagal ? 1 : 0);
+})().catch(e => { console.error(e); process.exit(1); });
