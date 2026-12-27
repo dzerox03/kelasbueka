@@ -9484,7 +9484,7 @@ function renderLaporan(){
 }
 
 /* ================= GURU: Perangkat Ajar ================= */
-const BERKAS_PERANGKAT = 'perangkat.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PERANGKAT = 'perangkat.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function gPerangkat(){
   await muatSkrip_(BERKAS_PERANGKAT, 'Perangkat Ajar belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
   if (S.user && S.tab === 'ajar') await tampilPerangkat_();
@@ -14651,7 +14651,8 @@ const act = {
     toast('Data guru diperbarui' + (hasil.username !== lama ? '. Username baru: ' + hasil.username : ''));
     await vAkun();
   }),
-  ubahDokumen: () => jalan(async () => {
+  /** selesai: dijalankan setelah tersimpan, misalnya menggambar ulang pratinjau. */
+  ubahDokumen: selesai => jalan(async () => {
     const d = await dokumenGuru_(), jab = jabatanKepala_().toLowerCase();
     if (d.gagal) throw new Error('Data belum bisa dimuat. Coba lagi saat sinyal kembali.');
     const f = (id, label, v, ket) => `<label>${label}<input id="${id}" maxlength="100" autocomplete="off" value="${esc(v)}" ${ket || ''}></label>`, angka18 = 'inputmode="numeric" placeholder="18 angka"';
@@ -14665,6 +14666,7 @@ const act = {
       });
       await simpanDokumen_(baru);
     })) return;
+    if (selesai) await selesai();
     toast('Tersimpan. Dokumen yang diunduh berikutnya langsung memakai data ini.');
   }),
   sembunyiWa: ya => {
