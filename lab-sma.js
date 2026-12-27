@@ -114,7 +114,7 @@ Object.assign(PK_LAB, {
       ['Bagian jantung yang mengatur irama denyut adalah …', ['Nodus sinoatrial', 'Katup trikuspid', 'Septum', 'Perikardium'], 'Nodus sinoatrial (SA) di atrium kanan membangkitkan impuls listrik, sehingga disebut pemacu jantung.'],
       ['Seseorang memiliki 70 denyut per menit dan volume sekuncup 70 ml. Berapa curah jantungnya?', ['4.900 ml per menit', '140 ml per menit', '1.000 ml per menit', '700 ml per menit'], 'Curah jantung = frekuensi denyut × volume sekuncup = 70 × 70 = 4.900 ml per menit.']
     ] },
-  urine: { nama: 'Uji Urine', warna: '#a16207', ket: 'Deteksi glukosa dan protein dalam urine', waktu: 20,
+  urine: { nama: 'Uji Urine', warna: '#a16207', ket: 'Uji protein dan glukosa dalam urine', waktu: 20,
     gbr: '<path d="M38 14h44v8h-3v42a8 8 0 0 1-8 8H49a8 8 0 0 1-8-8V22h-3z" fill="#fff" fill-opacity=".35" stroke="#fff" stroke-width="3"/><path d="M43 38h34v25a6 6 0 0 1-6 6H49a6 6 0 0 1-6-6z" fill="#fde047"/><path d="M66 30h8M66 40h8M66 50h8" stroke="#a16207" stroke-width="2"/><rect x="94" y="18" width="10" height="50" rx="2" fill="#fff"/><path d="M94 24h10v8H94z" fill="#b4431f"/><path d="M94 36h10v8H94z" fill="#7c3aed"/><path d="M94 48h10v8H94z" fill="#3b82f6"/>',
     tujuan: 'Menguji glukosa, protein, dan klorida dalam urine simulasi, lalu menghubungkannya dengan fungsi ginjal.',
     alat: ['Empat sampel urine simulasi', 'Larutan benedict, biuret, dan perak nitrat (AgNO₃)', 'Tabung reaksi, pipet tetes, dan penangas air'],
@@ -407,8 +407,9 @@ PK_COBA.urine = (L, el) => {
   if (u.i !== i) { u.i = i; u.s = {}; u.z = ''; }
   const z = semua[i], uji = [['g', 'Benedict', z.includes('g') ? '#b4431f' : '#3b82f6'], ['p', 'Biuret', z.includes('p') ? '#7c3aed' : '#6aa5e8'], ['c', 'AgNO₃', '#f4f4f0']], lengkap = uji.every(x => u.s[x[0]]);
   u.jawab = z;
-  el.innerHTML = pkMeja_('Tiga tabung uji urine', 200, `<text x="180" y="22" text-anchor="middle" font-size="14" fill="#1d2748">Sampel ${i + 1}</text>${uji.map((x, n) => { const X = 80 + n * 100, ada = u.s[x[0]];
-      return `<path d="M${X - 18} 86h36v48a18 18 0 0 1-36 0z" fill="${ada && x[0] !== 'c' ? x[2] : '#fbe27a'}"/>${ada && x[0] === 'c' ? `<path d="M${X - 18} 122h36v12a18 18 0 0 1-36 0z" fill="#fff" stroke="#d6d3c4"/>` : ''}<path d="M${X - 23} 36h46M${X - 19} 36v98a19 19 0 0 0 38 0V36" fill="none" stroke="#5f8aa6" stroke-width="3" stroke-linecap="round"/><text x="${X}" y="188" text-anchor="middle" font-size="12" fill="#fff">${x[1]}</text>`; }).join('')}`) +
+  el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 240" role="img" aria-label="Tiga tabung uji urine">${PK_KACA}${pkRuang_}${pkRak_(48, 264, 130, uji.map((x, n) => { const X = 90 + n * 90, ada = u.s[x[0]];
+      return pkTabung_(X, 74, 122, 17, `<path class="pk-cair" d="M${X - 15} 104h30v55a15 15 0 0 1-30 0z" fill="${ada && x[0] !== 'c' ? x[2] : '#f0d565'}"/>${ada && x[0] === 'c' ? `<path d="M${X - 15} 138q8-6 15-1t15-1v23a15 15 0 0 1-30 0z" fill="#fbfaf5"/>` : ''}`); }).join(''))}
+      ${uji.map((x, n) => `<g><rect x="${52 + n * 90}" y="208" width="76" height="22" rx="11" fill="#0b1319" opacity=".72"/><text x="${90 + n * 90}" y="223.5" text-anchor="middle" font-size="13" fill="#fff">${x[1]}</text></g>`).join('')}</svg><span class="pk-info">Sampel ${i + 1}</span></div>` +
     `<div class="card"><div class="pk-warna"><span><i style="background:#3b82f6"></i>Benedict −</span><span><i style="background:#b4431f"></i>Benedict + (glukosa)</span><span><i style="background:#6aa5e8"></i>Biuret −</span><span><i style="background:#7c3aed"></i>Biuret + (protein)</span><span><i style="background:#fff"></i>AgNO₃ + (endapan klorida)</span></div>
       ${lengkap ? `${pkOpsi_('Apa kemungkinannya?', 'z', Object.entries(PK_URINE))}<div id="pkSaran"></div><button class="btn full" ${u.z ? '' : 'disabled'} onclick="act.pkUrine()">Catat hasil</button>`
       : `<label>Lakukan ketiga uji</label><div class="pk-pilih">${uji.map(x => `<button class="chip" ${u.s[x[0]] ? 'disabled' : ''} onclick="act.pkTetesUrine('${x[0]}')">${u.s[x[0]] ? '✓ ' : ''}${x[1]}${x[0] === 'g' ? ' + panaskan' : ''}</button>`).join('')}</div>`}</div>`;

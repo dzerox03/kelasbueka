@@ -246,6 +246,30 @@ const uji = {
     assert.deepStrictEqual(galat, []); await tutup();
   },
 
+  async 'lab virtual'() {
+    const { p, galat, tutup } = await buka(...SISWA); await ke(p, 'lab'); await p.waitForSelector('.petak');
+    const ids = await p.evaluate(() => Object.keys(PK_LAB)), topik = await p.evaluate(() => PK_TOPIK.flatMap(t => t[1]));
+    assert.deepStrictEqual([...topik].sort(), [...ids].sort(), 'praktikum tidak ada di daftar topik'); assert(ids.every(i => /^[a-z]{2,10}$/.test(i)), 'kode praktikum ditolak database');
+    const gambar = await p.evaluate(() => [...Object.keys(PK_AIR), ...Object.keys(PK_JAMUR), ...Object.keys(PK_BENTUK), ...Object.keys(PK_VIRUS), ...PK_UNTAI.map(t => t[0]), ...PK_BAHAN.map(b => b[0]), ...Object.keys(PK_BUAH), ...Object.keys(PK_ALAT_BEDAH),
+      'meja', 'ingen', 'lampu', 'darah_tetes', 'darah_rata', 'darah_gumpal', 'daun_rebus', 'daun_pucat', 'dna_banyak', 'dna_sedikit', ...Object.values(PK_DAUN).flatMap(d => [d[1], d[2]]), ...Object.values(PK_BEDAH).flatMap(b => ['a', 'z', 'b', 'c', 'd'].map(k => b.h + '-' + k))]);
+    assert.deepStrictEqual(gambar.filter(g => !fs.existsSync(path.join('..', 'lab', g + '.webp'))), [], 'gambar tidak ada');
+    for (const id of ids) {
+      await p.evaluate(id => { act.pkBuka(id); act.pkTahap(2); }, id); await tunggu(p, 60);
+      const x = await p.evaluate(() => [document.documentElement.scrollWidth - innerWidth, document.querySelector('#pkAlat').innerText.length]);
+      assert.deepStrictEqual(galat, [], id); assert(x[0] <= 0, id + ' melebar'); assert(x[1] > 20, id + ' kosong');
+    }
+    // satu pembedahan dari awal sampai selesai: menyayat dengan jari, lalu mengetuk setiap organ
+    await p.evaluate(() => { act.pkBuka('bedahkatak'); act.pkTahap(2); act.pkBedahMulai(); }); await p.click('text=Pinset'); assert(/bukan memotong/.test(await teks(p, '#pkSaran')));
+    await p.click('text=Gunting bedah'); await p.$eval('#pkBadan', s => s.scrollIntoView({ block: 'center' }));
+    const garis = await p.evaluate(() => { const T = PK_LETAK.katak, r = document.querySelector('#pkBadan').getBoundingClientRect(); return pkTitikGaris_(T.z, 20).map(q => [r.left + q[0] / T.u[0] * r.width, r.top + q[1] / T.u[1] * r.height]); });
+    await p.mouse.move(...garis[0]); await p.mouse.down(); for (const t of garis) await p.mouse.move(...t); await p.mouse.up();
+    assert((await p.evaluate(() => S.lab.st.data[0].n)) > 85, 'sayatan tepat dinilai rendah');
+    await p.evaluate(() => { act.pkAlatBedah('skalpel'); act.pkBantuSayat(); });
+    const sisa = await p.evaluate(() => { const T = PK_LETAK.katak; for (let i = 0; i < 30 && S.lab.st.data.length < PK_LAB.bedahkatak.target[0]; i++) { if (!S.lab.u.cari) act.pkAngkat(); const l = T[S.lab.u.angkat ? 'd' : 'c'], [x, y] = l[S.lab.u.cari][0]; pkKetukOrgan_(x, y, { [S.lab.u.cari]: l[S.lab.u.cari] }); } return PK_LAB.bedahkatak.target[0] - S.lab.st.data.length; });
+    assert.strictEqual(sisa, 0, 'organ tidak bisa ditemukan semua'); assert(/Nilai keterampilanmu \d+/.test(await teks(p)));
+    await p.evaluate(() => act.pkTahap(3)); assert(await p.$('.pk-soal')); assert.deepStrictEqual(galat, []); await tutup();
+  },
+
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
     // ruang Detektif Patogen (pato_*) hanya sementara dan tidak dicadangkan; skornya ada di skor_game

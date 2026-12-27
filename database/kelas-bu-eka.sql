@@ -2512,7 +2512,7 @@ returns boolean language plpgsql security definer set search_path = public, exte
 declare s public.sesi := public._sesi(p_token, 'siswa'); v_maks int;
 begin
   -- nama game bebas (game baru tidak perlu mengubah database), tetapi jumlahnya dibatasi
-  if coalesce(p_game, '') !~ '^[a-z]{2,12}$' or (select count(*) from public.skor_game where id_siswa = s.id_user and game <> p_game) >= 40 then
+  if coalesce(p_game, '') !~ '^[a-z]{2,12}$' or (select count(*) from public.skor_game where id_siswa = s.id_user and game <> p_game) >= 100 then
     raise exception 'Game tidak dikenal.';
   end if;
   -- nilai tertinggi yang mungkin dicapai; permainan tanpa akhir diberi batas longgar
@@ -2559,7 +2559,7 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare s public.sesi := public._sesi(p_token, 'siswa'); v_ubah bigint := floor(extract(epoch from clock_timestamp()) * 1000); l public.lab_kerja;
 begin
   if coalesce(p_id, '') !~ '^[a-z]{2,10}$' or jsonb_typeof(p_isi) is distinct from 'object'
-     or (select count(*) from public.lab_kerja where id_siswa = s.id_user and praktikum <> p_id) >= 40 then
+     or (select count(*) from public.lab_kerja where id_siswa = s.id_user and praktikum <> p_id) >= 100 then
     raise exception 'Data praktikum tidak valid.';
   end if;
   if length(p_isi::text) > 60000 then raise exception 'Data praktikum terlalu banyak.'; end if;

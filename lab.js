@@ -1,5 +1,6 @@
 /* =====================================================================
-   LAB VIRTUAL — kerangka dan enam praktikum pertama. Praktikum lain ada di lab-sma.js.
+   LAB VIRTUAL — kerangka dan enam praktikum pertama. Praktikum lain ada di
+   lab-sma.js, lab-amati.js, dan lab-bedah.js. Gambarnya ada di folder lab/.
    Dimuat oleh index.html saat menu Lab Virtual pertama kali dibuka.
    Setelah mengubah file ini, naikkan nomor versinya di index.html
    (BERKAS_LAB) dan di sw.js (INTI) supaya HP mengambil yang baru.
@@ -87,10 +88,10 @@ const PK_LAB = {
       ['Cahaya warna apa yang paling sedikit menghasilkan gelembung?', ['Hijau', 'Merah', 'Biru', 'Putih'], 'Klorofil lebih banyak memantulkan cahaya hijau, sedangkan merah dan biru banyak diserap.'],
       ['Mengapa hanya satu faktor yang boleh diubah setiap kali?', ['Supaya penyebab perubahan hasilnya jelas', 'Supaya percobaan cepat selesai', 'Supaya tanaman tidak layu', 'Supaya gelembung makin banyak'], 'Faktor yang diubah disebut variabel bebas. Faktor lain dijaga tetap dan disebut variabel kontrol.']
     ] },
-  makanan: { nama: 'Uji Zat Makanan', warna: '#b45309', ket: 'Cari amilum, gula, protein, dan lemak', waktu: 25,
+  makanan: { nama: 'Uji Zat Makanan', warna: '#b45309', ket: 'Uji karbohidrat, glukosa, protein, dan lemak', waktu: 25,
     gbr: '<g stroke="#fff" stroke-width="2.5"><path d="M26 14v44a8 8 0 0 0 16 0V14" fill="#1e1b4b"/><path d="M52 14v44a8 8 0 0 0 16 0V14" fill="#ea580c"/><path d="M78 14v44a8 8 0 0 0 16 0V14" fill="#8b5cf6"/></g><path d="M27 15h14v14H27zM53 15h14v14H53zM79 15h14v14H79z" fill="#fff" opacity=".55"/><path d="M14 40h92" stroke="#fde68a" stroke-width="5" stroke-linecap="round"/>',
-    tujuan: 'Menguji kandungan amilum, gula pereduksi, protein, dan lemak pada bahan makanan sehari-hari.',
-    alat: ['Nasi, putih telur, margarin, pisang matang, tempe, susu', 'Larutan lugol, benedict, dan biuret', 'Kertas buram', 'Tabung reaksi, pipet tetes, penangas air'],
+    tujuan: 'Menguji kandungan karbohidrat (amilum dan glukosa), protein, dan lemak pada bahan makanan sehari-hari.',
+    alat: ['Nasi, kentang, putih telur, tahu, tempe, susu, pisang matang, margarin, minyak goreng', 'Larutan lugol, benedict, dan biuret', 'Kertas buram', 'Tabung reaksi, pipet tetes, penangas air'],
     langkah: ['Pilih bahan makanan yang sudah dihaluskan.', 'Pilih pereaksi, lalu teteskan ke bahan.', 'Khusus benedict, panaskan tabung di penangas air.', 'Bandingkan warnanya dengan warna acuan, lalu tentukan hasilnya.', 'Uji sedikitnya 3 bahan dengan keempat cara.'],
     aman: 'Pakai kacamata pelindung dan jangan menyentuh pereaksi. Arahkan mulut tabung yang dipanaskan menjauhi orang. Makanan yang sudah diuji tidak boleh dimakan.',
     target: [12, 'pengujian'],
@@ -151,7 +152,7 @@ const PK_LAB = {
 };
 const PK_CAHAYA = { putih: ['Putih', 1, '#fff3b0'], merah: ['Merah', .85, '#ff9a8f'], biru: ['Biru', .9, '#9cc4ff'], hijau: ['Hijau', .22, '#a8eda0'], gelap: ['Dimatikan', 0, '#ffffff'] };
 /* bahan: id, nama, warna, zat yang dikandung (sesuai id uji) */
-const PK_BAHAN = [['nasi', 'Nasi', '#f7f5ea', 'a'], ['telur', 'Putih telur', '#fbf3cf', 'p'], ['margarin', 'Margarin', '#ffd84d', 'l'], ['pisang', 'Pisang matang', '#f6e3a1', 'ag'], ['tempe', 'Tempe', '#e2cfa4', 'pl'], ['susu', 'Susu', '#ffffff', 'gpl']];
+const PK_BAHAN = [['nasi', 'Nasi', '#f7f5ea', 'a'], ['telur', 'Putih telur', '#fbf3cf', 'p'], ['margarin', 'Margarin', '#ffd84d', 'l'], ['kentang', 'Kentang', '#f1e3b0', 'a'], ['tahu', 'Tahu', '#f8f4e6', 'pl'], ['minyak', 'Minyak goreng', '#eebc3a', 'l'], ['pisang', 'Pisang matang', '#f6e3a1', 'ag'], ['tempe', 'Tempe', '#e2cfa4', 'pl'], ['susu', 'Susu', '#ffffff', 'gpl']];
 /* uji: id, nama cara, judul kolom, zat, warna negatif, warna positif, arti warna negatif, arti warna positif */
 const PK_UJI = [['a', 'Lugol', 'Amilum (lugol)', 'amilum', '#c98a2b', '#1d1b4b', 'cokelat', 'biru kehitaman'], ['g', 'Benedict', 'Gula (benedict)', 'gula pereduksi', '#3b82f6', '#b4431f', 'tetap biru', 'merah bata'],
   ['p', 'Biuret', 'Protein (biuret)', 'protein', '#6aa5e8', '#7c3aed', 'biru', 'ungu'], ['l', 'Kertas buram', 'Lemak (kertas buram)', 'lemak', '#d8c39a', '#fff6d8', 'tetap buram', 'tembus cahaya']];
@@ -163,6 +164,14 @@ const pkKunci_ = () => 'lab_' + S.user.id;
 const pkKode_ = id => 'pk' + id;
 const pkSemua_ = () => load(pkKunci_()) || {};
 const pkGuru_ = () => S.user.role === 'guru';
+const pkGbr_ = nama => `lab/${nama}.webp?v=1`; // naikkan ?v= bila gambarnya diganti
+const pkRuang_ = `<image href="${pkGbr_('meja')}" width="360" height="240"/>`;
+/** Tabung reaksi kaca. x = tengah, y = bibir tabung, h = tinggi, r = jari-jari, isi = gambar cairan di dalamnya. */
+const pkTabung_ = (x, y, h, r, isi) => { const d = `M${x - r} ${y}v${h - r}a${r} ${r} 0 0 0 ${2 * r} 0V${y}z`;
+  return `<path d="${d}" fill="#dff0f6" opacity=".35"/>${isi}<path d="${d}" fill="url(#pkKaca)" stroke="#fff" stroke-opacity=".75" stroke-width="1.6"/><ellipse cx="${x}" cy="${y}" rx="${r + 3}" ry="4.5" fill="#fff" fill-opacity=".3" stroke="#f4fbff" stroke-width="2.2"/><ellipse cx="${x}" cy="${y + 1.4}" rx="${r + 3}" ry="4.5" fill="none" stroke="#5b7486" stroke-opacity=".45" stroke-width=".8"/>`; };
+const PK_KACA = '<defs><linearGradient id="pkKaca"><stop offset="0" stop-color="#3f5a6b" stop-opacity=".4"/><stop offset=".12" stop-color="#fff" stop-opacity=".12"/><stop offset=".2" stop-color="#fff" stop-opacity=".75"/><stop offset=".3" stop-color="#fff" stop-opacity=".08"/><stop offset=".72" stop-color="#fff" stop-opacity="0"/><stop offset=".86" stop-color="#fff" stop-opacity=".35"/><stop offset="1" stop-color="#3f5a6b" stop-opacity=".45"/></linearGradient><linearGradient id="pkKayu" x2="0" y2="1"><stop offset="0" stop-color="#d9ab74"/><stop offset=".5" stop-color="#b98149"/><stop offset="1" stop-color="#8a5a2f"/></linearGradient></defs>';
+/** Rak kayu: tabung dimasukkan di antara dua bilahnya. */
+const pkRak_ = (x, l, y, isi) => `<ellipse cx="${x + l / 2}" cy="${y + 78}" rx="${l * .56}" ry="8" fill="#1c1208" opacity=".28"/><rect x="${x}" y="${y}" width="9" height="78" rx="2" fill="url(#pkKayu)"/><rect x="${x + l - 9}" y="${y}" width="9" height="78" rx="2" fill="url(#pkKayu)"/><rect x="${x}" y="${y + 66}" width="${l}" height="12" rx="2.5" fill="url(#pkKayu)"/>${isi}<rect x="${x - 3}" y="${y + 4}" width="${l + 6}" height="13" rx="2.5" fill="url(#pkKayu)"/>`;
 const pkDes_ = x => (Math.round(x * 10) / 10).toFixed(1).replace('.', ',');
 const pkTanda_ = x => (Math.round(x * 10) / 10 > 0 ? '+' : '') + pkDes_(x).replace('-', '−').replace(/^−0,0$/, '0,0');
 const pkKosong_ = () => ({ data: [], jwb: {}, simpul: '', benih: String(Math.random()).slice(2, 10) });
@@ -281,14 +290,15 @@ const pkGeser_ = (id, label, min, maks, langkah, nilai, satuan) => `<div class="
   <input type="range" id="${id}" min="${min}" max="${maks}" step="${langkah}" value="${nilai}" oninput="act.pkAtur('${id}',+this.value,'${satuan}')"></div>`;
 
 /* ---------- Halaman daftar praktikum ---------- */
-const PK_TOPIK = [['Sel dan metabolisme', ['mikroskop', 'osmosis', 'enzim', 'respirasi', 'mitosis']], ['Tumbuhan', ['fotosint', 'potometer', 'tumbuh']], ['Tubuh manusia', ['makanan', 'darah', 'nadi', 'urine']],
-  ['Genetika, evolusi, dan bioteknologi', ['silang', 'dihibrid', 'protein', 'gel', 'seleksi']], ['Keanekaragaman dan lingkungan', ['kunci', 'gram', 'kuadrat']]];
+const PK_TOPIK = [['Mikroskop dan makhluk hidup kecil', ['mikroskop', 'sampelair', 'jamur', 'bakteri', 'gram', 'virus']], ['Pembedahan hewan', ['bedahkatak', 'bedahikan', 'bedahaves', 'bedahtikus', 'bedahkadal']],
+  ['Tumbuhan', ['fotosint', 'sachs', 'potometer', 'tumbuh']], ['Tubuh manusia', ['darah', 'makanan', 'urine', 'nadi']], ['Sel dan metabolisme', ['osmosis', 'enzim', 'respirasi', 'mitosis']],
+  ['Genetika, evolusi, dan bioteknologi', ['untaidna', 'dnabuah', 'silang', 'dihibrid', 'protein', 'gel', 'seleksi']], ['Keanekaragaman dan lingkungan', ['kunci', 'kuadrat']]];
 /** Praktikum yang dibuka guru untuk siswa ini. Guru sendiri selalu melihat semuanya. */
 const pkAda_ = id => { const t = labTampil_(); return !t || t.includes(id); };
 const pkDaftar_ = st => PK_TOPIK.map(([judul, semua]) => [judul, semua.filter(pkAda_)]).filter(t => t[1].length).map(([judul, ids]) => `<h2 class="sec-title">${judul}</h2><div class="grid-game">${ids.map(i => pkPetak_(st, i)).join('')}</div>`).join('');
 const pkPetak_ = (st, id) => {
   const E = PK_LAB[id], x = st[id] || {};
-  return `<button class="petak" onclick="act.pkBuka('${id}')"><span class="g-gambar" style="background:${E.warna}"><svg viewBox="0 0 120 80" aria-hidden="true">${E.gbr}</svg></span>
+  return `<button class="petak" onclick="act.pkBuka('${id}')"><span class="g-gambar" style="background:${E.warna}"><svg viewBox="0 0 120 80" ${E.foto ? 'preserveAspectRatio="xMidYMid slice"' : ''} aria-hidden="true">${E.foto ? `<image href="${pkGbr_(E.foto)}" width="120" height="80" preserveAspectRatio="xMidYMid slice"/>` : E.gbr}</svg></span>
     <span class="g-isi"><b>${E.nama}</b><small>${E.ket}</small><small>${x.terbaik != null ? `<span class="pk-sudah">✓ Selesai, nilai ${x.terbaik}</span>` : (x.data || []).length ? 'Sedang dikerjakan' : 'Sekitar ' + E.waktu + ' menit'}</small></span></button>`;
 };
 async function tampilLab_(){
@@ -597,16 +607,10 @@ function pkLaju_(u){
 PK_COBA.fotosint = (L, el) => {
   const u = L.u; if (!u.j) Object.assign(u, { j: 30, c: 'putih', s: 1, t: 25 });
   u.jalan = false;
-  const daun = [0, 1, 2, 3, 4, 5, 6].map(i => { const y = 186 - i * 14, x = 262 + Math.sin(i) * 3; return `<g fill="${i % 2 ? '#3f9b3a' : '#58b84c'}"><ellipse cx="${x - 13}" cy="${y - 4}" rx="13" ry="4" transform="rotate(18 ${x - 13} ${y - 4})"/><ellipse cx="${x + 13}" cy="${y - 4}" rx="13" ry="4" transform="rotate(-18 ${x + 13} ${y - 4})"/></g>`; }).join('');
   el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 240" role="img" aria-label="Hydrilla di bawah corong dalam gelas kimia, disinari lampu">
-      <rect y="206" width="360" height="34" fill="#c79a6b"/><rect y="206" width="360" height="5" fill="#a97d50"/>
-      <path id="pkSinar" opacity=".5"/>
-      <path d="M196 74h132v126a8 8 0 0 1-8 8H204a8 8 0 0 1-8-8z" fill="#9bd6f5" opacity=".55"/><path d="M190 56h6v144a8 8 0 0 0 8 8h116a8 8 0 0 0 8-8V56h6" fill="none" stroke="#5f8aa6" stroke-width="3"/>
-      <path d="M262 192C256 160 268 130 262 100" stroke="#2f7d32" stroke-width="3" fill="none"/>${daun}
-      <path d="M212 200 252 108V78h20v30l40 92" fill="#fff" fill-opacity=".18" stroke="#6b93ab" stroke-width="2"/>
-      <path d="M248 100V28a14 14 0 0 1 28 0v72" fill="#cfeafa" fill-opacity=".7" stroke="#5f8aa6" stroke-width="2.5"/><path id="pkGas" d="" fill="#fff"/>
-      <g id="pkBuih" fill="#fff" stroke="#7fb4cf" stroke-width=".8"></g>
-      <g id="pkLampu"><path d="M-4 206h32M12 206v-66" stroke="#45566b" stroke-width="5" stroke-linecap="round"/><path d="M4 124 26 114v42L4 146z" fill="#45566b"/><ellipse id="pkBola" cx="27" cy="135" rx="6" ry="17"/></g>
+      <image href="${pkGbr_('ingen')}" width="360" height="240"/><path id="pkGas" d="" fill="#f3fbff" fill-opacity=".75"/>
+      <g id="pkBuih" fill="#fff" fill-opacity=".85" stroke="#7fb4cf" stroke-width=".6"></g><path id="pkSinar" opacity=".5" style="mix-blend-mode:soft-light"/>
+      <g id="pkLampu"><ellipse cx="4" cy="216" rx="34" ry="5" opacity=".25"/><image href="${pkGbr_('lampu')}" x="-28" y="133" width="62" height="85" preserveAspectRatio="none"/><ellipse id="pkBola" cx="25" cy="161" rx="6" ry="7.5"/></g>
       <text x="14" y="26" font-size="13" fill="#1d2748" id="pkJarak"></text><text x="14" y="46" font-size="13" fill="#1d2748" id="pkHitung"></text></svg></div>
     <div class="card"><div id="pkAtur">
       ${pkGeser_('pkJ', 'Jarak lampu', 10, 50, 10, u.j, ' cm')}<label>Warna cahaya</label>${pkChip_('pkCahaya', Object.keys(PK_CAHAYA).map(k => [k, PK_CAHAYA[k][0]]), u.c)}
@@ -617,7 +621,7 @@ PK_COBA.fotosint = (L, el) => {
 function pkSetelLampu_(){
   const u = S.lab.u, x = 176 - u.j * 3.4, w = PK_CAHAYA[u.c][2], mati = u.c === 'gelap';
   $('#pkLampu').setAttribute('transform', `translate(${x} 0)`); $('#pkBola').setAttribute('fill', mati ? '#7b8794' : w);
-  $('#pkSinar').setAttribute('d', mati ? '' : `M${x + 30} 122L330 60V204L${x + 30} 150z`); $('#pkSinar').setAttribute('fill', w); $('#pkSinar').setAttribute('opacity', (.25 + 7 / u.j).toFixed(2));
+  $('#pkSinar').setAttribute('d', mati ? '' : `M${x + 25} 153L336 72V214L${x + 25} 169z`); $('#pkSinar').setAttribute('fill', w); $('#pkSinar').setAttribute('opacity', (.4 + 6 / u.j).toFixed(2));
   $('#pkJarak').textContent = `Jarak ${u.j} cm, suhu ${u.t} °C`; $('#pkHitung').textContent = '';
 }
 function pkSaranFoto_(){
@@ -633,13 +637,12 @@ PK_COBA.makanan = (L, el) => {
   if (sudah) u.f = 2;
   const siap = u.f === 2 || (u.f === 1 && u.u !== 'g'), kertas = u.u === 'l', warna = !u.f ? B[2] : u.u === 'g' && u.f === 1 ? '#3b82f6' : pos ? U[5] : U[4];
   const n = b => PK_UJI.filter(x => L.st.data.some(d => d.b === b && d.u === x[0])).length;
-  el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 200" role="img" aria-label="${B[1]}, uji ${U[1]}"><rect y="172" width="360" height="28" fill="#c79a6b"/><rect y="172" width="360" height="5" fill="#a97d50"/>
-      ${kertas ? `<path d="M96 54h168l10 114H86z" fill="#d8c39a" stroke="#b39a69" stroke-width="2"/>${u.f ? `<ellipse class="pk-cair" id="pkCair" cx="180" cy="112" rx="50" ry="34" fill="#d8c39a"/>` : ''}`
-      : `${u.u === 'g' && u.f === 2 && !sudah ? '<g fill="none" stroke="#9fb6c4" stroke-width="3" stroke-linecap="round"><path class="pk-uap" d="M150 44q-6-8 0-16"/><path class="pk-uap" style="animation-delay:.6s" d="M208 40q6-8 0-16"/></g>' : ''}
-        ${u.u === 'g' && u.f === 2 ? '<path d="M112 92h136v74a6 6 0 0 1-6 6H118a6 6 0 0 1-6-6z" fill="#bfe3f5" stroke="#6b93ab" stroke-width="2.5"/>' : '<path d="M120 112h120M130 172v-60M230 172v-60" stroke="#8a5a32" stroke-width="8" stroke-linecap="round"/>'}
-        <path class="pk-cair ${u.u === 'g' && u.f === 2 && pos && !sudah ? 'pk-benedict' : ''}" id="pkCair" d="M161 86h38v62a19 19 0 0 1-38 0z" fill="${u.f ? (sudah ? warna : B[2]) : B[2]}"/>
-        <path d="M156 26h48M160 26v122a20 20 0 0 0 40 0V26" fill="none" stroke="#5f8aa6" stroke-width="3" stroke-linecap="round"/><path d="M168 40v90" stroke="#fff" stroke-width="4" opacity=".7" stroke-linecap="round"/>`}
-      <text x="14" y="26" font-size="14" fill="#1d2748">${B[1]}</text><text x="14" y="44" font-size="12" fill="#1d2748">${u.f ? '+ ' + (kertas ? 'digosokkan, lalu dikeringkan' : U[1].toLowerCase()) + (u.u === 'g' && u.f === 2 ? ', dipanaskan' : '') : ''}</text></svg></div>
+  const panas = u.u === 'g' && u.f === 2, isi = `<path class="pk-cair ${panas && pos && !sudah ? 'pk-benedict' : ''}" id="pkCair" d="M235 104h30v55a15 15 0 0 1-30 0z" fill="${sudah ? warna : B[2]}"/>`;
+  el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 240" role="img" aria-label="${B[1]}, uji ${U[1]}">${PK_KACA}${pkRuang_}
+      <ellipse cx="92" cy="212" rx="76" ry="11" fill="#1c1208" opacity=".22"/><image href="${pkGbr_(u.b)}" x="14" y="106" width="156" height="110" preserveAspectRatio="xMidYMax meet"/>
+      ${kertas ? `<path d="M192 92l136-6 12 118-152 6z" fill="#1c1208" opacity=".2" transform="translate(4 5)"/><path d="M190 90l138-6 12 118-154 6z" fill="#d8c39a"/><path d="M190 90l138-6 12 118-154 6zM206 120l118-5M203 158l126-5M222 88l-8 118" fill="none" stroke="#a88d58" stroke-opacity=".45"/>${u.f ? '<path class="pk-cair" id="pkCair" d="M228 150c-6-22 14-36 36-34 26-4 44 12 40 32-2 22-26 30-46 26-16 2-28-10-30-24z" fill="#d8c39a"/>' : ''}`
+      : panas ? `<ellipse cx="250" cy="216" rx="62" ry="8" fill="#1c1208" opacity=".28"/><path d="M194 128h112v78a9 9 0 0 1-9 9h-94a9 9 0 0 1-9-9z" fill="#b9dfee" opacity=".55"/>${pkTabung_(250, 64, 124, 17, isi)}<path d="M194 128h112v78a9 9 0 0 1-9 9h-94a9 9 0 0 1-9-9z" fill="#a9d6ea" opacity=".3"/><path d="M190 112h120M194 112v94a9 9 0 0 0 9 9h94a9 9 0 0 0 9-9v-94" fill="none" stroke="#f4fbff" stroke-width="3" stroke-linecap="round"/><path d="M203 124v74" stroke="#fff" stroke-width="5" opacity=".65" stroke-linecap="round"/><ellipse cx="250" cy="128" rx="56" ry="5" fill="#e9f8ff" opacity=".55"/>${sudah ? '' : '<g fill="none" stroke="#fff" stroke-opacity=".7" stroke-width="4" stroke-linecap="round"><path class="pk-uap" d="M216 104q-7-9 0-18"/><path class="pk-uap" style="animation-delay:.6s" d="M286 100q7-9 0-18"/></g>'}`
+      : pkRak_(194, 112, 130, pkTabung_(250, 74, 122, 17, isi))}</svg><span class="pk-info">${B[1]}${u.f ? ' + ' + (kertas ? 'digosokkan, dikeringkan' : U[1].toLowerCase()) + (panas ? ', dipanaskan' : '') : ''}</span></div>
     <div class="card"><label style="margin-top:0">Bahan</label>${pkChip_('pkBahan', PK_BAHAN.map(b => [b[0], `${n(b[0]) === 4 ? '✓ ' : ''}${b[1]}${n(b[0]) % 4 ? ` <small>${n(b[0])}/4</small>` : ''}`]), u.b)}
       <label>Cara uji</label>${pkChip_('pkUji', PK_UJI.map(x => [x[0], (L.st.data.some(d => d.b === u.b && d.u === x[0]) ? '✓ ' : '') + x[1]]), u.u)}
       <div class="pk-warna"><span><i style="background:${U[4]}"></i>Negatif: ${U[6]}</span><span><i style="background:${U[5]}"></i>Positif: ${U[7]}</span></div>
@@ -686,10 +689,11 @@ PK_COBA.darah = (L, el) => {
   if (u.i !== i) { u.i = i; u.s = {}; u.aduk = false; u.abo = ''; u.rh = ''; }
   const [nama, gol] = semua[i], serum = [['A', 'Anti-A', '#3b82f6', /A/], ['B', 'Anti-B', '#eab308', /B/], ['D', 'Anti-D', '#cbd5e1', /\+/]];
   const lengkap = serum.every(s => u.s[s[0]]);
-  el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 190" role="img" aria-label="Kartu uji ${nama}"><rect width="360" height="190" fill="#d7b48c"/><rect x="14" y="20" width="332" height="150" rx="12" fill="#fff"/><text x="180" y="42" text-anchor="middle" font-size="14" fill="#1d2748">${nama}</text>
-      ${serum.map((s, n) => { const x = 70 + n * 110, gumpal = u.aduk && s[3].test(gol);
-        return `<circle cx="${x}" cy="98" r="40" fill="${gumpal ? '#f8d3cf' : u.s[s[0]] ? '#c8201f' : '#b91c1c'}" stroke="#94a3b8" stroke-width="1.5"/>${gumpal ? Array.from({ length: 34 }, (_, q) => { const a = pkAcak_(q, n + i * 3) * 6.28, R = Math.sqrt(pkAcak_(q, n + i * 3, 1)) * 33; return `<circle cx="${(x + Math.cos(a) * R).toFixed(1)}" cy="${(98 + Math.sin(a) * R).toFixed(1)}" r="${(2.5 + pkAcak_(q, n, 2) * 4).toFixed(1)}" fill="#8f1212"/>`; }).join('') : ''}
-          ${u.s[s[0]] && !u.aduk ? `<circle cx="${x}" cy="96" r="17" fill="${s[2]}" opacity=".75"/>` : ''}<text x="${x}" y="158" text-anchor="middle" font-size="13" fill="#1d2748">${s[1]}</text>`; }).join('')}</svg></div>
+  el.innerHTML = `<div class="pk-meja"><svg viewBox="0 0 360 200" role="img" aria-label="Kartu uji ${nama}"><defs><linearGradient id="pkKeramik" x2="1" y2="1"><stop offset="0" stop-color="#fff"/><stop offset="1" stop-color="#dde4e8"/></linearGradient><radialGradient id="pkCekung"><stop offset="0" stop-color="#fff"/><stop offset=".86" stop-color="#eef2f4"/><stop offset="1" stop-color="#b9c4cb"/></radialGradient><radialGradient id="pkKilau" cx=".35" cy=".3"><stop offset="0" stop-color="#fff" stop-opacity=".95"/><stop offset=".3" stop-color="#fff" stop-opacity=".2"/><stop offset="1" stop-color="#0b1319" stop-opacity=".22"/></radialGradient></defs>
+      <rect width="360" height="200" fill="#8fa3ae"/><rect x="16" y="20" width="332" height="168" rx="14" fill="#1b2a33" opacity=".35"/><rect x="12" y="14" width="336" height="168" rx="14" fill="url(#pkKeramik)"/><text x="180" y="40" text-anchor="middle" font-size="15" fill="#1d2748">${nama}</text>
+      ${serum.map((s, n) => { const x = 70 + n * 110, gumpal = u.aduk && s[3].test(gol), ada = u.s[s[0]];
+        return `<circle cx="${x}" cy="102" r="50" fill="url(#pkCekung)"/><image href="${pkGbr_(gumpal ? 'darah_gumpal' : u.aduk ? 'darah_rata' : 'darah_tetes')}" x="${x - (u.aduk ? 45 : ada ? 40 : 30)}" y="${102 - (u.aduk ? 45 : 30)}" width="${u.aduk ? 90 : 60}" height="${u.aduk ? 90 : 60}" transform="rotate(${n * 70 + i * 40} ${x} 102)"/>
+          ${ada && !u.aduk ? `<ellipse cx="${x + 25}" cy="102" rx="16" ry="15" fill="${s[2]}" opacity=".8"/><ellipse cx="${x + 25}" cy="102" rx="16" ry="15" fill="url(#pkKilau)"/>` : ''}<text x="${x}" y="172" text-anchor="middle" font-size="14" fill="#1d2748">${s[1]}</text>`; }).join('')}</svg></div>
     <div class="card">${!u.aduk ? `<label style="margin-top:0">Teteskan serum</label>${pkChip_('pkSerum', serum.map(s => [s[0], (u.s[s[0]] ? '✓ ' : '') + s[1], u.s[s[0]]]), '')}<button class="btn full" ${lengkap ? '' : 'disabled'} onclick="act.pkAduk()">Aduk dan amati</button>`
       : `<div class="pk-tanda">Bintik merah tua berarti darah menggumpal. Darah yang rata berarti tidak menggumpal.</div><label>Golongan ABO</label>${pkChip_('pkAbo', ['A', 'B', 'AB', 'O'].map(x => [x, x]), u.abo)}<label>Rhesus</label>${pkChip_('pkRh', [['+', 'Positif (+)'], ['−', 'Negatif (−)']], u.rh)}
         <div id="pkSaran"></div><button class="btn full" ${u.abo && u.rh ? '' : 'disabled'} onclick="act.pkGolongan()">Catat golongan darah</button>`}</div>`;
@@ -804,11 +808,11 @@ Object.assign(act, {
     const n = Math.max(0, Math.round(pkLaju_(u) * (.97 + Math.random() * .06))), lama = 9, buih = []; let w = 0, keluar = 0;
     pkPutar_(dt => {
       w = Math.min(lama, w + dt);
-      while (keluar < Math.floor(n * w / lama)) { keluar++; buih.push({ x: 250 + Math.random() * 24, y: 150 - Math.random() * 40, r: 1.8 + Math.random() * 1.6 }); }
-      buih.forEach(b => { b.y -= 70 * dt; b.x += (262 - b.x) * dt * 1.5; });
-      while (buih.length && buih[0].y < 34) buih.shift();
-      $('#pkBuih').innerHTML = pkTenang_() ? '' : buih.map(b => `<circle cx="${b.x.toFixed(1)}" cy="${Math.max(30, b.y).toFixed(1)}" r="${b.r.toFixed(1)}"/>`).join('');
-      const h = keluar * .35; $('#pkGas').setAttribute('d', h ? `M250 ${28 + h}V28a12 12 0 0 1 24 0v${h}z` : '');
+      while (keluar < Math.floor(n * w / lama)) { keluar++; buih.push({ x: 248 + Math.random() * 27, y: 196 - Math.random() * 46, r: 1.8 + Math.random() * 1.6 }); }
+      buih.forEach(b => { b.y -= 70 * dt; b.x += (261.5 - b.x) * dt * 1.5; });
+      while (buih.length && buih[0].y < 22) buih.shift();
+      $('#pkBuih').innerHTML = pkTenang_() ? '' : buih.map(b => `<circle cx="${b.x.toFixed(1)}" cy="${Math.max(20, b.y).toFixed(1)}" r="${b.r.toFixed(1)}"/>`).join('');
+      const h = keluar * .35; $('#pkGas').setAttribute('d', h ? `M250.5 ${26 + h}V26a11 10 0 0 1 22 0v${h}z` : '');
       $('#pkHitung').textContent = `${Math.floor(w / lama * 60)} detik: ${keluar} gelembung`;
       if (w < lama) return;
       u.jalan = false; pkKunciAlat_(false); $('#pkBuih').innerHTML = '';
