@@ -1051,7 +1051,9 @@ h2+.atur-baris>summary{border-top:0}
 [data-tema=laut] .pjh{--k-dasar:#a8d9f0;--k-tepi:#74b9d9;--k-tulis:#06344d;--k-mapel:#0a5d86;--k-tombol:#0a6594;--k-tombol-tepi:#043c5a;--k-muda:#d0edf9;--k-muda-tepi:#8cc7e0}
 [data-tema=sel] .pjh{--k-dasar:#dabff3;--k-tepi:#b893dc;--k-tulis:#3a1158;--k-mapel:#6d28a0;--k-tombol:#6d28a0;--k-tombol-tepi:#3d1260;--k-muda:#ecd9fa;--k-muda-tepi:#c9a3e6}
 [data-tema=lab] .pjh{--k-dasar:#ffcda2;--k-tepi:#eba36a;--k-tulis:#5c2108;--k-mapel:#9f3f0c;--k-tombol:#b4490f;--k-tombol-tepi:#642405;--k-muda:#ffe4cb;--k-muda-tepi:#efb486}
-[data-tema=terarium] .pjh{--k-dasar:#a6e4c7;--k-tepi:#70c79f;--k-tulis:#053d2e;--k-mapel:#05694c;--k-tombol:#047857;--k-tombol-tepi:#033c2c;--k-muda:#cdf5e2;--k-muda-tepi:#86d3b4}
+/* Terarium: hijau yang sama dengan tombol Beranda aktif, jadi tulisan di luar kotak putih berwarna putih */
+[data-tema=terarium] .pjh{--k-dasar:#477a10;--k-tepi:#2b520a;--k-tulis:#fff;--k-mapel:#376a0c;--k-tombol:#477a10;--k-tombol-tepi:#264508;--k-muda:#e3f3c6;--k-muda-tepi:#b4d284}
+[data-tema=terarium] .pjh .pjh-sesi .lnk{color:var(--k-mapel)}
 .card.pjh{background:var(--k-dasar);color:var(--k-tulis);box-shadow:0 4px 0 var(--k-tepi)}
 .pjh .judul-kartu{flex-wrap:wrap}.pjh .judul-kartu svg{color:inherit}
 .pjh .pjh-ket{margin:0;color:inherit}.pjh .pjh-kaki{margin:12px 0 0;color:inherit}
@@ -1243,6 +1245,24 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 .tm-gambar .tr-kaca{border-width:3px;border-top-width:5px;scale:none}.tm-gambar .tr-ulat,.tm-gambar .tr-semut,.tm-gambar .tr-kerikil,.tm-gambar .tr-katak,.tm-gambar .tr-siput,.tm-gambar .tr-embun{display:none}.tm-gambar .tr-sulur{width:84px}
 .tm-gambar.tm-terarium .pg-taman{bottom:28px}.tm-gambar.tm-terarium .tanam{flex-basis:23px}.tm-gambar.tm-terarium .pola{zoom:.36}.tm-gambar .tr-semak{scale:none;width:86px;bottom:24px;left:-16px!important}.tm-gambar .semak2{left:52px!important}
 
+/* penghuni lapisan tanah: hanya di beranda guru, sebab di beranda siswa tanahnya tertutup kartu progres */
+.tr-dalam{display:none;left:0;right:0;bottom:0;height:54px}.guru .panggung .tr-dalam{display:block}
+.tr-dalam .liang{position:absolute;left:0;bottom:8px;width:100%;height:40px}
+.tr-gali{position:absolute;left:0;width:100%;transform:translateX(var(--diam));animation:tr-gali var(--lama) var(--mulai) infinite linear}
+.tr-gali.balik{animation-name:tr-gali-balik}.tr-gali.balik>div{scale:-1 1}
+@keyframes tr-gali{from{transform:translateX(-22%)}to{transform:translateX(102%)}}
+@keyframes tr-gali-balik{from{transform:translateX(102%)}to{transform:translateX(-22%)}}
+.tr-gali .cacing{transform-origin:0 50%;animation:tr-mulur 1.5s infinite ease-in-out}@keyframes tr-mulur{50%{transform:scale(.8,1.14)}}
+.tr-gali .kg{animation:tr-kaki .26s infinite alternate ease-in-out;transform-box:fill-box;transform-origin:50% 0}
+.tr-gali .uret{animation:tr-uret 1.8s infinite ease-in-out}@keyframes tr-uret{50%{transform:rotate(-7deg) scaleX(.93)}}
+@media(min-width:700px){.tr-gali{animation-duration:calc(var(--lama)*1.7)}.tr-gali>div{zoom:1.2}}
+
+/* HP, beranda guru: Bu Eka berdiri sampai ke tepi kartu angka, tanpa celah di bawahnya */
+@media(max-width:699px){.guru .panggung .pg-guru{bottom:5px}}
+/* Lab Genetika: di beranda guru mejanya turun supaya buku Bu Eka terlihat, tabungnya ikut turun */
+.guru[data-tema=lab] .panggung .meja-lab{transform:translateY(31px)}.guru[data-tema=lab] .panggung .pg-taman{bottom:15px}
+.guru[data-tema=lab] .panggung .pg-guru{bottom:19px}
+
 /* Taman Bu Eka: kupu-kupu dan burung kecil, di depan bunga tetapi di belakang Bu Eka */
 .kupu-taman,.pipit,body:not([data-tema]) .pg-guru{z-index:1}
 .kupu-taman{width:30px;animation:kelana 15s infinite ease-in-out}
@@ -1270,9 +1290,14 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 .bio .gaya{animation:ayun 4.5s infinite ease-in-out}@keyframes ayun{50%{transform:translateY(-7px) rotate(-1.5deg)}}
 .c-lompat .gaya{animation:lompat 3.2s infinite ease-in-out}@keyframes lompat{0%,100%{transform:translateY(8px) rotate(4deg)}50%{transform:translateY(-16px) rotate(-5deg)}}
 .c-sentak .gaya{animation:sentak 1.8s infinite ease-in-out}@keyframes sentak{40%{transform:translateX(9px) scale(1.06,.94)}}
-.c-jalan{bottom:44px}.c-jalan .gaya{animation:jalan .5s infinite ease-in-out}@keyframes jalan{50%{transform:translateY(-2px) rotate(2deg)}}
-.c-diam{bottom:42px;animation-name:singgah}@keyframes singgah{0%,100%{opacity:0;transform:translateY(16px) scale(.6)}7%,93%{opacity:1;transform:none}}.c-diam .gaya{animation:none}
-.login .c-jalan,.login .c-diam{bottom:8px}
+.c-jalan .gaya{animation:jalan .5s infinite ease-in-out}@keyframes jalan{50%{transform:translateY(-2px) rotate(2deg)}}
+.c-diam{animation-name:singgah}@keyframes singgah{0%,100%{opacity:0;transform:translateY(16px) scale(.6)}7%,93%{opacity:1;transform:none}}.c-diam .gaya{animation:none}
+.c-seret .gaya{transform-origin:50% 100%;animation:seret 2.4s infinite ease-in-out}@keyframes seret{50%{transform:scale(1.07,.92)}}
+.c-lompatkecil .gaya{animation:lompat-pasir 2.2s infinite ease-in-out}@keyframes lompat-pasir{0%,55%,100%{transform:none}70%{transform:translateY(-7px) rotate(-5deg)}85%{transform:translateY(-1px) rotate(2deg)}}
+.lajur-pasir .kaki4{animation:langkah .34s infinite alternate ease-in-out;transform-box:fill-box;transform-origin:50% 0}@keyframes langkah{from{transform:skewX(-9deg)}to{transform:skewX(9deg)}}
+/* di depan karang, di belakang Bu Eka; pada beranda siswa kartu progres menutupi 44px terbawah */
+.lajur-pasir{position:absolute;left:0;right:0;bottom:45px;height:48px;pointer-events:none;z-index:1}.guru .lajur-pasir{bottom:11px}
+.login .lajur-pasir{bottom:8px}.tm-gambar .lajur-pasir{display:none}
 .bio .ekor{transform-box:fill-box;transform-origin:100% 50%;animation:ekor 1.2s infinite alternate ease-in-out}@keyframes ekor{from{transform:scaleY(1.08) rotate(5deg)}to{transform:scaleY(.8) rotate(-5deg)}}
 .b-paus .ekor{animation-duration:2.2s}
 .bio .sayap2{transform-origin:70px 48px;animation:sayap2 1.5s infinite alternate ease-in-out}@keyframes sayap2{to{transform:scaleY(.68)}}
@@ -4778,13 +4803,21 @@ const BIOTA_ = [
   ['kawanan', 110, 1.2, 44, 'air', svg_(130, 72, ikanKecil_(58, 4, '#ffd23f', '#e59a12') + ikanKecil_(98, 22, '#ffd23f', '#e59a12') + ikanKecil_(28, 24, '#ffb01f', '#cf8200') + ikanKecil_(66, 32, '#ffd23f', '#e59a12') + ikanKecil_(2, 48, '#ffd23f', '#e59a12') + ikanKecil_(44, 56, '#ffb01f', '#cf8200'))],
   ['kepiting', 62, 1.4, 16, 'jalan', svg_(90, 58, '<g class="kaki4" stroke="#c23b22" stroke-width="5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M26 40L12 43 8 54M30 46L20 49 18 57M64 40l14 3 4 11M60 46l10 3 2 8"/></g><path d="M24 34C14 32 10 26 12 20M66 34c10-2 14-8 12-14" stroke="#c23b22" stroke-width="6" fill="none" stroke-linecap="round"/><path d="M12 24C2 20 1 8 10 3c0 5 2 7 5 8c1-4 3-6 7-7c4 9 0 18-10 20zM78 24c10-4 11-16 2-21c0 5-2 7-5 8c-1-4-3-6-7-7c-4 9 0 18 10 20z" fill="#e85a3c"/><path d="M38 24v-9M52 24v-9" stroke="#c23b22" stroke-width="3.5"/><ellipse cx="45" cy="37" rx="25" ry="16" fill="#e85a3c"/><path d="M36 42c5 5 13 5 18 0" stroke="#8f2512" stroke-width="2.5" fill="none" stroke-linecap="round"/>' + mt_(38, 13, 5) + mt_(52, 13, 5))],
   ['tiram', 54, 1.4, 0, 'diam', svg_(80, 60, '<path d="M8 40C10 54 26 59 42 59s30-6 32-19z" fill="#8d7fa8"/><path d="M12 41h58c-4 8-16 11-29 11s-26-3-29-11z" fill="#fbe3ec"/><circle cx="42" cy="37" r="7" fill="#fff"/><circle cx="40" cy="35" r="2.5" fill="#ffe9c9"/><g class="cangkang"><path d="M8 40C6 20 22 6 41 6s35 14 33 34C56 46 26 46 8 40z" fill="#a596c4"/><path d="M41 9v33M26 13c-4 8-6 17-6 28M56 13c4 8 6 17 6 28" stroke="#7c6d9c" stroke-width="2.5" fill="none" stroke-linecap="round"/></g>')],
-  ['bintang', 46, 1.4, 0, 'diam', svg_(64, 62, '<path d="M32 3c5 0 7 14 11 18s18 3 19 8-12 11-14 17 4 14 0 16-11-8-16-8-12 11-16 8 2-10 0-16S1 34 2 29s15-4 19-8S27 3 32 3z" fill="#ff9d3c"/><g fill="#ffd9a3"><circle cx="32" cy="13" r="2"/><circle cx="32" cy="21" r="2"/><circle cx="50" cy="29" r="2"/><circle cx="14" cy="29" r="2"/><circle cx="42" cy="51" r="2"/><circle cx="22" cy="51" r="2"/></g><path d="M28 39c2 3 6 3 8 0" stroke="#a85208" stroke-width="2.2" fill="none" stroke-linecap="round"/>' + mt_(27, 32, 3) + mt_(37, 32, 3))]
+  ['bintang', 46, 1.4, 0, 'diam', svg_(64, 62, '<path d="M32 3c5 0 7 14 11 18s18 3 19 8-12 11-14 17 4 14 0 16-11-8-16-8-12 11-16 8 2-10 0-16S1 34 2 29s15-4 19-8S27 3 32 3z" fill="#ff9d3c"/><g fill="#ffd9a3"><circle cx="32" cy="13" r="2"/><circle cx="32" cy="21" r="2"/><circle cx="50" cy="29" r="2"/><circle cx="14" cy="29" r="2"/><circle cx="42" cy="51" r="2"/><circle cx="22" cy="51" r="2"/></g><path d="M28 39c2 3 6 3 8 0" stroke="#a85208" stroke-width="2.2" fill="none" stroke-linecap="round"/>' + mt_(27, 32, 3) + mt_(37, 32, 3))],
+  ['kelomang', 58, 1, 10, 'jalan', svg_(84, 58, '<g class="kaki4" stroke="#d2622a" stroke-width="4.5" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="M46 44l-5 5-1 8M56 45l-1 6 3 6M65 44l5 5 1 8"/></g><path d="M4 50C0 28 12 4 32 5c18 1 28 16 27 31c0 11-8 15-20 15z" fill="#d9a066"/><path d="M14 47c-5-16 4-32 18-31c12 1 16 12 13 20c-3 7-14 7-16 0c-1-5 3-8 7-6" stroke="#9c6231" stroke-width="3.5" fill="none" stroke-linecap="round"/><path d="M52 34c10-5 22-1 23 8c0 7-9 9-18 8c-6-1-9-10-5-16z" fill="#f07f3c"/><path d="M62 35l-1-12M70 36l3-11" stroke="#d2622a" stroke-width="3" stroke-linecap="round"/><path d="M71 46c5-5 11-4 12 1c0 5-6 7-11 4z" fill="#e2622a"/>' + mt_(61, 21, 4) + mt_(74, 23, 4))],
+  ['udang', 62, 1, 20, 'lompatkecil', svg_(96, 52, '<path d="M78 24C88 14 92 8 95 1M79 27c8-4 12-6 16-7" stroke="#f0806a" stroke-width="2" fill="none" stroke-linecap="round"/><g class="kaki4" stroke="#e0604c" stroke-width="3" stroke-linecap="round"><path d="M40 40l-4 9M49 42l-2 9M58 41l1 9M67 38l4 9"/></g><path d="M20 40L3 34l4 10-5 7 19-5z" fill="#e0604c"/><path d="M18 46C16 24 36 10 60 14c14 2 23 8 25 15c-5 9-16 13-28 13C44 42 34 36 28 46z" fill="#ff9a80"/><path d="M34 21c5 5 7 11 6 17M46 15c4 7 5 16 4 26M58 14c4 7 4 18 1 28" stroke="#e0604c" stroke-width="2.6" fill="none" stroke-linecap="round"/><path d="M84 24l9 2-8 3z" fill="#e0604c"/>' + mt_(75, 24, 3.4))],
+  ['teripang', 66, 1, 6, 'seret', svg_(100, 36, '<path d="M88 20c6-6 9-6 11-9M89 23c6-1 8 0 11 1M87 26c5 3 7 5 9 8" stroke="#f2b56b" stroke-width="3.4" stroke-linecap="round" fill="none"/><path d="M6 24C6 10 24 5 48 5s42 5 42 18c0 9-16 11-42 11S6 34 6 24z" fill="#8c5a7d"/><path d="M12 28c12 6 60 6 74-1" stroke="#c99abb" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M20 10l-3-6M32 7l-2-6M45 6V0M58 6l2-6M71 8l4-5" stroke="#6f4362" stroke-width="4" stroke-linecap="round"/>' + titik_([[24, 17], [38, 15], [52, 16], [66, 15], [78, 19]], 2.6, '#e3bfd7'))],
+  ['gobi', 60, 1, 24, 'lompatkecil', svg_(90, 44, '<g class="ekor"><path d="M20 26C12 16 6 13 1 13c2 8 2 16 0 24c7 0 13-4 19-11z" fill="#e0a13c"/></g><path d="M36 16C40 4 52 2 62 5l-4 12zM40 34l-4 9 14-7z" fill="#e0a13c"/><path d="M88 25C82 13 66 11 50 13C36 14 26 19 16 26C30 35 46 38 62 37C76 36 85 32 88 25z" fill="#ffe2a0"/><path d="M34 18c-2 6-2 11 0 16M46 14c-2 8-2 14 0 22M58 13c-1 8-1 15 0 23" stroke="#f08a3c" stroke-width="4" fill="none" stroke-linecap="round"/><path d="M62 28c-4 3-9 9-7 13c6 0 11-4 13-10z" fill="#e0a13c"/><path d="M87 27c-3 2-6 2-9 1" stroke="#a5641c" stroke-width="2" fill="none" stroke-linecap="round"/>' + mt_(75, 20, 4.6))],
+  ['kelinci laut', 58, 1, 7, 'seret', svg_(88, 40, '<path d="M2 36c6-9 14-10 22-11C34 14 56 12 70 19c9 4 14 10 15 14c-1 5-8 5-14 5H12c-6 0-10 1-10-2z" fill="#3f6fe0"/><path d="M4 36c14-6 60-6 80-2c-1 4-8 4-13 4H12c-5 0-9 1-8-2z" fill="#ffd23f"/><path d="M69 19l2-12M77 23l5-11" stroke="#ff8a3d" stroke-width="4.5" stroke-linecap="round"/><g class="kaki2" stroke="#ff8a3d" stroke-width="3.5" stroke-linecap="round" fill="none"><path d="M26 23l-7-11M29 21V7M32 20l6-12M35 20l11-7"/></g>' + titik_([[42, 24], [54, 21], [62, 27], [48, 30]], 2.5, '#bcd3ff') + mt_(77, 28, 3))]
 ];
-let antreBiota_ = [];
+const HEWAN_AIR_ = BIOTA_.filter(b => !/jalan|diam|seret|lompatkecil/.test(b[4]));
+/** Yang lewat di hamparan pasir: kepiting, kelomang, udang, teripang, dan kawan-kawan. */
+const HEWAN_PASIR_ = BIOTA_.filter(b => HEWAN_AIR_.indexOf(b) < 0);
+let antreBiota_ = [], antrePasir_ = [];
 const antara_ = (a, b) => a + Math.random() * (b - a);
 /** Ambil n jenis berbeda yang tidak sedang tampil; semua jenis mendapat giliran sebelum ada yang terulang. */
 function giliranBiota_(n, tampil){
-  if (antreBiota_.length < n + tampil.length) antreBiota_ = antreBiota_.concat(BIOTA_.filter(b => antreBiota_.indexOf(b) < 0).sort(() => Math.random() - .5));
+  if (antreBiota_.length < n + tampil.length) antreBiota_ = antreBiota_.concat(HEWAN_AIR_.filter(b => antreBiota_.indexOf(b) < 0).sort(() => Math.random() - .5));
   const ambil = antreBiota_.filter(b => tampil.indexOf(b[0]) < 0).slice(0, n);
   antreBiota_ = antreBiota_.filter(b => ambil.indexOf(b) < 0);
   return ambil;
@@ -4796,9 +4829,7 @@ function rombonganBiota_(wadah, awal){
   const n = 5 + Math.floor(Math.random() * 2) - ada.length;
   let dekatNya = ada.filter(e => e.classList.contains('depan')).length;
   giliranBiota_(n, ada.map(e => e.dataset.nama)).forEach(([nama, lebar, besar, laju, cara, gambar], i) => {
-    const dasar = cara === 'jalan' || cara === 'diam';
     let r = Math.random();
-    if (dasar) r = .4 + r * .6;
     if (r > .68 && dekatNya > 1) r = .5;
     const lapis = r < .36 ? 'jauh' : r > .68 ? 'depan' : 'tengah';
     if (lapis === 'depan') dekatNya++;
@@ -4808,14 +4839,36 @@ function rombonganBiota_(wadah, awal){
     el.className = `bio ${lapis} c-${cara} b-${nama}`;
     // hewan dekat berenang di bawah teks salam; yang jauh boleh sedikit lebih tinggi
     const t = w * .62, atas = login ? T * .08 : T * (lapis === 'jauh' ? .15 : .44), bawah = login ? T * .8 : T - 58;
-    const y = dasar ? '' : `top:${antara_(atas, Math.max(atas + 4, bawah - t)).toFixed(0)}px;`;
+    const y = `top:${antara_(atas, Math.max(atas + 4, bawah - t)).toFixed(0)}px;`;
     const lama = laju ? Math.max(9, Math.min(36, jarak / (laju * (lapis === 'jauh' ? .6 : lapis === 'depan' ? 1.25 : 1) * Math.max(.75, f)))) : antara_(13, 18);
     const tunda = awal ? (i < 5 && laju ? -lama * antara_(.12, .7) : i * .4) : i * antara_(.6, 2);
     const x = !laju || diam ? `left:${antara_(4, login ? 88 : 46).toFixed(0)}%;` : 'left:0;';
-    el.style.cssText = `${y}${x}width:${w.toFixed(0)}px;--dari:${(kiri ? -w : L + w * .1).toFixed(0)}px;--ke:${(kiri ? L + w * .1 : -w * 1.1).toFixed(0)}px;--geser:${dasar ? 0 : antara_(-22, 22).toFixed(0)}px;animation-duration:${lama.toFixed(1)}s;animation-delay:${tunda.toFixed(1)}s`;
+    el.style.cssText = `${y}${x}width:${w.toFixed(0)}px;--dari:${(kiri ? -w : L + w * .1).toFixed(0)}px;--ke:${(kiri ? L + w * .1 : -w * 1.1).toFixed(0)}px;--geser:${antara_(-22, 22).toFixed(0)}px;animation-duration:${lama.toFixed(1)}s;animation-delay:${tunda.toFixed(1)}s`;
     el.innerHTML = `<div class="gaya"><div${kiri ? '' : ' style="transform:scaleX(-1)"'}>${gambar}</div></div>`;
     el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
     (lapis === 'jauh' ? jauh : dekat).appendChild(el);
+  });
+}
+/** Hewan yang lewat di pasir: dua sekaligus di HP, tiga di layar lebar. Mereka muncul dari tepi kiri atau dari balik Bu Eka. */
+function lewatPasir_(lajur, awal){
+  const L = lajur.clientWidth, guru = lajur.parentNode.querySelector('.pg-guru'), diam = TENANG && TENANG.matches;
+  const tepi = guru ? guru.offsetLeft + guru.offsetWidth * .28 : L, f = L < 600 ? .72 : .92, ada = [...lajur.children].map(e => e.dataset.nama);
+  const n = (L < 600 ? 2 : 3) - ada.length;
+  if (n < 1) return;
+  if (antrePasir_.length < n + ada.length) antrePasir_ = antrePasir_.concat(HEWAN_PASIR_.filter(b => antrePasir_.indexOf(b) < 0).sort(() => Math.random() - .5));
+  const ambil = antrePasir_.filter(b => ada.indexOf(b[0]) < 0).slice(0, n);
+  antrePasir_ = antrePasir_.filter(b => ambil.indexOf(b) < 0);
+  ambil.forEach(([nama, lebar, , laju, cara, gambar], i) => {
+    const w = Math.min(lebar, 66) * f * antara_(.88, 1.08), kiri = Math.random() < .5, el = document.createElement('div');
+    const lama = laju ? Math.min(75, (tepi + w) / laju) : antara_(14, 20), dalam = Math.round(antara_(0, 9));
+    const tunda = awal ? (laju ? -lama * antara_(.15 + i * .22, .35 + i * .22) : 0) : antara_(.3, 2.5);
+    const x = !laju || diam ? (4 + i * 28 + antara_(0, 14)) / 100 * tepi : 0;
+    el.dataset.nama = nama;
+    el.className = `bio c-${cara}`;
+    el.style.cssText = `left:${x.toFixed(0)}px;bottom:${dalam}px;z-index:${10 - dalam};width:${w.toFixed(0)}px;--dari:${(kiri ? -w * 1.1 : tepi).toFixed(0)}px;--ke:${(kiri ? tepi : -w * 1.1).toFixed(0)}px;--geser:0px;animation-duration:${lama.toFixed(1)}s;animation-delay:${tunda.toFixed(1)}s`;
+    el.innerHTML = `<div class="gaya"><div${kiri ? '' : ' style="transform:scaleX(-1)"'}>${gambar}</div></div>`;
+    el.addEventListener('animationend', e => { if (e.target === el) el.remove(); });
+    lajur.appendChild(el);
   });
 }
 let jamBiota_ = 0;
@@ -4826,8 +4879,9 @@ function aturBiota_(nyala){
   jamBiota_ = setInterval(() => {
     if (document.hidden) return;
     $$('.panggung').forEach(p => {
-      const wadah = p.querySelectorAll('.biota');
-      if (wadah.length !== 2 || !p.clientWidth || p.querySelectorAll('.bio').length > 4 || (TENANG && TENANG.matches && p.dataset.biota)) return;
+      const wadah = p.querySelectorAll('.biota'), lajur = p.querySelector('.lajur-pasir');
+      if (lajur && p.clientWidth && !(TENANG && TENANG.matches && lajur.dataset.isi)) { lewatPasir_(lajur, !lajur.dataset.isi); lajur.dataset.isi = '1'; }
+      if (wadah.length !== 2 || !p.clientWidth || p.querySelectorAll('.biota .bio').length > 4 || (TENANG && TENANG.matches && p.dataset.biota)) return;
       rombonganBiota_(wadah, !p.dataset.biota); p.dataset.biota = '1';
     });
   }, 700);
@@ -4892,6 +4946,16 @@ const semut_ = daun => svg_(48, 34, `${daun ? '<path d="M20 10C20-4 36-10 46-6C4
 const lapisTanah_ = (id = 'pl' + ++noPola_) => `<svg class="pola bawah" style="bottom:0" height="100" aria-hidden="true"><defs><pattern id="${id}" width="120" height="100" patternUnits="userSpaceOnUse"><path d="${Array.from({ length: 24 }, (_, i) => `M${i * 5} 24l${[1, 4, -1, 2, 6, 0][i % 6]} ${-[15, 9, 19, 12, 7, 16][(i * 5 + 1) % 6]} 4 ${[15, 9, 19, 12, 7, 16][(i * 5 + 1) % 6]}z`).join('')}" fill="#93c93a"/><path d="${Array.from({ length: 20 }, (_, i) => `M${i * 6} 30l${[4, 0, 2, 5][i % 4]} ${-[12, 17, 9, 14, 11][i % 5]} 4 ${[12, 17, 9, 14, 11][i % 5]}z`).join('')}" fill="#6fae28"/>
   <path d="M0 24H120V100H0z" fill="#6fae28"/>${titik_([[8, 30], [30, 33], [52, 29], [76, 32], [98, 30], [114, 34]], 3, '#8cc63a')}${titik_([[19, 36], [42, 37], [64, 36], [88, 38], [108, 39]], 2.6, '#5a9620')}<path d="M0 42Q8 36 16 41T34 42T52 40T70 43T88 40T106 42T120 42V100H0z" fill="#3a2718"/><path d="M0 56Q30 51 60 55T120 56V100H0z" fill="#291a10"/>${titik_([[14, 49], [47, 50], [81, 48], [109, 51]], 1.7, '#7d5a3a')}${titik_([[30, 53], [66, 60], [96, 57], [10, 62]], 1.5, '#a8835c')}</pattern></defs><rect width="100%" height="100" fill="url(#${id})"/></svg>`;
 
+/* Penghuni lapisan tanah Terarium: [tinggi dari bawah, lebar, lama, mulai, letak diam %, berbalik arah, kelas, gambar]; semuanya menghadap kanan */
+const GALI_ = [
+  [31, 54, 30, -7, 8, 0, 'cacing', svg_(90, 22, '<path d="M5 13C17 5 25 5 35 12S57 19 67 11S81 7 85 9" stroke="#e58a86" stroke-width="9" fill="none" stroke-linecap="round"/><path d="M8 10C17 4 25 4 34 9M52 13C58 14 62 11 67 8" stroke="#ffc1bb" stroke-width="2.4" fill="none" stroke-linecap="round"/><path d="M46 17l10-1" stroke="#f6b3a4" stroke-width="10"/><circle cx="84" cy="8" r="1.6" fill="#3a1512"/>')],
+  [13, 58, 25, -16, 24, 1, '', svg_(96, 28, `<g stroke="#ffcf6b" stroke-width="2.4" stroke-linecap="round">${Array.from({ length: 11 }, (_, i) => `<path class="kg" style="animation-delay:${-i * .07}s" d="M${9 + i * 7} 17v8"/>`).join('')}</g>${Array.from({ length: 12 }, (_, i) => `<circle cx="${7 + i * 7}" cy="13" r="6.5" fill="${i % 2 ? '#e8742c' : '#c9531a'}"/>`).join('')}<circle cx="87" cy="12" r="7.5" fill="#e8742c"/><path d="M91 6l4-5M93 9l3-2" stroke="#ffcf6b" stroke-width="2" stroke-linecap="round"/>` + mt_(89, 11, 3))],
+  [29, 32, 21, -14, 45, 1, '', svg_(56, 36, '<g stroke="#8fd9c4" stroke-width="3" stroke-linecap="round"><path class="kg" d="M16 25l-4 9"/><path class="kg" style="animation-delay:-.13s" d="M26 27l-1 8"/><path class="kg" d="M36 25l4 9"/></g><path d="M4 25C4 10 14 4 24 4s18 7 18 21z" fill="#1fa58a"/><path d="M8 20C10 11 17 8 24 8" stroke="#8af0d4" stroke-width="3" fill="none" stroke-linecap="round"/><path d="M27 5c5 6 6 13 5 20" stroke="#0d6b59" stroke-width="2" fill="none"/><path d="M41 13c8-1 12 5 11 12H42z" fill="#0f7a66"/><path d="M50 14l5-6" stroke="#8fd9c4" stroke-width="2.4" stroke-linecap="round"/>' + mt_(47, 18, 3))],
+  [12, 34, 38, -31, 2, 0, 'uret', svg_(56, 30, '<path d="M8 20C10 8 20 4 28 6S44 10 47 19" stroke="#f3e3bd" stroke-width="13" fill="none" stroke-linecap="round"/><path d="M15 7l4 10M25 1v12M35 3l-3 11" stroke="#d3bb84" stroke-width="2.2" stroke-linecap="round"/><circle cx="48" cy="20" r="6.5" fill="#c77b34"/>' + mt_(50, 18, 2.6))]
+];
+const penggali_ = () => hias_('', '<svg class="liang" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12C60 6 110 17 170 11S300 8 400 13M0 31C70 35 120 26 190 31S320 34 400 29M96 13C112 18 118 24 130 29" stroke="#4d3420" stroke-width="13" fill="none" vector-effect="non-scaling-stroke"/></svg>'
+  + GALI_.map(([y, w, lama, mulai, diam, balik, kls, g]) => `<div class="tr-gali ${balik ? 'balik' : ''}" style="bottom:${y}px;--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%"><div style="width:${w}px"><div class="${kls}">${g}</div></div></div>`).join(''), 'tr-dalam');
+
 const TEMA_ = {
   hutan: { nama: 'Hutan Kalimantan', ket: 'Enggang dan talawang', bar: ['#17402a', '#08150d'],
     w: ['#a9dba0', '#f3f5c4', '#14301b', '#5f9f57', '#2f6b35'], m: ['#0c2a22', '#2b6150', '#f2fbe9', '#1d4a36', '#10301f'],
@@ -4920,7 +4984,7 @@ const TEMA_ = {
     latar: () => `<svg class="pg-bukit" style="height:100%" viewBox="0 0 400 338" preserveAspectRatio="none" aria-hidden="true"><path d="M60 0h50L40 338h-90zM190 0h36l-20 338h-80zM300 0h60l60 338H320z" fill="#fff" fill-opacity=".14"/></svg>`
       + '<div class="biota jauh"></div>'
       + lapis_('M0 128V60c14-20 34-10 44-22c12-14 34-8 42 10c14 8 30 0 44 8c20 10 40 2 60-6c16-22 40-20 52-4c14-8 30-6 38 8c20 0 30-28 56-26c22 0 34 12 64 6V128z', 1)
-      + '<div class="biota dekat"></div>' + hias_('width:46px', '<div style="transform:scaleX(-1)">' + ikan_('#ff7a45', '#d9481c') + '</div>', 'renang')
+      + '<div class="biota dekat"></div><div class="lajur-pasir"></div>' + hias_('width:46px', '<div style="transform:scaleX(-1)">' + ikan_('#ff7a45', '#d9481c') + '</div>', 'renang')
       + [[50, 60, 12], [57, 52, 8], [72, 34, 14], [88, 24, 9], [93, 46, 12], [30, 66, 7]].map((b, i) => hias_(`left:${b[0]}%;top:${b[1]}%;width:${b[2]}px;animation-delay:-${i * 1.7}s`, '', 'gelembung')).join(''),
     tanah: lapis_('M0 84C70 70 130 94 210 84S340 74 400 82V128H0z', 2),
     benda(tahap, tinggi, i){
@@ -4965,7 +5029,7 @@ const TEMA_ = {
       + [['semak1', '#8fc94a', '#a5d861', '#b9e47c'], ['semak2', '#7dbb3c', '#97cf52', '#aedd6c']].map(k => hias_('', malam ? SEMAK_PAKU('#4a7a24', '#5a912c', '#6aa535') : SEMAK_PAKU(k[1], k[2], k[3]), 'tr-semak ' + k[0])).join('')
       + `<svg class="pg-bukit" style="height:100%" viewBox="0 0 400 338" preserveAspectRatio="none" aria-hidden="true"><path d="M34 0h46L22 338h-46zM98 0h16L56 338H40zM330 0h38l-58 338h-38z" fill="#fff" fill-opacity="${malam ? '.08' : '.22'}"/></svg>`
       + hias_('', SULUR, 'tr-sulur') + [[47, 44, 8, 0], [60, 34, 6, -4], [5, 52, 7, -7], [92, 50, 7, -2], [38, 58, 5, -9]].map(p => hias_(`left:${p[0]}%;top:${p[1]}%;width:${p[2]}px;animation-delay:${p[3]}s`, '', 'tr-embun')).join(''),
-    tanah: () => lapisTanah_() + hias_('', KERIKIL, 'tr-kerikil') + hias_('', KATAK, 'tr-katak') + hias_('', '<div>' + ULAT + '</div>', 'tr-ulat') + hias_('', [0, 1, 0, 0].map(d => `<div>${semut_(d)}</div>`).join(''), 'tr-semut')
+    tanah: () => lapisTanah_() + penggali_() + hias_('', KERIKIL, 'tr-kerikil') + hias_('', KATAK, 'tr-katak') + hias_('', '<div>' + ULAT + '</div>', 'tr-ulat') + hias_('', [0, 1, 0, 0].map(d => `<div>${semut_(d)}</div>`).join(''), 'tr-semut')
       + hias_('', SIPUT, 'tr-siput') + '<div class="tr-kaca"></div>',
     benda(tahap, tinggi, i){
       if (!tahap) return '<path d="M22 90V76" stroke="#5b8f3a" stroke-width="3" stroke-linecap="round"/>' + helai_(22, 78, -58, 15, 5, '#7cc35a') + helai_(22, 78, 58, 15, 5, '#5fae48');
