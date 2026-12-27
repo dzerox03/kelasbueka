@@ -336,7 +336,7 @@ function paDokLkpd_(d){
     else if (k.jawab === 'garis' || k.jawab === 'kotak') isi.push([k.jawab, k.baris]);
   });
   isi.push(['h', `${lanjut()}. Kesimpulan`], ['p', `Tuliskan kesimpulan ${kelompok ? 'kalian' : 'kamu'} tentang ${paJudul_(d.judul)}.`], ['garis', 4], ['h', `${lanjut()}. Refleksi`], ['p', 'Bagian mana yang paling kamu pahami dan mana yang masih sulit?'], ['garis', 2],
-    ['tabel', [4819, 4819], [paKepala_(['Nilai', 'Catatan guru']), ['\n\n', '']]]);
+    ['tabel', [4819, 4819], [paKepala_(['Nilai', 'Catatan guru']), ['\n\n', '']]], ['ttd', d.ttd]);
   return [{ isi: isi }];
 }
 const PA_DOK = { efektif: ['Jam mengajar efektif', paDokEfektif_, 'Jam Efektif'], prota: ['Program tahunan (Prota)', paDokProta_, 'Prota'], promes: ['Program semester (Promes)', paDokPromes_, 'Promes'], silabus: ['Silabus', paDokSilabus_, 'Silabus'],
@@ -424,7 +424,7 @@ function paGambar_(){
   main.innerHTML = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>
     <div class="card"><h2>${KET[0]}</h2><p class="muted small">${KET[1]}</p>
       ${S.pa.lokal ? '<p class="small" style="color:var(--warn)">Dokumen baru tersimpan di perangkat ini saja, karena database belum diperbarui.</p>' : ''}
-      <button class="btn" onclick="aksiPa.edit('')">+ ${KET[2]}</button></div>
+      <div class="row"><button class="btn" onclick="aksiPa.edit('')">+ ${KET[2]}</button><button class="btn sec" onclick="aksiPa.ttd()">NIP dan tanda tangan</button></div></div>
     ${list.map(x => { const d = x.data;
       if (t === 'program') { const h = [paHitung_(d, 1), paHitung_(d, 2)], lebih = h.some(y => y.sisa < 0);
         return `<div class="card item pa-item"><div class="item-head"><div><b class="mt-tebal">${esc(paNama_(x))}</b><div class="small muted">${paTahun_(d.tahun)} · ${d.jp} JP per minggu · ${d.bab.length} bab</div></div></div>
@@ -522,14 +522,14 @@ function paFormIsian_(){
       <div class="dua-kol"><label>${modul ? 'Menit per JP' : 'Waktu mengerjakan (menit)'}<input id="paMenit" type="number" inputmode="numeric" min="${modul ? 20 : 5}" max="${modul ? 60 : 600}" value="${d.menit}"></label>${modul ? '<span></span>' : paPilih_('paKerja', 'Dikerjakan secara', [['Kelompok', 'Kelompok'], ['Individu', 'Individu']], d.kerja)}</div></div></div>
     ${modul ? `<div class="card"><h2>Profil lulusan dan Panca Cinta</h2><b class="small">Dimensi profil lulusan</b>${paCek_('paDpl', PA_DPL, d.dpl)}<div style="margin-top:14px"><b class="small">Topik Panca Cinta (Kurikulum Berbasis Cinta)</b>${paCek_('paCinta', PA_CINTA, d.cinta)}</div>
         <div class="form" style="margin-top:14px"><label>Tanggal di tanda tangan (kosong = hari mengunduh)<input id="paTtd" type="date" value="${esc(d.ttd)}"></label></div></div>`
-      : `<div class="card"><h2>Tambahan (opsional)</h2><div class="form"><label>Alat dan bahan, satu baris satu<textarea id="paAlat" rows="3" maxlength="2000">${esc(d.alat)}</textarea></label><label>Pertanyaan diskusi, satu baris satu pertanyaan<textarea id="paSoal" rows="4" maxlength="4000">${esc(d.soal)}</textarea></label></div></div>`}
+      : `<div class="card"><h2>Tambahan (opsional)</h2><div class="form"><label>Alat dan bahan, satu baris satu<textarea id="paAlat" rows="3" maxlength="2000">${esc(d.alat)}</textarea></label><label>Pertanyaan diskusi, satu baris satu pertanyaan<textarea id="paSoal" rows="4" maxlength="4000">${esc(d.soal)}</textarea></label><label>Tanggal di tanda tangan (kosong = hari mengunduh)<input id="paTtd" type="date" value="${esc(d.ttd || '')}"></label></div></div>`}
     ${paBilah_(modul ? 'Susun modul' : 'Susun LKPD')}</div>`;
 }
 function paBacaIsian_(){
   const modul = S.paEdit.jenis === 'modul', cek = id => $$(`#${id} input:checked`).map(i => i.value), koma = id => $('#' + id).value.split(',').map(t => t.trim()).filter(Boolean), d = S.paEdit.data;
   Object.assign(d, { judul: $('#paJudul').value.trim(), tujuan: $('#paTujuan').value.trim(), materi: $('#paMateri').value.trim(), model: $('#paModel').value, metode: [...new Set(cek('paMetode').concat(koma('paMetodeLain')))], media: [...new Set(cek('paMedia').concat(koma('paMediaLain')))],
-    mapel: $('#paMapel').value.trim(), tingkat: $('#paTingkat').value, tahun: $('#paTahun').value, sem: +$('#paSem').value });
-  if (modul) Object.assign(d, { dpl: cek('paDpl'), cinta: cek('paCinta'), ttd: $('#paTtd').value }); else Object.assign(d, { alat: $('#paAlat').value.trim(), soal: $('#paSoal').value.trim(), kerja: $('#paKerja').value });
+    mapel: $('#paMapel').value.trim(), tingkat: $('#paTingkat').value, tahun: $('#paTahun').value, sem: +$('#paSem').value, ttd: $('#paTtd').value });
+  if (modul) Object.assign(d, { dpl: cek('paDpl'), cinta: cek('paCinta') }); else Object.assign(d, { alat: $('#paAlat').value.trim(), soal: $('#paSoal').value.trim(), kerja: $('#paKerja').value });
   return d;
 }
 const paBaru_ = jenis => jenis === 'program'
@@ -538,11 +538,11 @@ const paBaru_ = jenis => jenis === 'program'
 
 /* ---------- Pratinjau dan ubah susunan ---------- */
 async function paLihat_(x, jenis){
-  const k = jenis || x.jenis, dok = await dokumenGuru_();
+  const k = jenis || x.jenis, dok = await dokumenGuru_(), kosong = [['nip', 'NIP Anda'], ['kepala', 'nama ' + jabatanKepala_().toLowerCase()], ['nipKepala', 'NIP ' + jabatanKepala_().toLowerCase()]].filter(b => !dok[b[0]]).map(b => b[1]);
   paHalaman_(PA_DOK[k][0]);
-  main.innerHTML = `<div class="card"><h2>${esc(PA_DOK[k][0])}</h2><p class="small muted">${esc(paNama_(x))}. Geser untuk melihat seluruh halaman.${dok.nip || k === 'lkpd' ? '' : ' NIP masih kosong, isi di Pengaturan supaya tercantum otomatis.'}</p>
+  main.innerHTML = `<div class="card"><h2>${esc(PA_DOK[k][0])}</h2><p class="small muted">${esc(paNama_(x))}. Geser untuk melihat seluruh halaman.</p>${kosong.length && !dok.gagal ? `<p class="small" style="color:var(--warn)">Belum terisi di tanda tangan: ${esc(rangkai_(kosong))}.</p>` : ''}
       <div class="row"><button class="btn" onclick="aksiPa.unduh('${x.id}','${k}')">Unduh Word</button>${jenis && jenis !== x.jenis ? '' : `<button class="btn sec" onclick="aksiPa.ubahSusunan('${x.id}')">Ubah ${k === 'modul' ? 'langkah' : 'kegiatan'}</button>`}<button class="btn sec" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
-        ${k === 'modul' ? `<button class="btn sec" onclick="aksiPa.lkpdDari('${x.id}')">Buat LKPD dari modul ini</button>` : ''}</div></div>
+        ${k === 'modul' ? `<button class="btn sec" onclick="aksiPa.lkpdDari('${x.id}')">Buat LKPD dari modul ini</button>` : ''}<button class="btn sec" onclick="aksiPa.ttd('${x.id}','${k}')">NIP dan tanda tangan</button></div></div>
     <div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${paHtml_(PA_DOK[k][1](x.data), dok)}</div>`;
 }
 const paKartuKegiatan_ = (k, i, n) => `<div class="card" data-kg="${i}"><div class="form"><b>Kegiatan ${i + 1}</b><label>Judul<input data-k="judul" maxlength="150" value="${esc(k.judul)}"></label><label>${k.jawab === 'soal' ? 'Pertanyaan, satu baris satu' : 'Perintah, satu baris satu'}<textarea data-k="perintah" rows="4" maxlength="4000">${esc(k.perintah)}</textarea></label>
@@ -565,6 +565,7 @@ function paFormSusunan_(x){
 const paCari_ = id => S.pa.list.find(x => x.id === id);
 const aksiPa = {
   tab: t => { S.pa.tab = t; paGambar_(); },
+  ttd: (id, jenis) => act.ubahDokumen(id && (() => paLihat_(paCari_(id), jenis))),
   edit: id => pindah_(async () => {
     const x = id ? paCari_(id) : { id: '', jenis: S.pa.tab, data: paBaru_(S.pa.tab) };
     S.paEdit = { id: x.id, jenis: x.jenis, data: JSON.parse(JSON.stringify(x.data)), buka: 0 }; S.paUbah = false;
@@ -575,7 +576,7 @@ const aksiPa = {
     const x = paCari_(id), k = jenis || x.jenis, d = await dokumenGuru_();
     if (x.jenis === 'program' && k !== 'efektif' && !x.data.bab.length) throw new Error('Isi daftar bab dulu lewat Ubah isian.');
     unduhBlob_(paWord_(PA_DOK[k][1](x.data), d), `${PA_DOK[k][2]} ${paNama_(x)}${x.jenis === 'program' ? ' ' + paTahun_(x.data.tahun) : ''}.docx`);
-    if (k === 'lkpd') toast('File Word diunduh'); else pesanUnduh_(d);
+    pesanUnduh_(d);
   }),
   hapus: id => jalan(async () => {
     const x = paCari_(id);
