@@ -2065,6 +2065,7 @@ begin
     when p_tabel = 'soal' then tgs
     when p_tabel in ('kumpul', 'kuis_susulan', 'kuis_mulai', 'kirim_ulang') then tgs || ' and ' || sis
     when p_tabel in ('skor_game', 'lab_kerja', 'wali_biodata') then sis
+    when p_tabel = 'catatan_siswa' then 'x.id_guru = $1 and ' || sis
     when p_tabel = 'deskripsi_rapor' then sis || ' and (x.id_mapel is null or exists (select 1 from public.kelas k where k.id = x.id_mapel and k.id_guru = $1))'
     when p_tabel = 'tanya' then kls || ' and ' || sis || ' and (x.id_tugas is null or ' || tgs || ') and (x.id_materi is null or exists (select 1 from public.materi m where m.id = x.id_materi and m.id_guru = $1))'
     when p_tabel = 'tanya_balas' then 'exists (select 1 from public.tanya q join public.kelas k on k.id = q.id_kelas where q.id = x.id_tanya and k.id_guru = $1)'
@@ -2097,7 +2098,7 @@ begin
   for r in select e.key, e.value from jsonb_each(p_id) e loop
     if r.key = 'nis' then
       select coalesce(jsonb_agg(z), '[]'::jsonb) into v from jsonb_array_elements_text(r.value) z where not exists (select 1 from public.siswa x where x.nis = z);
-    elsif r.key in ('kelas', 'siswa', 'tugas', 'materi', 'pertemuan', 'jadwal', 'pengumuman', 'sikap', 'wali_catatan', 'kisi', 'perangkat_ajar', 'bank_soal', 'tanya') then
+    elsif r.key in ('kelas', 'siswa', 'tugas', 'materi', 'pertemuan', 'jadwal', 'pengumuman', 'sikap', 'wali_catatan', 'kisi', 'perangkat_ajar', 'bank_soal', 'tanya', 'catatan_siswa') then
       execute format('select coalesce(jsonb_agg(z), ''[]''::jsonb) from jsonb_array_elements_text($1) z where not exists (select 1 from public.%I x where x.id = z::uuid)', r.key) into v using r.value;
     else raise exception 'Tabel tidak dikenal.';
     end if;
@@ -2147,7 +2148,7 @@ declare v jsonb := '{}'::jsonb; isi jsonb; semua jsonb := '[]'::jsonb; n text;
 begin
   foreach n in array array['guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen',
     'jadwal', 'pengumuman', 'materi', 'sikap', 'skor_game', 'soal_game', 'wali_kelas', 'wali_biodata',
-    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'materi_isi', 'pelanggaran',
+    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'catatan_siswa', 'materi_isi', 'pelanggaran',
     'pelanggaran_jenis', 'gambar_soal', 'materi_gambar'] loop
     continue when to_regclass('public.' || n) is null;
     if n not in ('gambar_soal', 'materi_gambar') then -- gambar hanya ada di lembar pemulihan
@@ -3185,6 +3186,64 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+--  Buku catatan konseling dan anekdot siswa (bagian akhir Perangkat Ajar)
+-- ---------------------------------------------------------------------
+-- Pribadi: hanya guru yang menulis yang bisa membacanya. Bentuk data dijelaskan di catatan.js.
+create table if not exists public.catatan_siswa (
+  id        uuid primary key default gen_random_uuid(),
+  id_guru   uuid not null references public.guru(id) on delete cascade,
+  id_siswa  uuid not null references public.siswa(id) on delete cascade,
+  jenis     text not null check (jenis in ('anekdot', 'konseling', 'instrumen')),
+  tanggal   date not null,
+  data      jsonb not null,
+  diubah    timestamptz not null default now()
+);
+create index if not exists catatan_siswa_guru_idx on public.catatan_siswa(id_guru);
+create index if not exists catatan_siswa_siswa_idx on public.catatan_siswa(id_siswa);
+alter table public.catatan_siswa enable row level security;
+revoke all on public.catatan_siswa from public, anon, authenticated;
+
+create or replace function public.data_catatan_siswa(p_token text, p_kelas uuid)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  perform public._cek_kelas(s.id_user, p_kelas);
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'idSiswa', c.id_siswa, 'jenis', c.jenis, 'tanggal', c.tanggal, 'data', c.data) order by c.tanggal desc, c.diubah desc), '[]'::jsonb)
+            from public.catatan_siswa c join public.siswa x on x.id = c.id_siswa where c.id_guru = s.id_user and x.id_kelas = p_kelas);
+end $$;
+
+create or replace function public.simpan_catatan_siswa(p_token text, p_data jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); v_kelas uuid; v_id uuid; v_isi jsonb := p_data->'data'; v_tgl date;
+begin
+  perform public._tolak_demo(s);
+  select x.id_kelas into v_kelas from public.siswa x where x.id = (p_data->>'idSiswa')::uuid;
+  if v_kelas is null then raise exception 'Siswa tidak ditemukan.'; end if;
+  perform public._cek_kelas(s.id_user, v_kelas);
+  if coalesce(p_data->>'jenis', '') not in ('anekdot', 'konseling', 'instrumen') or jsonb_typeof(v_isi) is distinct from 'object' then raise exception 'Data tidak valid.'; end if;
+  begin v_tgl := (p_data->>'tanggal')::date; exception when others then v_tgl := null; end;
+  if v_tgl is null then raise exception 'Tanggal tidak valid.'; end if;
+  if length(v_isi::text) > 25000 then raise exception 'Isi catatan terlalu panjang. Persingkat dulu, lalu simpan lagi.'; end if;
+  if coalesce(p_data->>'id', '') <> '' then
+    update public.catatan_siswa set tanggal = v_tgl, data = v_isi, diubah = now()
+     where id = (p_data->>'id')::uuid and id_guru = s.id_user and id_siswa = (p_data->>'idSiswa')::uuid and jenis = p_data->>'jenis' returning id into v_id;
+    if v_id is null then raise exception 'Catatan tidak ditemukan.'; end if;
+    return v_id;
+  end if;
+  insert into public.catatan_siswa (id_guru, id_siswa, jenis, tanggal, data) values (s.id_user, (p_data->>'idSiswa')::uuid, p_data->>'jenis', v_tgl, v_isi) returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.hapus_catatan_siswa(p_token text, p_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  delete from public.catatan_siswa where id = p_id and id_guru = s.id_user;
+  if not found then raise exception 'Catatan tidak ditemukan.'; end if;
+  return true;
+end $$;
+
+-- ---------------------------------------------------------------------
 --  Kisi-kisi per bab
 -- ---------------------------------------------------------------------
 -- butir = [{"id": "b1", "teks": "Menjelaskan ciri virus"}]. topik = materi soal bawaan aplikasi untuk latihan ('' = otomatis dari judul)
@@ -3396,7 +3455,9 @@ begin
     'Riwayat Kelas', (select coalesce(jsonb_agg(jsonb_build_object('nis', x.nis, 'nama', x.nama, 'kelasLama', k.nama, 'sampaiSemester', r.sampai) order by x.nama, r.sampai), '[]'::jsonb)
       from public.riwayat_kelas r join public.siswa x on x.id = r.id_siswa join public.kelas k on k.id = r.id_kelas where k.id_guru = g),
     'Laporan Tukin', (select coalesce(jsonb_agg(jsonb_build_object('bagian', t.bagian, 'isi', t.data) order by t.bagian), '[]'::jsonb) from public.tukin t where t.id_guru = g),
-    'Perangkat Ajar', (select coalesce(jsonb_agg(jsonb_build_object('jenis', x.jenis, 'judul', coalesce(x.data->>'judul', x.data->>'mapel'), 'isi', x.data) order by x.jenis, x.diubah), '[]'::jsonb) from public.perangkat_ajar x where x.id_guru = g));
+    'Perangkat Ajar', (select coalesce(jsonb_agg(jsonb_build_object('jenis', x.jenis, 'judul', coalesce(x.data->>'judul', x.data->>'mapel'), 'isi', x.data) order by x.jenis, x.diubah), '[]'::jsonb) from public.perangkat_ajar x where x.id_guru = g),
+    'Konseling dan Anekdot', (select coalesce(jsonb_agg(jsonb_build_object('kelas', k.nama, 'nis', x.nis, 'nama', x.nama, 'jenis', c.jenis, 'tanggal', c.tanggal, 'isi', c.data) order by k.nama, x.nama, c.tanggal), '[]'::jsonb)
+      from public.catatan_siswa c join public.siswa x on x.id = c.id_siswa join public.kelas k on k.id = x.id_kelas where c.id_guru = g));
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -3515,7 +3576,7 @@ begin
   for f in select format('public.%I', c.relname) t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in (
       'guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen', 'jadwal', 'pengumuman', 'materi', 'sikap', 'sesi', 'gagal_login', 'perangkat',
       'skor_game', 'soal_game', 'lab_kerja', 'wali_kelas', 'wali_biodata', 'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'aktif_siswa',
-      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar') loop
+      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar', 'catatan_siswa') loop
     execute format('alter table %s enable row level security', f.t);
     execute format('revoke all on %s from public, anon, authenticated', f.t);
   end loop;
@@ -3530,7 +3591,7 @@ begin
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
               'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online',
-              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
+              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_catatan_siswa', 'simpan_catatan_siswa', 'hapus_catatan_siswa', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
               'ekspor_semua', 'izin_berkas', 'kumpul_file', 'kumpul_drive')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('izin_berkas', 'kumpul_file', 'kumpul_drive', 'ekspor_semua') then

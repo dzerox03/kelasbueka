@@ -14,6 +14,7 @@ const PULIH_TABEL = {
   pengumuman: { acuan: { id_kelas: 'kelas' } },
   sikap: { acuan: { id_kelas: 'kelas', id_siswa: 'siswa' } },
   wali_catatan: { acuan: { id_kelas: 'kelas', id_siswa: 'siswa' } },
+  catatan_siswa: { acuan: { id_siswa: 'siswa' } },
   tanya: { acuan: { id_kelas: 'kelas', id_siswa: 'siswa', id_tugas: 'tugas', id_materi: 'materi' } },
   kisi: { acuan: {} }, bank_soal: { acuan: {} }, perangkat_ajar: { acuan: {} },
   soal: { anak: true, acuan: { id_tugas: 'tugas' } },
@@ -47,7 +48,7 @@ const PULIH_KELOMPOK = [
   ['perangkat_ajar', 'Perangkat Ajar', r => [(r.data && (r.data.judul || r.data.mapel)) || r.jenis, r.jenis]],
   ['kisi', 'Kisi-kisi', r => [r.judul, 'Bab ' + r.bab]],
   ['jadwal', 'Jadwal mengajar'], ['sikap', 'Catatan sikap'], ['wali_catatan', 'Pembinaan dan prestasi di Wali Kelas'],
-  ['tanya', 'Pertanyaan siswa'], ['bank_soal', 'Bank soal']
+  ['catatan_siswa', 'Catatan konseling dan anekdot'], ['tanya', 'Pertanyaan siswa'], ['bank_soal', 'Bank soal']
 ];
 const pulihKelas_ = (r, d) => (d.kelas.find(k => k.id === r.id_kelas) || {}).nama || 'Kelas tidak dikenal';
 
@@ -128,9 +129,9 @@ async function pulihMulai_(file){
     const baris = XLSX.utils.sheet_to_json(ws, { header: 1 }), kol = ['tabel', 'nomor', 'bagian', 'isi'].map(k => (baris[0] || []).indexOf(k));
     if (kol.includes(-1)) throw new Error('Lembar "pemulihan" di file ini tidak dikenali.');
     d = pulihBaca_(baris.slice(1).filter(r => r.length).map(r => kol.map(i => r[i])), { id: S.user.id, username: S.g.profil.username });
-    const tanya_ = {}; PULIH_KELOMPOK.forEach(([t]) => { tanya_[t] = d[t].map(r => r.id); });
+    const tanya_ = {}; PULIH_KELOMPOK.forEach(([t]) => { if (d[t].length) tanya_[t] = d[t].map(r => r.id); });
     const x = await rpc('cek_pulih', { p_token: S.user.token, p_id: tanya_ }).catch(e => { throw tanpaFungsi_(e) ? new Error('Database perlu diperbarui dulu. Jalankan file cadangan-pulih.sql di Supabase, lalu coba lagi.') : e; });
-    hilang = {}; Object.keys(tanya_).forEach(t => { hilang[t] = new Set(x[t]); });
+    hilang = {}; PULIH_KELOMPOK.forEach(([t]) => { hilang[t] = new Set(x[t] || []); });
   } finally { busy(false); }
   // yang induknya juga hilang ikut kelas, siswa, tugas, atau materinya, jadi tidak ditawarkan sendiri
   const sendiri = (t, r) => Object.entries(PULIH_TABEL[t].acuan).every(([k, t2]) => !r[k] || !hilang[t2] || !hilang[t2].has(r[k]));

@@ -29,3 +29,4 @@ begin
   insert into public.gambar_soal (id_guru, id, data) values (g, md5('gambar'), 'data:image/png;base64,' || repeat('AAAA', 20000));
   update public.soal set gambar = md5('gambar') where nomor = 1;
 end $$;
+insert into public.catatan_siswa (id_guru, id_siswa, jenis, tanggal, data) select k.id_guru, s.id, 'anekdot', date '2026-11-02', '{"bidang": "Sikap", "nada": "positif", "peristiwa": "Contoh"}' from public.siswa s join public.kelas k on k.id = s.id_kelas where s.nis = '3000000205';
