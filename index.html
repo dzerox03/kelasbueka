@@ -965,7 +965,7 @@ input,select,textarea{border-radius:14px;border:2px solid var(--line)}
 @keyframes letup{from{opacity:0;transform:scale(.5)}}
 .pg-taman{left:14px;right:148px;bottom:46px;display:flex;align-items:flex-end;gap:0;justify-content:flex-start}
 .tanam{flex:1 1 0;max-width:46px;border:0;background:none;padding:0;font:inherit;color:inherit}
-.tanam svg{display:block;width:calc(100% + 10px);margin:0 -5px;height:auto;overflow:visible;transform-origin:50% 100%;animation:tumbuh .8s both var(--pegas),goyang-tanam 5s 1.2s infinite ease-in-out}
+.tanam>svg{display:block;width:calc(100% + 10px);margin:0 -5px;height:auto;overflow:visible;transform-origin:50% 100%;animation:tumbuh .8s both var(--pegas),goyang-tanam 5s 1.2s infinite ease-in-out}
 @keyframes tumbuh{from{transform:scale(.2,0)}}
 @keyframes goyang-tanam{50%{transform:rotate(4deg)}}
 @media(min-width:700px){.panggung{height:300px}.pg-guru{width:190px;right:40px;bottom:10px}.pg-teks{left:32px;top:26px}.pg-teks h2{font-size:42px}
@@ -1051,6 +1051,8 @@ h2+.atur-baris>summary{border-top:0}
 [data-tema=laut] .pjh{--k-dasar:#a8d9f0;--k-tepi:#74b9d9;--k-tulis:#06344d;--k-mapel:#0a5d86;--k-tombol:#0a6594;--k-tombol-tepi:#043c5a;--k-muda:#d0edf9;--k-muda-tepi:#8cc7e0}
 [data-tema=sel] .pjh{--k-dasar:#dabff3;--k-tepi:#b893dc;--k-tulis:#3a1158;--k-mapel:#6d28a0;--k-tombol:#6d28a0;--k-tombol-tepi:#3d1260;--k-muda:#ecd9fa;--k-muda-tepi:#c9a3e6}
 [data-tema=lab] .pjh{--k-dasar:#ffcda2;--k-tepi:#eba36a;--k-tulis:#5c2108;--k-mapel:#9f3f0c;--k-tombol:#b4490f;--k-tombol-tepi:#642405;--k-muda:#ffe4cb;--k-muda-tepi:#efb486}
+[data-tema=kuman] .pjh{--k-dasar:#ffbd7a;--k-tepi:#e2954a;--k-tulis:#4a2708;--k-mapel:#8a3f04;--k-tombol:#a04a05;--k-tombol-tepi:#5f2b02;--k-muda:#ffe8cd;--k-muda-tepi:#eab27a}
+[data-tema=darah] .pjh{--k-dasar:#ffaeb0;--k-tepi:#e67f85;--k-tulis:#4f0d18;--k-mapel:#a01a2c;--k-tombol:#ab1f32;--k-tombol-tepi:#610b18;--k-muda:#ffdedd;--k-muda-tepi:#ee9ea2}
 /* Terarium: hijau yang sama dengan tombol Beranda aktif, jadi tulisan di luar kotak putih berwarna putih */
 [data-tema=terarium] .pjh{--k-dasar:#477a10;--k-tepi:#2b520a;--k-tulis:#fff;--k-mapel:#376a0c;--k-tombol:#477a10;--k-tombol-tepi:#264508;--k-muda:#e3f3c6;--k-muda-tepi:#b4d284}
 [data-tema=terarium] .pjh .pjh-sesi .lnk{color:var(--k-mapel)}
@@ -1170,6 +1172,10 @@ body[data-tema=lab]{--bg:#ffe08a;--ink:#26303a;--muted:#5a5f66;--line:#ece3cb;--
   --aksen:#c9361d;--aksen-soft:#ffe3dc;--daun:#2f8a5b;--bintang:#ffcf3f;--mute-soft:#f6f1e3;--bayang:#bccbd9;--seg:#f0c14f;--seg-ink:#3d3413;--trek:#ebe4d2;--redup:#5a5f66;--garis-drop:#b9a566}
 body[data-tema=terarium]{--bg:#d6eba4;--ink:#22330f;--muted:#4c6130;--line:#dce9c0;--pri:#3d6b10;--pri-tua:#264508;--pri-soft:#e8f5cc;--side:#2f4d12;--side-tua:#20370a;--side-ink:#dcedbf;--hijau:#2f4d12;
   --aksen:#477a10;--aksen-soft:#e6f5c8;--daun:#5f9e1e;--bintang:#ffc93c;--mute-soft:#f3f9e4;--bayang:#b9d686;--seg:#b7d877;--seg-ink:#2f4712;--trek:#e2efc6;--redup:#4c6130;--garis-drop:#93bb4e}
+body[data-tema=kuman]{--bg:#ffd3a1;--ink:#472409;--muted:#765033;--line:#f3dfc6;--pri:#964505;--pri-tua:#5f2b02;--pri-soft:#ffedd6;--side:#6b3508;--side-tua:#472203;--side-ink:#ffe0bf;--hijau:#6b3508;
+  --aksen:#a94e05;--aksen-soft:#ffe9cf;--daun:#2f8f6b;--bintang:#ffc93c;--mute-soft:#fff5e8;--bayang:#e9b57f;--seg:#f6b56f;--seg-ink:#4f2a08;--trek:#f6e2c9;--redup:#765033;--garis-drop:#dd9f5e}
+body[data-tema=darah]{--bg:#ffc9c8;--ink:#46101a;--muted:#7a4148;--line:#f6dddd;--pri:#a3202f;--pri-tua:#70101c;--pri-soft:#ffe6e5;--side:#6e0f1d;--side-tua:#4c0711;--side-ink:#ffd3d2;--hijau:#6e0f1d;
+  --aksen:#c01c30;--aksen-soft:#ffe1e1;--daun:#d0283a;--bintang:#ffc93c;--mute-soft:#fff1f0;--bayang:#efb0b0;--seg:#f5a5a6;--seg-ink:#58121d;--trek:#fadfdf;--redup:#7a4148;--garis-drop:#e59192}
 body.gelap[data-tema=hutan]{--bg:#0d1f15;--card:#173224;--ink:#ecf6ea;--muted:#a9c6ae;--line:#2f543f;--pri:#9bdc9a;--pri-tua:#08150d;--pri-soft:#22503a;--side:#08150d;--side-tua:#050e08;--side-ink:#b9d6bd;--hijau:#08150d;--mute-soft:#204331;--aksen:#ef7d4d;
   --tbl:#2c7d47;--tbl-tua:#184a2a;--tbl2-ink:#d3f0d2;--tbl2-tua:#0c2015;--isi:#b0461f;--garis:#2f543f;--redup:#a9c6ae;--nav-on:#ffa27c;--daun:#6fbf4b}
 body.gelap[data-tema=laut]{--bg:#06202e;--card:#0c3346;--ink:#e8f7fb;--muted:#9dc4d1;--line:#1f5168;--pri:#7fd6ea;--pri-tua:#031019;--pri-soft:#124e66;--side:#031722;--side-tua:#020e16;--side-ink:#a9d3e0;--hijau:#031722;--mute-soft:#124256;--aksen:#ff8275;
@@ -1180,6 +1186,10 @@ body.gelap[data-tema=lab]{--bg:#161c22;--card:#242e38;--ink:#f3f1e8;--muted:#b4b
   --tbl:#4a6d8c;--tbl-tua:#2b435a;--tbl2-ink:#ffe7a3;--tbl2-tua:#10161b;--isi:#c03a22;--garis:#3d4b58;--redup:#b4bcc4;--nav-on:#ff9c88;--daun:#4db37e}
 body.gelap[data-tema=terarium]{--bg:#121a0b;--card:#202d15;--ink:#f1f8e4;--muted:#b7cb9b;--line:#3c5226;--pri:#b5de6d;--pri-tua:#0b1106;--pri-soft:#36501c;--side:#0b1106;--side-tua:#060a03;--side-ink:#c8dda9;--hijau:#0b1106;--mute-soft:#2b3c1b;--aksen:#a8d957;
   --tbl:#4c7d18;--tbl-tua:#2e4e0c;--tbl2-ink:#e2f5bd;--tbl2-tua:#131c0a;--isi:#4c7d18;--garis:#3c5226;--redup:#b7cb9b;--nav-on:#bfe872;--daun:#86c23a}
+body.gelap[data-tema=kuman]{--bg:#1c0f04;--card:#33200f;--ink:#fff3e4;--muted:#d8b997;--line:#5c3b1c;--pri:#ffc078;--pri-tua:#140a02;--pri-soft:#573514;--side:#1a0d03;--side-tua:#0f0701;--side-ink:#ecc9a3;--hijau:#1a0d03;--mute-soft:#432b15;--aksen:#ffa04a;
+  --tbl:#a8560f;--tbl-tua:#693306;--tbl2-ink:#ffe3c2;--tbl2-tua:#241405;--isi:#a94e05;--garis:#5c3b1c;--redup:#d8b997;--nav-on:#ffb066;--daun:#4fb98f}
+body.gelap[data-tema=darah]{--bg:#22080d;--card:#3a1119;--ink:#ffeeee;--muted:#dfb0b2;--line:#642530;--pri:#ffa3a3;--pri-tua:#170407;--pri-soft:#5d1c28;--side:#170407;--side-tua:#0e0204;--side-ink:#ecbcbd;--hijau:#170407;--mute-soft:#4c1923;--aksen:#ff8088;
+  --tbl:#b53243;--tbl-tua:#751a27;--tbl2-ink:#ffd6d6;--tbl2-tua:#28080e;--isi:#c01c30;--garis:#642530;--redup:#dfb0b2;--nav-on:#ff969c;--daun:#ee4a5a}
 
 /* hiasan panggung */
 .hs{position:absolute;height:auto;pointer-events:none}.hs svg{display:block;width:100%;height:auto;overflow:visible}
@@ -1283,15 +1293,44 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 @keyframes sg-kelana{0%,100%{transform:none}20%{transform:translate(34px,-26px)}42%{transform:translate(62px,8px)}63%{transform:translate(26px,30px)}82%{transform:translate(-22px,12px)}}
 @keyframes sg-kelana-b{0%,100%{transform:none}24%{transform:translate(-38px,-18px)}48%{transform:translate(-16px,-44px)}70%{transform:translate(30px,-22px)}86%{transform:translate(20px,10px)}}
 
-/* melintas dari tepi ke tepi sambil mengayun */
+/* Bakteri dan Virus (kv-) serta Peredaran Darah (dr-): Bu Eka paling depan, semua yang lewat ada di belakangnya */
+body[data-tema=kuman] .pg-guru,body[data-tema=darah] .pg-guru{z-index:1}
+.guru[data-tema=kuman] .panggung .pg-taman,.guru[data-tema=darah] .panggung .pg-taman{bottom:26px}
 .kv-lintas{left:0;width:100%;transform:translateX(var(--diam));animation:kv-lintas var(--lama) var(--mulai) infinite linear}.kv-lintas.balik{animation-name:kv-balik}
 @keyframes kv-lintas{from{transform:translateX(-26%)}to{transform:translateX(104%)}}
 @keyframes kv-balik{from{transform:translateX(104%)}to{transform:translateX(-26%)}}
 .kv-ayun{animation:kv-ayun 4.6s infinite ease-in-out}@keyframes kv-ayun{0%,100%{transform:translateY(-6px) rotate(-6deg)}50%{transform:translateY(6px) rotate(6deg)}}
 .balik .kv-ayun>svg{scale:-1 1}
+.hs svg.kv-cambuk,.tanam svg.kv-cambuk{overflow:hidden}.kv-cambuk path{animation:kv-cambuk .8s infinite linear}@keyframes kv-cambuk{from{transform:none}to{transform:translateX(-16px)}}
+.kv-duri{transform-box:fill-box;transform-origin:50% 50%;animation:kv-putar 26s infinite linear}@keyframes kv-putar{to{transform:rotate(360deg)}}
 .hs svg{overflow:visible}
-@media(min-width:700px){.kv-lintas{animation-duration:calc(var(--lama)*1.7)}.kv-ayun{zoom:1.25}}
-.tm-gambar .kv-lintas{display:none}
+.kv-pojok{right:14px;top:14px;width:80px}.kv-dasar{bottom:11px}
+body:not(.guru) .panggung .kv-dasar{display:none}
+/* garis arus di latar */
+.kv-arus{height:100%}.kv-arus path{fill:none;stroke:#fff;stroke-opacity:.3;stroke-width:2;stroke-linecap:round;stroke-dasharray:26 34;animation:kv-arus 5s infinite linear}@keyframes kv-arus{to{stroke-dashoffset:-120}}
+/* detak: dua denyut berurutan lalu jeda, seperti jantung sungguhan */
+.dr-jantung{right:8px;top:8px;width:84px}.dr-jantung svg{transform-origin:55% 60%;animation:dr-detak 1.25s infinite ease-in-out}
+@keyframes dr-detak{0%,42%,100%{transform:none}10%{transform:scale(1.09)}20%{transform:scale(1.01)}28%{transform:scale(1.055)}}
+.dr-putar>svg{animation:kv-putar 11s infinite linear}.balik .dr-putar>svg{animation-direction:reverse}
+/* aliran di dalam pembuluh: lajunya ikut naik turun menurut denyut */
+.dr-alir{left:0;width:100%;height:30px;bottom:7px}.dr-alir i{position:absolute;left:0;width:100%;transform:translateX(var(--diam));animation:kv-lintas var(--lama) var(--mulai) infinite linear}.dr-alir svg{display:block;width:var(--w)}
+body:not(.guru) .panggung .dr-alir{bottom:38px}
+@media(min-width:700px){.kv-lintas{animation-duration:calc(var(--lama)*1.7)}.dr-alir i{animation-duration:calc(var(--lama)*1.6)}.kv-ayun{zoom:1.25}.kv-pojok{width:96px;right:12px}.dr-jantung{width:104px;right:8px;top:8px}}
+.login .dr-alir,.login .dr-makan,.tm-gambar .dr-makan{display:none}
+.dr-jaringan{height:100%;opacity:.58;-webkit-mask-image:linear-gradient(transparent 12%,#000 62%);mask-image:linear-gradient(transparent 12%,#000 62%)}
+.dr-arus{animation:dr-arus var(--lama) infinite linear}@keyframes dr-arus{to{stroke-dashoffset:var(--jauh)}}
+.dr-butir{animation:dr-butir 3.2s infinite ease-out}@keyframes dr-butir{0%{transform:none;opacity:0}15%,60%{opacity:1}100%{transform:translateY(-16px);opacity:0}}
+/* fagositosis: mendekat, kaki semu memeluk bakteri, bakteri masuk vakuola lalu hancur */
+.dr-makan{width:112px;right:30px;top:96px}.dr-makan.dua{right:auto;left:112px;top:54%;width:104px}
+.dr-maju{animation:dr-maju 9s infinite ease-in-out}.dr-kaki{transform-origin:46px 36px;animation:dr-kaki 9s infinite ease-in-out}
+.dr-vakuola{opacity:0;animation:dr-vakuola 9s infinite}.dr-mangsa{transform-box:fill-box;transform-origin:50% 50%;animation:dr-mangsa 9s infinite ease-in-out}
+.dua .dr-maju,.dua .dr-kaki,.dua .dr-vakuola,.dua .dr-mangsa{animation-delay:-4.5s}
+@keyframes dr-maju{0%,12%,100%{transform:translateX(-6px)}34%,60%{transform:translateX(8px)}}
+@keyframes dr-kaki{0%,18%,66%,100%{transform:scale(.45,.7)}38%,46%{transform:none}56%{transform:scale(.8,.75)}}
+@keyframes dr-vakuola{0%,50%{opacity:0}58%,80%{opacity:1}88%,100%{opacity:0}}
+@keyframes dr-mangsa{0%{transform:translateX(26px);opacity:0}10%{opacity:1}18%{transform:translate(4px,-3px) rotate(8deg)}28%{transform:translate(2px,3px) rotate(-8deg)}40%{transform:none}56%{transform:translateX(-43px) scale(.8);opacity:1}72%{transform:translateX(-47px) scale(.5) rotate(40deg);opacity:.9}84%,100%{transform:translateX(-48px) scale(.1) rotate(90deg);opacity:0}}
+@media(min-width:700px){.kv-lintas.atas{top:45%!important}.dr-makan{width:142px;right:236px;top:12px}.dr-makan.dua{left:39%;top:56%;width:138px}}
+.kv-lintas.contoh{display:none}.tm-gambar .kv-lintas,.tm-gambar .dr-alir{display:none}.tm-gambar .kv-lintas.contoh{display:block;scale:none;transform:none;left:12px;top:9px!important}.tm-gambar .kv-ayun{zoom:.8}
 
 /* Taman Bu Eka: kupu-kupu dan burung kecil, di depan bunga tetapi di belakang Bu Eka */
 .kupu-taman,.pipit,body:not([data-tema]) .pg-guru{z-index:1}
@@ -5010,6 +5049,104 @@ const GALI_ = [
 const penggali_ = () => hias_('', '<svg class="liang" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12C60 6 110 17 170 11S300 8 400 13M0 31C70 35 120 26 190 31S320 34 400 29M96 13C112 18 118 24 130 29" stroke="#4d3420" stroke-width="13" fill="none" vector-effect="non-scaling-stroke"/></svg>'
   + GALI_.map(([y, w, lama, mulai, diam, balik, kls, g]) => `<div class="tr-gali ${balik ? 'balik' : ''}" style="bottom:${y}px;--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%"><div style="width:${w}px"><div class="${kls}">${g}</div></div></div>`).join(''), 'tr-dalam');
 
+/* ---- Bakteri dan Virus, digambar seperti foto mikroskop elektron berwarna; semua yang bergerak menghadap kanan ---- */
+/** bola bergradasi supaya tampak bulat; id harus unik di halaman */
+const gradasi_ = (id, a, b, c) => `<radialGradient id="${id}" cx=".36" cy=".28" r=".8"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></radialGradient>`;
+/** sebaran titik tetap (bukan acak), untuk tekstur permukaan */
+const sebar_ = (n, x, y, rx, ry) => Array.from({ length: n }, (_, i) => { const a = i * 2.4, r = Math.sqrt((i + .5) / n); return [+(x + rx * r * Math.cos(a)).toFixed(1), +(y + ry * r * Math.sin(a)).toFixed(1)]; });
+/** titik tembus pandang */
+const bercak_ = (list, r, w, o) => titik_(list, r, w).replace(/\/>/g, ` fill-opacity="${o}"/>`);
+/** gambar yang diulang melingkar di sekitar satu titik */
+const kvPutar_ = (n, x, y, f) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${(i * 360 / n).toFixed(1)} ${x} ${y})">${f(i)}</g>`).join('');
+/** flagela: gelombang yang merambat menjauhi badan. Pangkalnya di (x, y), memanjang ke kiri lalu diputar */
+const cambuk_ = (x, y, l, warna, putar = 0, tebal = 1.7) => `<g transform="translate(${x} ${y}) rotate(${putar})"><svg class="kv-cambuk" x="${-l}" y="-7" width="${l}" height="14" viewBox="0 0 ${l} 14"><path d="M0 7q4-9 8 0${'t8 0'.repeat(Math.ceil(l / 8) + 2)}" stroke="${warna}" stroke-width="${tebal}" fill="none"/></svg></g>`;
+/** badan lentur berbentuk tabung mengikuti garis d */
+const tabung_ = (d, t, [a, b, c]) => `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${c}" stroke-width="${t}"/><path d="${d}" stroke="${b}" stroke-width="${t * .84}" transform="translate(0 ${-t * .04})"/><path d="${d}" stroke="${a}" stroke-width="${t * .4}" transform="translate(0 ${-t * .16})" stroke-opacity=".85"/><path d="${d}" stroke="#fff" stroke-width="${t * .1}" transform="translate(0 ${-t * .26})" stroke-opacity=".6"/></g>`;
+/** badan batang mendatar dengan dinding bertekstur dan pili halus */
+const kvBatang_ = (x, y, l, t, [a, b, c]) => { const id = 'pl' + ++noPola_, n = Math.floor((l - t * .6) / 4.4);
+  return `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${b}"/><stop offset=".28" stop-color="${a}"/><stop offset=".62" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs>
+  <path d="${Array.from({ length: n }, (_, i) => `M${(x + t * .35 + i * 4.4).toFixed(1)} ${y + 2}l${(i % 3 - 1) * 1.6}-7M${(x + t * .35 + i * 4.4).toFixed(1)} ${y + t - 2}l${((i + 1) % 3 - 1) * 1.6} 7`).join('')}" stroke="${c}" stroke-width="1" stroke-opacity=".75"/>
+  <rect x="${x}" y="${y}" width="${l}" height="${t}" rx="${t / 2}" fill="url(#${id})"/>${bercak_(sebar_(Math.round(l * .4), x + l / 2, y + t / 2 + 1, l / 2 - 5, t / 2 - 4), 1.4, c, .32)}<path d="M${x + t * .4} ${y + t * .2}h${l - t * .8}" stroke="#fff" stroke-opacity=".5" stroke-width="${t * .1}" stroke-linecap="round"/>`; };
+/** bakteri bulat di titik-titik p, berjari-jari r */
+const kvBulat_ = (p, r, [a, b, c]) => { const id = 'pl' + ++noPola_;
+  return `<defs>${gradasi_(id, a, b, c)}</defs>` + p.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="${r}" fill="url(#${id})" stroke="${c}" stroke-opacity=".55"/><ellipse cx="${x - r * .33}" cy="${y - r * .42}" rx="${r * .28}" ry="${r * .18}" fill="#fff" fill-opacity=".5"/>`).join(''); };
+
+/* bakteri berflagela */
+/** Escherichia coli: flagela di seluruh permukaan */
+const basil_ = w => svg_(136, 60, cambuk_(66, 18, 46, w[2], 24) + cambuk_(60, 26, 58, w[2], 8) + cambuk_(60, 34, 58, w[2], -8) + cambuk_(66, 42, 46, w[2], -24) + kvBatang_(52, 14, 80, 32, w));
+/** Vibrio cholerae: badan melengkung seperti koma, satu flagela di ujung */
+const vibrio_ = w => svg_(116, 46, cambuk_(54, 30, 52, w[2], -6, 2.2) + tabung_('M56 30C68 12 88 12 104 26', 19, w) + bercak_(sebar_(12, 81, 20, 22, 5), 1.2, w[2], .4));
+/** Helicobacter pylori: badan berkelok dengan seberkas flagela */
+const helikobakter_ = w => svg_(124, 50, [-26, -12, 2, 16, 30].map(r => cambuk_(56, 25, 48, w[2], r, 1.5)).join('') + tabung_('M56 26C66 10 74 12 82 24S100 38 114 22', 17, w));
+/** Spirillum: badan bergelombang, berkas flagela di kedua ujung */
+const spirilum_ = w => svg_(150, 48, [-18, 0, 18].map(r => cambuk_(36, 24, 34, w[2], r, 1.4) + cambuk_(114, 24, 34, w[2], 180 + r, 1.4)).join('') + tabung_('M36 24q9.500-24 19 0t19 0 19 0 19 0', 13, w));
+/** Clostridium tetani: seperti pemukul genderang karena sporanya di ujung */
+const klostridium_ = w => svg_(140, 50, cambuk_(62, 20, 48, w[2], 18) + cambuk_(56, 26, 54, w[2], 0) + cambuk_(62, 32, 48, w[2], -18) + kvBatang_(48, 17, 70, 18, w) + kvBulat_([[120, 26]], 14, ['#ffffff', w[0], w[1]]));
+/* bakteri lain */
+/** Staphylococcus: bergerombol seperti buah anggur */
+const kokus_ = w => svg_(84, 62, kvBulat_([[20, 22], [40, 15], [61, 21], [30, 41], [70, 38], [50, 32], [12, 39], [49, 49]], 12, w));
+/** Streptococcus: rantai bola */
+const streptokokus_ = w => svg_(132, 44, kvBulat_([[12, 26], [28, 20], [45, 17], [62, 21], [78, 27], [95, 28], [111, 22], [122, 12]], 10, w));
+/** Neisseria: sepasang bola dalam satu kapsul */
+const diplokokus_ = w => svg_(74, 52, `<ellipse cx="37" cy="26" rx="35" ry="24" fill="${w[0]}" fill-opacity=".45" stroke="${w[1]}" stroke-opacity=".7" stroke-dasharray="3 2"/>` + kvBulat_([[23, 26], [51, 26]], 15, w));
+/** Bacillus anthracis: batang bersambung dengan endospora di dalamnya */
+const rantaiBasil_ = w => svg_(144, 32, [2, 49, 96].map(x => kvBatang_(x, 7, 46, 18, w) + `<ellipse cx="${x + 23}" cy="16" rx="8" ry="5.500" fill="#fffdf2" fill-opacity=".85" stroke="${w[2]}"/>`).join(''));
+/** Treponema: lilitan yang sisi belakangnya lebih gelap */
+const spiral_ = ([a, b, c]) => { const n = 8, x = i => 6 + i * 13;
+  return svg_(116, 34, `${Array.from({ length: n }, (_, i) => `<path d="M${x(i) + 7} 27C${x(i) + 9} 20 ${x(i) + 11} 14 ${x(i) + 13} 7" stroke="${c}" stroke-width="6.5" stroke-linecap="round" fill="none"/>`).join('')}${Array.from({ length: n + 1 }, (_, i) => `<path d="M${x(i)} 7C${x(i) + 3} 12 ${x(i) + 5} 21 ${x(i) + 7} 27" stroke="${b}" stroke-width="7.5" stroke-linecap="round" fill="none"/><path d="M${x(i)} 8C${x(i) + 2} 12 ${x(i) + 3.5} 17 ${x(i) + 5} 22" stroke="${a}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`).join('')}`); };
+/** Nostoc: untaian sel hijau kebiruan berselubung lendir; sel pucat yang besar adalah heterokista */
+const nostok_ = () => { const p = Array.from({ length: 12 }, (_, i) => [10 + i * 11.6, +(24 + 10 * Math.sin(i * .75)).toFixed(1)]), besar = i => i % 5 === 3;
+  return svg_(148, 48, `<path d="M${p.map(q => q.join(' ')).join('L')}" stroke="#d6fff0" stroke-opacity=".55" stroke-width="24" stroke-linecap="round" stroke-linejoin="round" fill="none"/>` + kvBulat_(p.filter((_, i) => !besar(i)), 6.8, ['#b9f5d6', '#23a37c', '#075344']) + kvBulat_(p.filter((_, i) => besar(i)), 8.6, ['#fffbe0', '#e4d774', '#8a7b1e'])); };
+
+/* virus */
+/** virus korona: bola lemak dengan duri protein di tepi dan di permukaan depan */
+const korona_ = ([a, b, c], duri, n = 15) => { const id = 'pl' + ++noPola_, d = 'pl' + ++noPola_;
+  return svg_(100, 100, `<defs>${gradasi_(id, a, b, c)}${gradasi_(d, '#fff', duri[0], duri[1])}</defs><g class="kv-duri">${kvPutar_(n, 50, 50, () => `<path d="M50 24V13" stroke="${duri[1]}" stroke-width="2.6"/><path d="M44 12c-1-5 3-7 6-5c3-2 7 0 6 5c-2 4-10 4-12 0z" fill="url(#${d})"/>`)}</g>
+  <circle cx="50" cy="50" r="29" fill="url(#${id})"/>${bercak_(sebar_(26, 50, 50, 26, 26), 1.7, c, .45)}${sebar_(9, 50, 51, 21, 20).map(p => `<path d="M${p[0] - 3.4} ${p[1]}c0-4 6.8-4 6.8 0c-1 3-5.8 3-6.8 0z" fill="url(#${d})"/>`).join('')}<ellipse cx="40" cy="36" rx="9" ry="6" fill="#fff" fill-opacity=".28" transform="rotate(-35 40 36)"/>`); };
+/** kapsid ikosahedral setinggi 31 dan selebar 30, berpusat di x, puncaknya di y */
+const kapsid_ = (x, y, [a, b, c]) => `<g transform="translate(${x - 22} ${y})"><path d="M22 0l15 8.500v14L22 31 7 22.500v-14z" fill="${b}"/><path d="M22 0L7 8.500 22 7zM7 8.500l15-1.500-9 13z" fill="${a}"/><path d="M22 7l9 13H13z" fill="${a}" fill-opacity=".65"/><path d="M37 8.500v14l-6-2.500zM31 20l6 2.500L22 31z" fill="${c}" fill-opacity=".75"/><path d="M22 0l15 8.500v14L22 31 7 22.500v-14zM22 0v7M7 8.500l15-1.500 15 1.500M22 7l-9 13-6 2.500M22 7l9 13 6 2.500M13 20h18M13 20l9 11 9-11" stroke="${c}" fill="none" stroke-linejoin="round"/></g>`;
+/** bakteriofag T4 dalam kotak lebar 44: kapsid, leher, ekor berulir, lempeng dasar, dan serabut kaki */
+const fag_ = (y, w) => { const [a, , c] = w;
+  return `<path d="M22 79L11 66 3 89M22 79l11-13 8 23M22 79l-7-9-3 20M22 79l7-9 3 20" stroke="${c}" stroke-width="1.7" fill="none" stroke-linejoin="round" stroke-linecap="round"/><path d="M22 ${y + 31}V77" stroke="${c}" stroke-width="9"/><path d="M20.5 ${y + 32}V77" stroke="${a}" stroke-width="4.5"/><path d="M22 ${y + 32}V77" stroke="${c}" stroke-width="9" stroke-dasharray="1.2 2.6"/><path d="M15 77h14l-3 5h-8zM16 ${y + 29}h12v3H16z" fill="${c}"/>${kapsid_(22, y, w)}`; };
+/** fag lambda: ekornya panjang dan lentur, bergerak seperti flagela */
+const lambda_ = w => svg_(112, 40, cambuk_(80, 20, 78, w[2], 0, 3.2) + `<g transform="rotate(90 94 20)">${kapsid_(94, 4.5, w)}</g>`);
+/** adenovirus: kapsid dengan serabut berujung bulat */
+const adeno_ = w => svg_(64, 64, `<g class="kv-duri">${kvPutar_(6, 32, 32, () => `<path d="M32 18V5" stroke="${w[2]}" stroke-width="1.8"/><circle cx="32" cy="4.500" r="3.200" fill="${w[1]}" stroke="${w[2]}"/>`)}</g><g transform="translate(-3.500 -2) scale(1.1)">${kapsid_(32, 15.5, w)}</g>`);
+/** virus mosaik tembakau: protein tersusun heliks, ujung RNA-nya tampak */
+const heliks_ = ([a, b, c]) => svg_(140, 40, `<path d="M20 20c-6-12-10 10-14-2s-4 8-6 2" stroke="#c22f5d" stroke-width="2.200" fill="none" stroke-linecap="round"/>${Array.from({ length: 23 }, (_, i) => `<g transform="translate(${18 + i * 5.1} 20) rotate(14)"><ellipse rx="4.400" ry="14" fill="${b}" stroke="${c}" stroke-width=".9"/><path d="M-1-11.500v5M-1.300-4.500v5M-1 2.500v5" stroke="${a}" stroke-width="3" stroke-linecap="round"/></g>`).join('')}<ellipse cx="131" cy="20" rx="2.200" ry="4" fill="${c}"/>`);
+/** virus influenza: lonjong, dua macam paku di permukaannya */
+const influenza_ = ([a, b, c]) => { const id = 'pl' + ++noPola_;
+  return svg_(92, 74, `<defs>${gradasi_(id, a, b, c)}</defs>${Array.from({ length: 30 }, (_, i) => { const t = i * Math.PI / 15, x = 46 + 31 * Math.cos(t), y = 37 + 23 * Math.sin(t), d = [x + 11 * Math.cos(t), y + 11 * Math.sin(t)].map(v => v.toFixed(1)); return `<path d="M${x.toFixed(1)} ${y.toFixed(1)}L${d.join(' ')}" stroke="${i % 4 ? '#c8452f' : '#2b7a86'}" stroke-width="${i % 4 ? 3 : 1.800}" stroke-linecap="round"/>${i % 4 ? '' : `<circle cx="${d[0]}" cy="${d[1]}" r="3" fill="#46b3c2"/>`}`; }).join('')}<ellipse cx="46" cy="37" rx="32" ry="24" fill="url(#${id})"/>${bercak_(sebar_(30, 46, 37, 28, 20), 1.8, c, .4)}`); };
+/** HIV: selubung bening, di dalamnya kapsid berbentuk kerucut */
+const hiv_ = ([a, b, c]) => { const id = 'pl' + ++noPola_;
+  return svg_(84, 84, `<defs>${gradasi_(id, '#fff', a, b)}</defs><g class="kv-duri">${kvPutar_(12, 42, 42, () => `<path d="M42 13V8" stroke="${c}" stroke-width="2.400"/><circle cx="42" cy="6" r="4" fill="${b}" stroke="${c}"/>`)}</g><circle cx="42" cy="42" r="30" fill="url(#${id})" fill-opacity=".9" stroke="${c}" stroke-width="2"/><path d="M33 25h18c4 0 5 4 4 8l-8 26c-1 4-9 4-10 0l-8-26c-1-4 0-8 4-8z" fill="${b}" stroke="${c}" stroke-width="1.600"/><path d="M37 31c8 4-4 8 3 12s-2 8 3 12M46 31c-6 5 4 9-2 14" stroke="#fff6d8" stroke-width="2" fill="none"/>`); };
+/** virus rabies: seperti peluru, berpaku rapat */
+const rabies_ = ([a, b, c]) => { const id = 'pl' + ++noPola_;
+  return svg_(110, 48, `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".5" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><path d="${Array.from({ length: 16 }, (_, i) => `M${10 + i * 5} 9V2M${10 + i * 5} 39v7`).join('')}M92 14l6-5M98 24h8M92 34l6 5" stroke="${c}" stroke-width="2.400" stroke-linecap="round"/><path d="M8 8h70c14 0 22 8 22 16s-8 16-22 16H8c4-10 4-22 0-32z" fill="url(#${id})" stroke="${c}"/><path d="${Array.from({ length: 13 }, (_, i) => `M${16 + i * 5.500} 11q4 13 0 26`).join('')}" stroke="${c}" stroke-opacity=".5" stroke-width="1.400" fill="none"/>`); };
+/** virus Ebola: benang panjang yang ujungnya melingkar */
+const ebola_ = w => svg_(128, 56, tabung_('M8 40C30 14 46 52 68 30S96 4 112 12S118 34 104 32S98 20 106 20', 9, w));
+
+const KUMAN_ = { hijau: ['#d9f7a8', '#6fb832', '#285f16'], ungu: ['#ecd9ff', '#9563d8', '#45207f'], emas: ['#fff3b0', '#e3b81e', '#7d5a05'], toska: ['#c9fbf3', '#2bb0a2', '#08544f'], merah: ['#ffd0dc', '#d9446f', '#7a1236'], biru: ['#d3ebff', '#3f8fd8', '#124580'] };
+/** yang bergiliran lewat, per kelompok: [lebar, gambar] */
+const LEWAT_ = {
+  flagel: [[78, () => basil_(KUMAN_.hijau)], [70, () => vibrio_(KUMAN_.toska)], [76, () => helikobakter_(KUMAN_.ungu)], [84, () => spirilum_(KUMAN_.biru)], [80, () => klostridium_(KUMAN_.merah)], [74, () => basil_(KUMAN_.biru)], [70, () => vibrio_(KUMAN_.merah)]],
+  bakteri: [[84, nostok_], [52, () => kokus_(KUMAN_.emas)], [76, () => streptokokus_(KUMAN_.ungu)], [68, () => spiral_(KUMAN_.toska)], [46, () => diplokokus_(KUMAN_.merah)], [84, () => rantaiBasil_(KUMAN_.hijau)]],
+  virus: [[76, () => heliks_(KUMAN_.toska)], [50, () => korona_(KUMAN_.biru, ['#b98be8', '#5c2fa0'], 13)], [76, () => lambda_(KUMAN_.ungu)], [46, () => adeno_(KUMAN_.hijau)], [70, () => ebola_(KUMAN_.merah)], [54, () => influenza_(KUMAN_.emas)], [48, () => hiv_(KUMAN_.toska)], [62, () => rabies_(KUMAN_.ungu)]],
+  fag: ['ungu', 'biru', 'hijau', 'merah'].map(w => [32, () => svg_(44, 92, fag_(0, KUMAN_[w]))]),
+  leukosit: ['neutrofil', 'basofil', 'monosit', 'eosinofil', 'limfosit'].map(j => [48, () => j === 'basofil' ? histamin_() : leukosit_(j)]),
+  darah: [[44, () => `<div class="dr-putar">${eritrosit_(.86)}</div>`], [34, () => TROMBOSIT], [36, () => eritrosit_(.55)]]
+};
+const giliranLewat_ = {};
+/** lajur yang gambarnya berganti setiap kali selesai menyeberang: [atas % (null = dasar), kelompok, lama, mulai, letak diam %, berbalik arah, kelas] */
+const lajur_ = daftar => daftar.map(([y, kelompok, lama, mulai, diam, balik, kls]) => hias_(`${y === null ? '' : `top:${y}%;`}--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%`, isiLajur_(kelompok, mulai), `kv-lintas ${kelompok}-lewat ${balik ? 'balik' : ''} ${kls || ''}`)).join('');
+function isiLajur_(kelompok, mulai){
+  const g = giliranLewat_[kelompok] = ((giliranLewat_[kelompok] ?? -1) + 1) % LEWAT_[kelompok].length, [w, gambar] = LEWAT_[kelompok][g];
+  return `<div class="kv-ayun" data-lewat="${kelompok}" style="width:${w}px;animation-delay:${mulai / 5}s">${gambar()}</div>`;
+}
+document.addEventListener('animationiteration', e => {
+  const k = /^kv-(lintas|balik)$/.test(e.animationName) && e.target.firstElementChild && e.target.firstElementChild.dataset.lewat;
+  if (k) e.target.innerHTML = isiLajur_(k, 0);
+});
 /** satu yang melintas: [atas %, lebar, lama, mulai, letak diam %, berbalik arah, gambar, kelas] */
 const lintas_ = daftar => daftar.map(([y, w, lama, mulai, diam, balik, g, kls]) => hias_(`${y === null ? '' : `top:${y}%;`}--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%`, `<div class="kv-ayun" style="width:${w}px;animation-delay:${mulai / 5}s">${g}</div>`, `kv-lintas ${balik ? 'balik' : ''} ${kls || ''}`)).join('');
 
@@ -5021,6 +5158,51 @@ const kumbangTerbang_ = (a, b, kepala, bintik) => svg_(60, 50, `<g class="sg-say
 const KEPIK_TERBANG = kumbangTerbang_('#e32c22', '#8d120d', '#22130f', 1), KUMBANG_TERBANG = kumbangTerbang_('#23a06a', '#0c5636', '#123f2b', 0);
 /** kunang-kunang malam yang berkelana sambil berpendar */
 const kunang_ = () => [[10, 58, 13], [24, 44, 16], [36, 66, 12], [47, 50, 17], [57, 30, 14], [68, 44, 18], [17, 74, 15], [84, 34, 16], [50, 76, 13]].map(([x, y, lama], i) => hias_(`left:${x}%;top:${y}%;--lama:${lama}s;--mulai:${(-i * 2.3).toFixed(1)}s`, '<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M11 7C6 0 1 1 2 4s6 4 9 3z" fill="#e8f3d8" fill-opacity=".55"/><ellipse cx="6.5" cy="9" rx="5" ry="3" fill="#f0ff70"/><ellipse cx="13" cy="8.5" rx="4.5" ry="3" fill="#3b3222"/><circle cx="18" cy="8" r="2.6" fill="#b5542c"/></svg>', 'sg-kunang' + (i % 2 ? ' b' : ''))).join('');
+
+/* ---- Peredaran Darah ---- */
+/** sel darah merah: cakram cekung di tengah; gepeng = 1 tampak depan, makin kecil makin miring */
+const eritrosit_ = (gepeng = .8) => { const id = 'pl' + ++noPola_, h = 58 * gepeng;
+  return svg_(64, h + 6, `<defs><radialGradient id="${id}"><stop offset="0" stop-color="#a51422"/><stop offset=".34" stop-color="#bf2130"/><stop offset=".66" stop-color="#f0575b"/><stop offset=".86" stop-color="#d42c39"/><stop offset="1" stop-color="#8f0c1a"/></radialGradient></defs><ellipse cx="32" cy="${h / 2 + 3}" rx="30" ry="${h / 2}" fill="url(#${id})"/><path d="M12 ${h * .3 + 3}C18 ${h * .14 + 3} 28 ${h * .09 + 3} 38 ${h * .11 + 3}" stroke="#ffd0cd" stroke-opacity=".75" stroke-width="2.6" stroke-linecap="round" fill="none"/>`); };
+/** sel darah putih; inti dan butirannya mengikuti jenisnya */
+const leukosit_ = jenis => { const id = 'pl' + ++noPola_, inti = 'pl' + ++noPola_;
+  const u = `fill="url(#${inti})"`, butir = (n, r, w) => titik_(sebar_(n, 32, 32, 23, 23), r, w);
+  const isi = {
+    neutrofil: butir(34, 1, '#d58fb4') + `<path d="M22 24q10-6 20 0M42 26q4 8-2 14" stroke="#6a3fa8" stroke-width="3" fill="none"/><ellipse cx="21" cy="25" rx="8" ry="6.5" ${u}/><ellipse cx="40" cy="23" rx="8.5" ry="6.5" ${u}/><ellipse cx="40" cy="41" rx="8" ry="7" ${u}/><path d="M25 29q0 8 8 12" stroke="#6a3fa8" stroke-width="3" fill="none"/>`,
+    eosinofil: `<path d="M24 24q8-5 16 0" stroke="#5b46a8" stroke-width="4" fill="none"/><ellipse cx="21" cy="28" rx="8" ry="9" ${u}/><ellipse cx="43" cy="28" rx="8" ry="9" ${u}/>` + titik_(sebar_(40, 32, 34, 24, 22).filter(p => p[1] > 34 || p[1] < 17), 2.5, '#ee6f2d'),
+    basofil: `<path d="M22 20c12-6 22 2 16 11s-4 14 6 14" stroke="#6d55b5" stroke-width="11" stroke-linecap="round" fill="none"/>` + titik_(sebar_(38, 32, 32, 24, 24), 2.9, '#2b2570').replace(/\/>/g, ' fill-opacity=".88"/>'),
+    limfosit: `<circle cx="33" cy="32" r="20.5" ${u}/>` + titik_(sebar_(12, 33, 33, 15, 15), 2.4, '#3f2180').replace(/\/>/g, ' fill-opacity=".4"/>'),
+    monosit: butir(20, .9, '#a99ac8') + `<path d="M20 20C32 8 52 20 47 38C44 50 32 50 33 41C34 33 28 36 21 33C14 30 14 25 20 20z" ${u}/>`
+  }[jenis];
+  return svg_(64, 64, `<defs>${gradasi_(id, '#ffffff', '#efe6f8', '#b7a3d3')}${gradasi_(inti, '#b28be0', '#7446b4', '#44207c')}</defs><path d="${Array.from({ length: 36 }, (_, i) => { const a = i * Math.PI / 18, r = 28.5 + (i % 2 ? 1.3 : -.6) + Math.sin(i * 1.9) * .8; return `${i ? 'L' : 'M'}${(32 + r * Math.cos(a)).toFixed(1)} ${(32 + r * Math.sin(a)).toFixed(1)}`; }).join('')}z" fill="url(#${id})" stroke="#9c86c0" stroke-width="1.4" stroke-linejoin="round"/>${isi}<ellipse cx="21" cy="14" rx="8" ry="3.6" fill="#fff" fill-opacity=".55" transform="rotate(-32 21 14)"/>`); };
+/** keping darah (trombosit) */
+const KEPING_ = '<path d="M7 12C4 5 12 7 15 4c3-4 6 1 11 0c6-1 4 5 7 8s0 6-3 8s-1 7-7 5s-7 3-11 0s-9 0-8-5s4-4 3-8z" fill="#f2cf9a" stroke="#b07a3a" stroke-width="1.5" stroke-linejoin="round"/>' + titik_([[14, 12], [20, 10], [25, 14], [18, 17], [24, 20], [13, 19]], 1.7, '#8d4fa3');
+const TROMBOSIT = svg_(70, 40, KEPING_ + `<g transform="translate(34 12) rotate(30 18 14) scale(.82)">${KEPING_}</g>`);
+/** jantung dengan aorta, arteri pulmonalis, vena kava, dan pembuluh koroner */
+const jantung_ = () => { const id = 'pl' + ++noPola_, a = 'pl' + ++noPola_;
+  return svg_(110, 122, `<defs>${gradasi_(id, '#ff8d86', '#d5303c', '#7d0c1a')}${gradasi_(a, '#ff9a92', '#dd3a44', '#98121f')}</defs>
+  <path d="M27 50V6M25 74c0 10 2 18 7 26" stroke="#2c5fa8" stroke-width="13" fill="none"/><path d="M24 50V6" stroke="#7fb0ea" stroke-width="3"/>
+  <path d="M50 52C44 18 60 10 72 14c12 4 14 14 13 26" stroke="#a31624" stroke-width="16" fill="none"/><path d="M50 52C44 18 60 10 72 14c12 4 14 14 13 26" stroke="#e24b52" stroke-width="12" fill="none"/><path d="M56 16V1M68 12V-1M79 16l5-13" stroke="#c22a37" stroke-width="6.5"/><path d="M47 44c-1-14 3-22 11-25" stroke="#ffb4ad" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M56 58C56 40 68 36 78 38l24-6" stroke="#214e92" stroke-width="14" fill="none"/><path d="M56 58C56 40 68 36 78 38l24-6" stroke="#4a86d2" stroke-width="10" fill="none"/>
+  <path d="M34 42C16 42 10 56 14 70C18 80 32 78 40 66C46 56 44 44 34 42z" fill="url(#${a})"/><path d="M78 46c12-2 20 6 18 16c-2 8-14 8-20 2z" fill="url(#${a})"/>
+  <path d="M42 50C28 56 20 70 26 86C34 104 58 116 72 118C88 106 98 86 94 68C91 54 76 48 62 52C55 54 50 47 42 50z" fill="url(#${id})"/>
+  <path d="M64 54C60 70 64 92 73 114M62 72C52 74 44 80 40 90M64 84C56 88 52 94 52 102M63 66c10 2 18 8 22 18M66 86c8 0 13 4 15 10" stroke="#ffc36b" stroke-width="2" fill="none" stroke-linecap="round"/><path d="M61 56C57 72 61 92 69 112" stroke="#8d0f1e" stroke-width="2.2" fill="none" stroke-linecap="round"/>
+  <path d="M34 66c-3 7-2 14 2 20" stroke="#fff" stroke-opacity=".5" stroke-width="4" stroke-linecap="round" fill="none"/>`); };
+/** basofil melepas histamin: butiran ungunya menyebar keluar lalu memudar */
+const histamin_ = () => svg_(84, 84, kvPutar_(10, 42, 42, i => `<circle class="dr-butir" cx="42" cy="14" r="${2.4 + i % 3 * .5}" fill="#4a3fa8" style="animation-delay:${-(i * 7 % 10) * .32}s"/>`) + `<g transform="translate(10 10)">${leukosit_('basofil')}</g>`);
+/** fagositosis: sel darah putih menjulurkan kaki semu, menangkap bakteri, lalu mencernanya di dalam vakuola */
+const fagosit_ = (jenis, kuman) => svg_(132, 72, `<g class="dr-maju"><g class="dr-kaki" stroke-linecap="round" fill="none"><path d="M50 22C62 8 80 8 88 20M50 50C62 64 80 64 88 52" stroke="#9c86c0" stroke-width="15"/><path d="M50 22C62 8 80 8 88 20M50 50C62 64 80 64 88 52" stroke="#e6dbf2" stroke-width="12"/></g>${leukosit_(jenis).replace('<svg ', '<svg x="0" y="4" width="64" height="64" ')}<circle class="dr-vakuola" cx="48" cy="36" r="13" fill="#fdeef6" fill-opacity=".92" stroke="#9c86c0" stroke-width="1.5"/></g><g class="dr-mangsa">${kuman}</g>`);
+const MANGSA_BATANG = () => cambuk_(98, 36, 20, KUMAN_.hijau[2], 180, 1.5).replace('translate(98', 'translate(106') + `<g transform="translate(82 28)">${kvBatang_(0, 0, 28, 15, KUMAN_.hijau)}</g>`;
+const MANGSA_BULAT = () => kvBulat_([[88, 32], [99, 30], [94, 41]], 6.5, KUMAN_.emas);
+/** pembuluh: dinding, rongga, dan sel yang mengalir di dalamnya; [garis, tebal, 0 arteri / 1 vena, detik per putaran] */
+const PEMBULUH_ = [
+  ['M-10 150C60 130 90 160 150 128S250 90 300 110S380 90 410 70', 15, 0, 1.6], ['M410 122C320 150 260 136 190 168S70 172 -10 186', 15, 1, 2.4],
+  ['M92 146C96 116 122 98 112 58S126 18 120-6', 7.5, 0, 1.9], ['M112 92c14-10 28-8 38-24s22-16 30-38', 5, 0, 2.2], ['M110 62C98 50 86 52 76 34S60 14 56-4', 4.5, 0, 2.3],
+  ['M212 106C220 80 246 74 244 42S262 14 258-6', 7.5, 0, 1.9], ['M243 60c14-4 20-16 34-16s18-16 32-20', 4.5, 0, 2.3], ['M316 108c10-20 30-22 34-44s20-24 24-44', 6, 0, 2],
+  ['M40 178C36 140 12 126 18 88S4 40 10 10', 7, 1, 2.6], ['M20 116c14-8 22-6 32-20s18-10 26-22', 4.5, 1, 2.8], ['M176 170c2-24 24-30 18-60s10-34 6-60', 6.5, 1, 2.6], ['M320 148c0-26 24-34 18-66s18-30 14-60', 6.5, 1, 2.6], ['M286 142c-4-20-22-24-20-46', 4.5, 1, 2.8],
+  ['M60 142c-6-16-22-14-28-30', 4, 0, 2.4], ['M150 128c6 14 2 26 14 42', 4, 0, 2.4], ['M268 98c10 14 6 26 18 42', 4, 0, 2.4]];
+/** anyaman kapiler halus di antara cabang */
+const KAPILER_ = Array.from({ length: 34 }, (_, i) => { const x = i * 47 % 400, y = 18 + i * 31 % 150, k = i % 2 ? 1 : -1; return `M${x} ${y}q${6 * k}-9 ${14 * k}-7t${10 * k}-10m${-10 * k} 10q${4 * k} 8 ${14 * k} 6`; }).join('');
+const JARINGAN_ = `<svg class="pg-bukit dr-jaringan" viewBox="0 0 400 210" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><g fill="none" stroke-linecap="round"><path d="${KAPILER_}" stroke="#c8323f" stroke-width="1.3" stroke-opacity=".4"/>${[...PEMBULUH_].reverse().map(([d, t, v, s]) => `<path d="${d}" stroke="${v ? '#3f69ad' : '#b52634'}" stroke-width="${t}"/><path d="${d}" stroke="${v ? '#8db0e2' : '#f0797c'}" stroke-width="${t * .68}"/><path class="dr-arus" d="${d}" stroke="${v ? '#7c2348' : '#a3101f'}" stroke-width="${(t * .4).toFixed(1)}" stroke-dasharray=".1 ${t < 6 ? 8.9 : 13.9}" style="--jauh:${t < 6 ? -9 : -14}px;--lama:${(s * .45).toFixed(2)}s"/>`).join('')}</g></svg>`;
 
 const TEMA_ = {
   hutan: { nama: 'Hutan Kalimantan', ket: 'Enggang dan talawang', bar: ['#17402a', '#08150d'],
@@ -5103,6 +5285,46 @@ const TEMA_ = {
       if (tahap === 1) return [-72, 72, -38, 38, 0].map((r, n) => helai_(22, 89, r, 27 + (n > 1 ? 5 : 0), 7, ['#3f8a42', '#3f8a42', '#58a84e', '#58a84e', '#74c05a'][n], '#cdeaa8', 1)).join('');
       const k = (.78 + .42 * tinggi).toFixed(2);
       return `<g transform="translate(22 90) scale(${k}) translate(-22 -90)">${TERARIUM_BENDA[i % 5]()}</g>`;
+    } },
+  kuman: { nama: 'Bakteri dan Virus', ket: 'Di bawah mikroskop elektron', bar: ['#6b3508', '#1a0d03'],
+    w: ['#fff1d9', '#ffbf73', '#4a2708', '#f0a14e', '#c46f1e'], m: ['#2a1505', '#7a4212', '#fff3e0', '#5c300c', '#3a1d07'],
+    siswa: 'Tiap tugas membiakkan satu bakteri atau virus. Setelah dinilai, ia tumbuh besar.', kosong: 'Bakteri pertamamu akan muncul di sini.', guru: 'tinggi bakteri dan virus',
+    latar: () => lapis_('M0 128V52C40 26 78 30 110 48C150 22 206 24 246 46C292 24 348 26 400 50V128z', 1)
+      + `<svg class="pg-bukit kv-arus" viewBox="0 0 400 210" preserveAspectRatio="none" aria-hidden="true"><path d="M-10 96C70 70 130 116 210 92S340 66 410 90M-10 132C60 112 140 150 220 124S350 108 410 128M-10 62C90 84 150 40 230 60S350 84 410 54"/></svg>`
+      + hias_('', korona_(['#d3f3ff', '#3f9fd0', '#0f4a72'], ['#e2454f', '#8f1420']), 'kv-pojok apung')
+      + lajur_([[33, 'flagel', 27, -9, 60, 0, 'atas'], [43, 'virus', 33, -21, 34, 1], [49, 'flagel', 23, -13, 2, 0], [57, 'fag', 30, -8, 44, 0], [64, 'flagel', 29, -24, 30, 1], [54, 'bakteri', 37, -30, 66, 0]])
+      + hias_('', `<div class="kv-ayun" style="width:76px">${basil_(KUMAN_.hijau)}</div>`, 'kv-lintas contoh'),
+    tanah: () => lapis_('M0 78C50 68 90 84 150 78S250 70 300 80S370 74 400 78V128H0z', 2)
+      + `<svg class="pola bawah" style="bottom:0" height="50" aria-hidden="true"><defs><pattern id="pl${++noPola_}" width="90" height="50" patternUnits="userSpaceOnUse">${bercak_(sebar_(16, 45, 27, 42, 20), 2.2, '#fff', .18)}${bercak_([[12, 34], [50, 16], [76, 40]], 4, '#4a2708', .16)}</pattern></defs><rect width="100%" height="50" fill="url(#pl${noPola_})"/></svg>`
+      + lajur_([[null, 'bakteri', 31, -8, 6, 0, 'kv-dasar'], [null, 'flagel', 26, -19, 36, 1, 'kv-dasar']]),
+    benda(tahap, tinggi, i){
+      const warna = Object.keys(KUMAN_), w = KUMAN_[warna[i % 6]];
+      if (!tahap) return kvBulat_([[15, 79], [29, 79], [22, 67]], 8.5, w);
+      const t = tahap === 1 ? 40 : 48 + 34 * tinggi;
+      // tegak: gambar mendatar diputar; bulat: membesar di dasar
+      const tegak = s => `<g transform="translate(2 88) rotate(-90)">${s.replace('<svg ', `<svg width="${t}" height="40" `)}</g>`;
+      const bola = (s, l = 24 + t * .22) => s.replace('<svg ', `<svg x="${22 - l / 2}" y="${88 - l}" width="${l}" height="${l}" `);
+      const jenis = [
+        () => tegak(basil_(w)), () => fag_(Math.min(88 - t, 40), w), () => tegak(nostok_()), () => bola(korona_(w, ['#e2454f', '#8f1420'])), () => tegak(heliks_(w)),
+        () => tegak(vibrio_(w)), () => tegak(streptokokus_(w)), () => bola(adeno_(w)), () => tegak(spirilum_(w)), () => bola(hiv_(w))];
+      return jenis[i % jenis.length]();
+    } },
+  darah: { nama: 'Peredaran Darah', ket: 'Jantung dan sel darah', bar: ['#6e0f1d', '#170407'],
+    w: ['#fff0ed', '#ffb3ae', '#46101a', '#f08a88', '#a81c2b'], m: ['#2c070d', '#7a1a27', '#fff0ef', '#5a141f', '#4a0c16'],
+    siswa: 'Tiap tugas menjadi satu sel darah: sel darah merah, neutrofil, basofil, dan lainnya. Setelah dinilai, selnya matang dan membesar.', kosong: 'Sel darah pertamamu akan muncul di sini.', guru: 'besar sel darah',
+    latar: () => JARINGAN_ + hias_('', jantung_(), 'dr-jantung')
+      + lajur_([[44, 'darah', 25, -7, 8, 0], [31, 'leukosit', 38, -23, 44, 0, 'atas'], [55, 'darah', 21, -15, 34, 0], [60, 'leukosit', 43, -9, 20, 0]])
+      + hias_('', fagosit_('neutrofil', MANGSA_BATANG()), 'dr-makan satu') + hias_('', fagosit_('monosit', MANGSA_BULAT()), 'dr-makan dua')
+      + hias_('', `<div class="kv-ayun" style="width:46px">${eritrosit_(.86)}</div>`, 'kv-lintas contoh'),
+    // potongan pembuluh: dinding berlapis di atas, darah mengalir di dalamnya
+    tanah: () => { const id = 'pl' + ++noPola_; return `<svg class="pola bawah" style="bottom:0" height="60" aria-hidden="true"><defs><pattern id="${id}" width="64" height="60" patternUnits="userSpaceOnUse"><path d="M0 4H64V60H0z" fill="#7d1220"/><path d="M0 4h64v5H0z" fill="#e8797a"/><path d="M0 9h64v8H0z" fill="#c23a45"/><path d="M4 13h22M36 13h22" stroke="#8e1a28" stroke-width="2" stroke-linecap="round"/><path d="M0 17h64v5H0z" fill="#f2a09c"/><ellipse cx="18" cy="19.5" rx="7" ry="1.7" fill="#8c4a86"/><ellipse cx="50" cy="19.5" rx="7" ry="1.7" fill="#8c4a86"/><path d="M32 17v5M64 17v5M0 17v5" stroke="#c96a6c" stroke-width="1.2"/></pattern></defs><rect width="100%" height="60" fill="url(#${id})"/></svg>`
+      + hias_('', [[2, 24, 9, 0, 4, .6], [14, 22, 9.6, -1.6, 18, .45], [5, 25, 8.6, -3, 34, .7], [15, 21, 9.3, -4.5, 48, .5], [3, 23, 9.2, -6, 62, .6], [13, 24, 8.8, -7.4, 78, .5]].map(([y, w, lama, mulai, diam, m]) => `<i style="bottom:${y}px;--w:${w}px;--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%">${eritrosit_(m)}</i>`).join(''), 'dr-alir'); },
+    benda(tahap, tinggi, i){
+      const sel = (g, l, y) => g.replace(/<svg viewBox="0 0 ([\d.]+) ([\d.]+)"/, (_, a, b) => `<svg x="${22 - l / 2}" y="${y - l * b / a}" width="${l}" height="${l * b / a}" viewBox="0 0 ${a} ${b}"`);
+      // belum dikerjakan: sel punca di sumsum tulang, bakal semua sel darah
+      if (!tahap) return kvBulat_([[22, 77]], 10, ['#ffffff', '#dfe6fb', '#8c9ccf']) + kvBulat_([[22.5, 77.5]], 6, ['#b9a4ea', '#7a5cc4', '#442a88']);
+      const jenis = ['neutrofil', 'merah', 'basofil', 'keping', 'monosit', 'limfosit', 'eosinofil'][i % 7], l = tahap === 1 ? 26 : 34 + 10 * tinggi, y = tahap === 1 ? 88 : 86 - 26 * tinggi * (i % 2 ? .55 : 1);
+      return `<ellipse cx="22" cy="88" rx="${l * .34}" ry="2.2" fill="#5a0a16" fill-opacity=".22"/>` + sel(jenis === 'merah' ? eritrosit_(.86) : jenis === 'keping' ? TROMBOSIT : leukosit_(jenis), l, y);
     } }
 };
 const TEMA_AWAL_ = 'hutan'; // dipakai selama pengguna belum memilih tema sendiri
@@ -10435,7 +10657,7 @@ const kartuTampilan_ = () => `<div class="card" id="bTampilan"><h2>Tampilan</h2>
 
 /* ================= Musik & efek suara =================
    Bunyinya dibuat di suara.js. Pengaturan tersimpan per perangkat: suara = { musik, efek, kerasMusik, kerasEfek }. */
-const BERKAS_SUARA = 'suara.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_SUARA = 'suara.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const KERAS_SUARA = [['pelan', 'Pelan'], ['sedang', 'Sedang'], ['keras', 'Keras']];
 function aturSuara_(){
   const a = Object.assign({ musik: true, efek: true }, load('suara'));
