@@ -116,7 +116,8 @@ const uji = {
     p.evaluate(() => { act.bagikanSoal(); }); await p.waitForSelector('#bJudul'); await p.click('#mOk'); await p.waitForSelector('text=soal dibagikan'); await tunggu(p, 500);
 
     await ke(p, 'ajar'); await p.click('.chip:has-text("Asesmen")'); const kartu = '.item:has-text("Struktur dan fungsi sel") ';
-    const naskah = await unduh(kartu + 'button:has-text("Unduh soal")'); assert(/Pilihan10/.test(naskah) && !/Tujuan|Kunci/.test(naskah), 'naskah soal memuat kunci');
+    const naskah = await unduh(kartu + 'button:has-text("Unduh soal")'); const [isiSoal, kunci] = naskah.split('KUNCI JAWABAN');
+    assert(/Pilihan10/.test(isiSoal) && !/B\. Pilihan11/.test(isiSoal) && /B\. Pilihan01[^]*B\. Pilihan11/.test(kunci), 'kunci harus hanya di akhir naskah');
     await p.click(kartu + 'button:has-text("Lihat")'); await p.waitForSelector('#kgLihat'); b = await baris();
     assert.deepStrictEqual([b[0][2], b[2][2]], ['Tujuan suntingan guru.', 'Tujuan suntingan guru.']);
     assert.deepStrictEqual(await p.evaluate(() => kgBarisan_(S.kg).map(b => b.level)), [5, 2, 5]);

@@ -8,10 +8,12 @@
 document.head.insertAdjacentHTML('beforeend', `<style id="gaya-kisi-guru">
 .kg-kertas tr[data-no]{cursor:pointer}
 .kg-kertas tr.kg-periksa td{background:#fff6d6}
-.kg-kertas img{display:block;max-width:100%;max-height:220px;margin:6px 0}
-.kg-soal{margin:0 0 12px}
-.kg-soal>div{white-space:pre-line}
-.kg-soal .kg-opsi{padding-left:22px}
+.kg-kertas img{display:block;max-width:min(100%,340px);max-height:340px;margin:6px 0}
+.kg-kertas img.ukur{max-width:100%;max-height:none}
+.kg-soal{display:grid;grid-template-columns:32px 1fr;margin:0 0 12px}
+.kg-tanya{white-space:pre-line}
+.kg-opsi{display:grid;grid-template-columns:26px 1fr}
+.kg-jodoh{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 </style>`);
 
 /* ================= Mencocokkan soal dengan tujuan ================= */
@@ -144,10 +146,10 @@ function kgBagian_(soal){
 }
 
 /* ---------- Pratinjau ---------- */
-const kgGambar_ = q => q.gambar ? `<img data-gbr="${esc(q.gambar)}" alt="Gambar soal">` : '';
+const kgGambar_ = q => q.gambar ? `<img data-gbr="${esc(q.gambar)}" ${q.lebar ? `data-lebar="${+q.lebar}"` : ''} alt="Gambar soal">` : '';
 function kgSoalHtml_(q, kisi){
-  const s = kgSoal_(q), daftar = a => a.map(x => `<div class="kg-opsi">${esc((x[0] + ' ' + x[1]).trim())}</div>`).join('');
-  return `<div>${esc(q.pertanyaan)}</div>${kgGambar_(q)}${daftar(s.opsi)}${s.kanan ? `<div class="kg-opsi">Pilihan pasangan:</div>${daftar(s.kanan)}` : ''}${kisi ? '' : q.jenis === 'esai' || q.jenis === 'isian' ? '<div class="kg-opsi">Jawab: ................................................................</div>' : ''}`;
+  const s = kgSoal_(q), daftar = a => a.map(x => x[0] ? `<div class="kg-opsi"><span>${esc(x[0])}</span><span>${esc(x[1])}</span></div>` : `<div>${esc(x[1])}</div>`).join('');
+  return `<div class="kg-tanya">${esc(q.pertanyaan)}</div>${kgGambar_(q)}${s.kanan && !kisi ? `<div class="kg-jodoh"><div>${daftar(s.opsi)}</div><div>${daftar(s.kanan)}</div></div>` : daftar(s.opsi) + (s.kanan ? `<div>Pilihan pasangan:</div>${daftar(s.kanan)}` : '')}${kisi ? '' : q.jenis === 'esai' || q.jenis === 'isian' ? '<div>Jawab: ................................................................</div>' : ''}`;
 }
 function kgKisiHtml_(k, baris, dok){
   const ttd = [['Mengetahui,', jabatanKepala_(), dok.kepala, dok.nipKepala], [paTempat_(dok), 'Guru Mata Pelajaran', S.user.nama, dok.nip]], jumlah = KG_LEBAR.reduce((a, b) => a + b);
@@ -161,7 +163,8 @@ const kgKepalaNaskah_ = k => [[['Mata pelajaran', k.mapel], ['Nama', '..........
 function kgNaskahHtml_(k, soal){
   return `<div class="pa-kertas kg-kertas"><p style="text-align:center;font-size:17px"><b>${[KONFIG.NAMA_SEKOLAH, k.t.judul.toUpperCase(), 'TAHUN AJARAN ' + paTahun_(k.tahun)].filter(Boolean).map(esc).join('<br>')}</b></p>
     <table class="polos"><colgroup><col style="width:18%"><col style="width:36%"><col style="width:12%"><col></colgroup>${kgKepalaNaskah_(k).map(b => `<tr>${b.map(x => `<td>${x[0]}</td><td>: ${esc(x[1])}</td>`).join('')}</tr>`).join('')}</table>
-    ${kgBagian_(soal).map((b, i) => `${b.jenis ? `<h4>${'ABCDEF'[i]}. ${esc(NAMA_JENIS_(b.jenis))}</h4><p>${KG_PETUNJUK[b.jenis]}</p>` : ''}${b.soal.map(([q, no]) => `<div class="kg-soal"><b>${no}.</b> ${kgSoalHtml_(q)}</div>`).join('')}`).join('')}</div>`;
+    ${kgBagian_(soal).map((b, i) => `${b.jenis ? `<h4>${'ABCDEF'[i]}. ${esc(NAMA_JENIS_(b.jenis))}</h4><p>${KG_PETUNJUK[b.jenis]}</p>` : ''}${b.soal.map(([q, no]) => `<div class="kg-soal"><span>${no}.</span><div>${kgSoalHtml_(q)}</div></div>`).join('')}`).join('')}</div>
+    <div class="pa-kertas kg-kertas"><p style="text-align:center;font-size:16px"><b>KUNCI JAWABAN</b><br>${esc(k.t.judul)}</p><table><colgroup><col style="width:9%"><col></colgroup><tr><td style="background:#E2EFDA;text-align:center"><b>No</b></td><td style="background:#E2EFDA;text-align:center"><b>Kunci jawaban</b></td></tr>${soal.map((q, i) => `<tr><td style="text-align:center">${i + 1}</td><td>${esc(kgSoal_(q).kunci || '-')}</td></tr>`).join('')}</table></div>`;
 }
 
 /* ---------- Word ---------- */
@@ -175,15 +178,17 @@ async function kgMedia_(soal){
     try { await img.decode(); } catch(e){ throw new Error(`Gambar di soal nomor ${soal.findIndex(q => q.gambar === id) + 1} rusak. Ganti gambarnya, lalu unduh lagi.`); }
     const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight;
     const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0);
-    ukuran[id] = { n: media.length, l: c.width, t: c.height, persen: lebarGambar_(GBR_SOAL[id]) };
+    ukuran[id] = { n: media.length, l: c.width, t: c.height, persen: (soal.find(q => q.gambar === id && q.lebar) || {}).lebar || lebarGambar_(GBR_SOAL[id]) };
     media.push(Uint8Array.from(atob(c.toDataURL('image/jpeg', .88).split(',')[1]), h => h.charCodeAt(0)));
   }
   return { media: media, ukuran: ukuran };
 }
+/** Lebar gambar dalam piksel seperti yang diatur guru di soal: persen dari 640 piksel. Yang belum diatur dibatasi 340 piksel, supaya tidak memenuhi halaman. */
+const kgLebarPx_ = (persen, l, t) => persen ? persen * 6.4 : Math.min(l, 340, 340 * l / t);
 /** u: ukuran gambar; lebar: lebar tempatnya dalam twip. */
 function kgGambarWord_(u, lebar, kiri){
-  const penuh = (lebar - kiri) * 635; let l = u.persen ? penuh * u.persen / 100 : Math.min(penuh, u.l * 9525), t = l * u.t / u.l;
-  if (t > 3200000) { l *= 3200000 / t; t = 3200000; }
+  const penuh = (lebar - kiri) * 635; let l = Math.min(penuh, kgLebarPx_(u.persen, u.l, u.t) * 9525), t = l * u.t / u.l;
+  if (t > 6000000) { l *= 6000000 / t; t = 6000000; }
   l = Math.round(l); t = Math.round(t);
   return `<w:p><w:pPr><w:keepNext/><w:spacing w:before="60" w:after="60"/><w:ind w:left="${kiri}"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${l}" cy="${t}"/><wp:docPr id="${u.n + 1}" name="Gambar ${u.n + 1}" descr="Gambar soal"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${u.n + 1}" name="g${u.n}.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdG${u.n}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${l}" cy="${t}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
 }
@@ -197,16 +202,27 @@ async function kgKisiWord_(k, baris, dok){
     tabelWord_([2900, 11670], kgIdent_(k, baris).map(x => [pWord_(x[0]), pWord_(': ' + x[1])])) + pWord_('') +
     tabelWord_(KG_LEBAR, [KG_KEPALA.map(t => pWord_(t, { tebal: true, rata: 'center' }))].concat(isi), true) + pWord_('', { lengket: true }) + sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]) }], g.media);
 }
+/** Satu soal sebagai tabel tanpa garis, supaya huruf pilihan tetap lurus di bawah kata pertama soal di semua aplikasi pembaca Word.
+    baris: [[banyak kolom, isi], ...] pada lima kolom: nomor, huruf, isi, huruf kanan, isi kanan (menjodohkan). */
+function kgPetak_(baris){
+  const w = [480, 400, 4200, 400, 4158];
+  return `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(l => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>` +
+    baris.map(b => { let k = 0; return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${b.map(([n, isi]) => { const l = w.slice(k, k + n).reduce((x, y) => x + y); k += n; return `<w:tc><w:tcPr><w:tcW w:w="${l}" w:type="dxa"/>${n > 1 ? `<w:gridSpan w:val="${n}"/>` : ''}</w:tcPr>${isi}</w:tc>`; }).join('')}</w:tr>`; }).join('') + '</w:tbl>';
+}
 async function kgNaskahWord_(k, soal){
   const g = await kgMedia_(soal), titik = '.'.repeat(90);
-  const satu = ([q, no]) => { const s = kgSoal_(q);
-    return kgButir_(no + '.', q.pertanyaan, 480, 480, { lengket: q.jenis !== 'esai' || !!q.gambar, sesudah: 40 }) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], 9638, 480) : '') +
-      (s.kanan ? tabelWord_([5000, 4638], s.opsi.map((x, i) => [kgButir_(x[0], x[1], 880, 400), s.kanan[i] ? kgButir_(s.kanan[i][0], s.kanan[i][1], 400, 400) : pWord_('')])) + pWord_('')
-        : s.opsi.map((x, i) => x[0] ? kgButir_(x[0], x[1], 880, 400, { lengket: i < s.opsi.length - 1, sesudah: i < s.opsi.length - 1 ? 0 : 140 }) : pWord_(x[1], { kiri: 480, sesudah: 140 })).join('')) +
-      (q.jenis === 'isian' ? pWord_('Jawab: ' + titik.slice(0, 60), { kiri: 480, sesudah: 140 }) : q.jenis === 'esai' ? [1, 2, 3, 4].map(i => pWord_(titik + '.'.repeat(45), { kiri: 480, sesudah: i < 4 ? 60 : 160 })).join('') : ''); };
+  const satu = ([q, no]) => { const s = kgSoal_(q), opsi = s.opsi.filter(x => x[0]), isi = (t, lengket = true) => pWord_(t, { lengket: lengket });
+    const baris = [[[1, isi(no + '.')], [4, isi(q.pertanyaan) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], 9158, 0) : '')]]];
+    if (s.kanan) for (let i = 0; i < Math.max(opsi.length, s.kanan.length); i++) baris.push([[1, isi('')]].concat([opsi[i], s.kanan[i]].flatMap(x => [[1, isi(x ? x[0] : '')], [1, isi(x ? x[1] : '')]])));
+    else opsi.forEach((x, i) => baris.push([[1, isi('')], [1, isi(x[0], i < opsi.length - 1)], [3, isi(x[1], i < opsi.length - 1)]]));
+    const bawah = q.jenis === 'bs' ? ['Benar / Salah'] : q.jenis === 'isian' ? ['Jawab: ' + titik.slice(0, 60)] : q.jenis === 'esai' ? [1, 2, 3, 4].map(() => titik + '.'.repeat(45)) : [];
+    if (bawah.length) baris.push([[1, isi('')], [4, bawah.map(t => pWord_(t, { sesudah: 60 })).join('')]]);
+    return kgPetak_(baris) + pWord_('', { ukuran: 12 }); };
   return dokumenWord_([{ isi: [KONFIG.NAMA_SEKOLAH, k.t.judul.toUpperCase(), 'TAHUN AJARAN ' + paTahun_(k.tahun)].filter(Boolean).map((t, i, a) => pWord_(t, { tebal: true, ukuran: i ? 24 : 28, rata: 'center', sesudah: i === a.length - 1 ? 160 : 0 })).join('') +
     tabelWord_([1700, 3400, 1100, 3438], kgKepalaNaskah_(k).map(b => b.flatMap(x => [pWord_(x[0]), pWord_(': ' + x[1])]))) + pWord_('') +
-    kgBagian_(soal).map((b, i) => (b.jenis ? pWord_(`${'ABCDEF'[i]}. ${NAMA_JENIS_(b.jenis)}`, { tebal: true, lengket: true }) + pWord_(KG_PETUNJUK[b.jenis], { lengket: true, sesudah: 120 }) : '') + b.soal.map(satu).join('')).join('') }], g.media);
+    kgBagian_(soal).map((b, i) => (b.jenis ? pWord_(`${'ABCDEF'[i]}. ${NAMA_JENIS_(b.jenis)}`, { tebal: true, lengket: true }) + pWord_(KG_PETUNJUK[b.jenis], { lengket: true, sesudah: 120 }) : '') + b.soal.map(satu).join('')).join('') +
+    pWord_('KUNCI JAWABAN', { tebal: true, ukuran: 26, rata: 'center', halamanBaru: true }) + pWord_(k.t.judul, { rata: 'center', sesudah: 160 }) +
+    tabelWord_([900, 8738], [['No', 'Kunci jawaban'].map(t => pWord_(t, { tebal: true, rata: 'center' }))].concat(soal.map((q, i) => [pWord_(i + 1, { rata: 'center' }), pWord_(kgSoal_(q).kunci || '-')])), true) }], g.media);
 }
 
 /* ================= Tampilan ================= */
@@ -270,7 +286,7 @@ async function kgLihat_(apa){
   const k = S.kg, dok = await dokumenGuru_(), baris = kgBarisan_(k); k.lihat = apa = apa || k.lihat || 'kisi';
   if (!$('#kgLihat')) paHalaman_('Asesmen');
   main.innerHTML = `<div class="card" id="kgLihat"><h2>${esc(k.t.judul)}</h2><div class="chips" style="margin-bottom:12px">${[['kisi', 'Kisi-kisi'], ['soal', 'Naskah soal']].map(x => `<button class="chip ${x[0] === apa ? 'on' : ''}" aria-pressed="${x[0] === apa}" onclick="aksiKg.gambar('${x[0]}')">${x[1]}</button>`).join('')}</div>
-      ${apa === 'kisi' ? kgPesan_(k, baris) : ''}<p class="small muted">${apa === 'kisi' ? 'Ketuk baris untuk mengubah materi, capaian, tujuan, atau level C1 sampai C6.' : 'Naskah ini tidak memuat kunci jawaban.'} Geser untuk melihat seluruh halaman.</p>${kgTombol_()}</div>
+      ${apa === 'kisi' ? kgPesan_(k, baris) : ''}<p class="small muted">${apa === 'kisi' ? 'Ketuk baris untuk mengubah materi, capaian, tujuan, atau level C1 sampai C6.' : 'Kunci jawaban ada di halaman terakhir, jadi bisa dilepas sebelum soal dibagikan.'} Geser untuk melihat seluruh halaman.</p>${kgTombol_()}</div>
     <div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${apa === 'kisi' ? kgKisiHtml_(k, baris, dok) : kgNaskahHtml_(k, k.soal())}</div>`;
   pasangGambar_();
 }
