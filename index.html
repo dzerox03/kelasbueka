@@ -3756,6 +3756,21 @@ function simpanAjar(token, d) {
 }
 function hapusAjar(token, id) { auth_(token, 'guru'); AJAR_DEMO = AJAR_DEMO.filter(function (x) { return x.id !== id; }); return true; }
 
+/* --- Buku catatan konseling dan anekdot (mode demo; di Supabase lewat data_catatan_siswa dan seterusnya) --- */
+let CATATAN_DEMO = [];
+function dataCatatan(token, idKelas) {
+  cekKelas_(auth_(token, 'guru'), idKelas);
+  const ids = siswaKelas_(idKelas).map(function (s) { return s.id; });
+  return CATATAN_DEMO.filter(function (x) { return ids.indexOf(x.idSiswa) >= 0; });
+}
+function simpanCatatan(token, d) {
+  auth_(token, 'guru');
+  const id = d.id || ST.uid();
+  CATATAN_DEMO = [{ id: id, idSiswa: d.idSiswa, jenis: d.jenis, tanggal: d.tanggal, data: d.data }].concat(CATATAN_DEMO.filter(function (x) { return x.id !== id; }));
+  return id;
+}
+function hapusCatatan(token, id) { auth_(token, 'guru'); CATATAN_DEMO = CATATAN_DEMO.filter(function (x) { return x.id !== id; }); return true; }
+
 /* --- Laporan Tukin: laporan kinerja harian & capaian bulanan, disusun dari jadwal dan presensi --- */
 const TUKIN_DEMO = {};
 function dataTukin(token, bulan) { auth_(token, 'guru'); return { atur: TUKIN_DEMO.atur, bulan: TUKIN_DEMO[bulan] }; }
@@ -4722,6 +4737,9 @@ const API = {
   dataAjar: t => rpc('data_ajar', { p_token: t }),
   simpanAjar: (t, d) => rpc('simpan_ajar', { p_token: t, p_data: d }),
   hapusAjar: (t, id) => rpc('hapus_ajar', { p_token: t, p_id: id }),
+  dataCatatan: (t, k) => rpc('data_catatan_siswa', { p_token: t, p_kelas: k }),
+  simpanCatatan: (t, d) => rpc('simpan_catatan_siswa', { p_token: t, p_data: d }),
+  hapusCatatan: (t, id) => rpc('hapus_catatan_siswa', { p_token: t, p_id: id }),
   // lain-lain
   async salinJadwal(t, dari, ke) { const n = await rpc('salin_jadwal', { p_token: t, p_dari: dari, p_ke: ke }); basi(); return n; },
   async deskripsiRapor(t, k) { await snap(SEGAR); return deskripsiRapor(t, k); },
@@ -4749,7 +4767,7 @@ const API = {
     };
     try { await ambil('kelas'); } catch (e) { if (tanpaFungsi_(e)) return null; throw e; }
     const antre = Object.keys(PULIH_TABEL).filter(n => n !== 'kelas');
-    await Promise.all([1, 2, 3, 4].map(async () => { while (antre.length) await ambil(antre.shift()); }));
+    await Promise.all([1, 2, 3, 4].map(async () => { while (antre.length) { const n = antre.shift(); await ambil(n).catch(e => { if (n !== 'catatan_siswa' || !/tidak dikenal/i.test(e.message)) throw e; }); } })); // catatan_siswa: database yang belum menjalankan catatan-siswa.sql
     return rows;
   },
   async unggahBukti(t, idKelas, idSiswa, tanggal, f) {
@@ -5455,6 +5473,8 @@ function kembali_(){
   if ($('#bina') && S.binaUbah) return aksiWali.ubahBina('');
   if ($('#nilaiMapel') && S.nrUbah) return aksiWali.ubahMapelRapor(false);
   if ($('#apresiasi') && S.aprUbah) return aksiWali.ubahApresiasi(false);
+  if ($('#ctForm')) return aksiCt.kembali();
+  if ($('#ctLihat')) return aksiCt.buka(S.ct.buka);
   if (TEMPAT.endsWith('/')) return go(TEMPAT.slice(0, -1));
   history.back();
 }
@@ -5508,7 +5528,7 @@ function dialogIsi_(judul, isi, simpan, ok, siap){
 }
 /** Pesan yang jelas bila file SQL terbaru belum dijalankan. */
 const perluSql_ = p => p.catch(e => { throw tanpaFungsi_(e) ? new Error('Database perlu diperbarui dulu. Jalankan file kelas-bu-eka.sql di Supabase, lalu coba lagi.') : e; });
-const TERHAPUS_SISWA = 'deskripsi rapor, pertanyaan ke guru, skor game, pekerjaan Lab Virtual, serta data orang tua dan pembinaan di Wali Kelas, bila ada';
+const TERHAPUS_SISWA = 'deskripsi rapor, pertanyaan ke guru, skor game, pekerjaan Lab Virtual, serta data orang tua, pembinaan di Wali Kelas, dan catatan konseling, bila ada';
 /** Konfirmasi hapus yang menyebutkan isinya. rincian = [[jumlah, keterangan]]; bila ada isinya, guru harus mengetik HAPUS. */
 function dialogHapus_(judul, rincian, lain, hapus){
   const ada = rincian.filter(x => x[0]);
@@ -5834,7 +5854,7 @@ const keTSV = rows => rows.map(r => r.map(v => String(v == null ? '' : v).replac
    Penyimpanan dan unduhan tidak termasuk: keduanya tetap diselesaikan. */
 let LANGKAH = 0;
 const BACA_ = new Set(['guruData', 'daftarSemester', 'dasbor', 'siswaData', 'daftarSiswa', 'fotoKelas', 'monitor', 'rekapNilai', 'rekapKumpul', 'daftarRemedial', 'deskripsiRapor', 'dataDeskripsi',
-  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataAjar', 'dataTerhapus']);
+  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataAjar', 'dataCatatan', 'dataTerhapus']);
 function call(fn, ...args){
   busy(true);
   const langkah = LANGKAH, lewat = () => BACA_.has(fn) && langkah !== LANGKAH;
@@ -6037,7 +6057,7 @@ function keluar(diam, yakin){
   if (!diam && !yakin && adaUbah_()) return pindah_(() => keluar(false, true));
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
-  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; store('tugas_sesi');
+  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; S.ct = null; S.ctKelas = ''; store('tugas_sesi');
   cacheCfg_('akun', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
@@ -9616,8 +9636,8 @@ function renderLaporan(){
 }
 
 /* ================= GURU: Perangkat Ajar ================= */
-const BERKAS_PULIH = 'pulih.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
-const BERKAS_PERANGKAT = 'perangkat.js?v=5'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PULIH = 'pulih.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PERANGKAT = 'perangkat.js?v=6'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const BERKAS_KISI_GURU = 'kisi-guru.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 /** Kisi-kisi guru memakai CP, tujuan, dan pembuat dokumen dari Perangkat Ajar. */
 let prosesKisi_;
