@@ -1,8 +1,8 @@
 /* Kisi-kisi guru: disusun otomatis dari soal, lengkap dengan kunci jawaban, serta naskah soalnya. Hanya untuk guru, tidak pernah dikirim ke siswa.
    Dimuat sesudah perangkat.js (lihat muatKisiGuru_ di index.html). Dipakai di bawah editor soal dan di Perangkat Ajar > Asesmen.
    Setiap berkas ini berubah, naikkan nomor ?v= di BERKAS_KISI_GURU (index.html) dan di sw.js.
-   Isian kolom satu soal = { materi, cp, tujuan }, diambil berurutan dari: suntingan guru (q.kg), dokumen tersimpan, lalu usulan otomatis.
-   Dokumen tersimpan di perangkat_ajar, jenis 'kisi': { judul, mapel, tingkat, teks: [...], butir: { tanda soal: [indeks materi, cp, tujuan] } },
+   Isian kolom satu soal = { materi, cp, tujuan, level (1-6, taksonomi Bloom) }, diambil berurutan dari: suntingan guru (q.kg), dokumen tersimpan, lalu usulan otomatis.
+   Dokumen tersimpan di perangkat_ajar, jenis 'kisi': { judul, mapel, tingkat, teks: [...], butir: { tanda soal: [indeks materi, cp, tujuan, level] } },
    ditambah { bank: [id soal], kat, tahun, sem } untuk asesmen yang disusun dari bank soal. */
 
 document.head.insertAdjacentHTML('beforeend', `<style id="gaya-kisi-guru">
@@ -61,6 +61,17 @@ function kgTujuanBaku_(q, materi){
     : /mengapa|sebab|akibat|dampak|pengaruh/i.test(t) ? `menganalisis sebab dan akibat dalam materi ${m}.` : q.gambar || /gambar|grafik|tabel|diagram/i.test(t) ? `menafsirkan gambar atau data dalam materi ${m}.`
     : /fungsi|peran/i.test(t) ? `menjelaskan fungsi dalam materi ${m}.` : /contoh/i.test(t) ? `memberikan contoh dalam materi ${m}.` : `menjelaskan konsep dalam materi ${m}.`);
 }
+const KG_BLOOM = ['', 'Mengingat', 'Memahami', 'Menerapkan', 'Menganalisis', 'Mengevaluasi', 'Mencipta'];
+/** Tanda level Bloom (revisi Anderson dan Krathwohl) di kalimat soal, diperiksa dari yang tertinggi. */
+const KG_LEVEL = [
+  [6, /\b(rancang(lah)?|merancang|rancangan|ciptakan|susunlah|buatlah|rumuskan(lah)?|kembangkan(lah)?|usulkan(lah)?|modifikasi(lah)?)\b/i],
+  [5, /\b(nilailah|menilai|evaluasi(lah)?|setujukah|setuju|pendapat(mu|kamu| anda)?|kritik(lah)?|argumen|pertimbangkan(lah)?|buktikan(lah)?|putuskan(lah)?|tepatkah)\b|(paling|lebih) (efektif|efisien|baik|sesuai) (untuk|dilakukan|adalah)|(tindakan|keputusan|solusi|upaya|langkah) (yang )?paling/i],
+  [4, /\b(analisis(lah)?|menganalisis|mengapa|hubungan|keterkaitan|kaitkan|penyebab|menyebabkan|simpulkan(lah)?|simpulan|kesimpulan|uraikan pengaruh|bandingkan(lah)?|diagnosis)\b|berdasarkan (data|grafik|tabel|hasil|percobaan|diagram|wacana|pernyataan|informasi|ilustrasi)|perhatikan (data|grafik|tabel|hasil percobaan|percobaan)|apa (yang )?(akan )?terjadi (jika|bila|apabila)/i],
+  [3, /\b(hitung(lah)?|berapa(kah)?|terapkan(lah)?|menerapkan|penerapan|gunakan(lah)?|disilangkan|persilangan|peluang|rasio|persentase|demonstrasikan|praktikkan)\b|^(jika|bila|apabila)\b|\bmaka\b/i],
+  [2, /\b(jelaskan(lah)?|menjelaskan|perbedaan|persamaan|membedakan|bedakan(lah)?|fungsi(nya)?|berfungsi|berperan|peran(an)?|contoh(nya)?|ciri|ciri-ciri|proses|tahap(an)?|urutan|urutkan|tujuan|kelompokkan|klasifikasikan|golongkan|maksud|manfaat|dampak|akibat|pengaruh|ditandai|kecuali)\b|perhatikan (gambar|pernyataan)/i],
+  [1, /\b(sebutkan(lah)?|disebut|dinamakan|dikenal|istilah|pengertian|definisi|siapa(kah)?|kapan|tuliskan|nama)\b/i]];
+const kgLevel_ = q => { const x = KG_LEVEL.find(l => l[1].test(q.pertanyaan.trim())); return x ? x[0] : q.jenis === 'esai' || q.jenis === 'jodoh' || q.gambar ? 2 : 1; };
+const kgTeksLevel_ = l => `C${l} (${KG_BLOOM[l]})`;
 /** Usulan untuk satu soal. k: konteks (lihat kgKonteks_). Hasil { materi, cp, tujuan, periksa } */
 function kgUsul_(q, k){
   const topik = q.topik === undefined ? k.materi : kgMateri_({ judul: q.topik }), isi = kgKata_([q.pertanyaan].concat(q.pilihan, q.jenis === 'pg' || q.jenis === 'bs' || q.jenis === 'ganda' ? [] : q.jawab).join(' ')), kTopik = kgKata_(topik);
@@ -92,18 +103,18 @@ function kgDokumen_(judul, soal){
   S.pa.list.forEach(x => { if (x.jenis !== 'kisi' || x.data.bank) return; const n = tanda.filter(t => x.data.butir[t]).length, s = n && n + (x.data.judul === judul ? 1000 : 0); if (s > maks) { maks = s; hasil = x; } });
   return hasil;
 }
-const kgBaca_ = (dok, q) => { const b = dok && dok.data.butir[kgTanda_(q)], t = b && dok.data.teks; return b ? { materi: t[b[0]], cp: t[b[1]], tujuan: t[b[2]] } : null; };
+const kgBaca_ = (dok, q) => { const b = dok && dok.data.butir[kgTanda_(q)], t = b && dok.data.teks; return b ? { materi: t[b[0]], cp: t[b[1]], tujuan: t[b[2]], level: b[3] || 0 } : null; };
 function kgIsian_(q, k){
   if (q.kg) return q.kg;
   if (!kgIngat.has(q)) { const x = kgBaca_(k.dok, q); if (x) kgIngat.set(q, x); }
   return kgIngat.get(q) || kgUsul_(q, k);
 }
-const kgBarisan_ = k => k.soal().map((q, i) => Object.assign({ q: q, no: i + 1 }, kgIsian_(q, k)));
+const kgBarisan_ = k => k.soal().map((q, i) => { const x = Object.assign({ q: q, no: i + 1 }, kgIsian_(q, k)); x.level = x.level || kgLevel_(q); return x; });
 /** Menyimpan isian kolom semua soal. Isian soal lama tetap disimpan, karena kelas lain bisa memakai dokumen yang sama. */
 async function kgSimpan_(k){
   const baris = kgBarisan_(k), teks = [], butir = {}, no = t => { const i = teks.indexOf(t); return i >= 0 ? i : teks.push(t) - 1; }, lama = k.dok ? k.dok.data : null;
-  baris.forEach(b => { butir[kgTanda_(b.q)] = [no(b.materi || ''), no(b.cp || ''), no(b.tujuan || '')]; });
-  if (lama && !lama.bank) Object.keys(lama.butir).slice(0, Math.max(0, 200 - baris.length)).forEach(t => { if (!butir[t]) butir[t] = lama.butir[t].map(i => no(lama.teks[i])); });
+  baris.forEach(b => { butir[kgTanda_(b.q)] = [no(b.materi || ''), no(b.cp || ''), no(b.tujuan || ''), b.level]; });
+  if (lama && !lama.bank) Object.keys(lama.butir).slice(0, Math.max(0, 200 - baris.length)).forEach(t => { if (!butir[t]) butir[t] = lama.butir[t].slice(0, 3).map(i => no(lama.teks[i])).concat(lama.butir[t][3] || 0); });
   const x = { id: k.dok ? k.dok.id : '', jenis: 'kisi', data: Object.assign({}, lama, { judul: k.t.judul, mapel: k.mapel, tingkat: k.tingkat, teks: teks, butir: butir }, k.bank ? { bank: k.bank, kat: k.t.kat, tahun: k.tahun, sem: k.sem } : {}) };
   const ubah = S.paUbah; await paSimpan_(x); S.paUbah = ubah; k.dok = x;
 }
@@ -120,10 +131,11 @@ function kgSoal_(q){
   }
   return { opsi: [], kunci: q.jenis === 'isian' ? q.jawab.join(' / ') : String(q.jawab[0] || '') || 'Dinilai guru' };
 }
-const KG_KEPALA = ['No', 'Materi', 'Capaian Pembelajaran', 'Tujuan Pembelajaran', 'Soal', 'Kunci Jawaban'], KG_LEBAR = [600, 1900, 2700, 2700, 4470, 2200];
+const KG_KEPALA = ['No', 'Materi', 'Capaian Pembelajaran', 'Tujuan Pembelajaran', 'Soal', 'Level dan Jenis Soal', 'Kunci Jawaban'], KG_LEBAR = [600, 1700, 2300, 2300, 4070, 1650, 1950];
 const kgJumlah_ = soal => URUT_JENIS.map(j => [soal.filter(q => q.jenis === j).length, NAMA_JENIS_(j).toLowerCase()]).filter(x => x[0]).map(x => x.join(' ')).join(', ');
-const kgIdent_ = (k, soal) => [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Nama guru', S.user.nama], ['Mata pelajaran', k.mapel], ['Kelas / Fase', `${k.kelas || k.tingkat}${PA_TINGKAT[k.tingkat] ? ' / Fase ' + PA_TINGKAT[k.tingkat] : ''}`],
-  ['Semester', `${PA_SEM[k.sem]} ${paTahun_(k.tahun)}`], ['Asesmen', k.t.judul], ['Jumlah dan bentuk soal', `${soal.length} soal (${kgJumlah_(soal)})`]].concat(k.t.waktu ? [['Alokasi waktu', k.t.waktu + ' menit']] : []);
+const kgSebaran_ = baris => [1, 2, 3, 4, 5, 6].map(l => [l, baris.filter(b => b.level === l).length]).filter(x => x[1]).map(x => `C${x[0]}: ${x[1]} soal`).join(', ');
+const kgIdent_ = (k, baris, soal = baris.map(b => b.q)) => [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Nama guru', S.user.nama], ['Mata pelajaran', k.mapel], ['Kelas / Fase', `${k.kelas || k.tingkat}${PA_TINGKAT[k.tingkat] ? ' / Fase ' + PA_TINGKAT[k.tingkat] : ''}`],
+  ['Semester', `${PA_SEM[k.sem]} ${paTahun_(k.tahun)}`], ['Asesmen', k.t.judul], ['Jumlah dan bentuk soal', `${soal.length} soal (${kgJumlah_(soal)})`], ['Level taksonomi Bloom', kgSebaran_(baris)]].concat(k.t.waktu ? [['Alokasi waktu', k.t.waktu + ' menit']] : []);
 /** Petunjuk tiap bentuk soal; hanya dipakai bila soal sebentuk berurutan, supaya nomornya tetap sama dengan kisi-kisi. */
 const KG_PETUNJUK = { pg: 'Pilihlah satu jawaban yang paling tepat!', ganda: 'Pilihlah semua jawaban yang benar! Jawaban benar bisa lebih dari satu.', bs: 'Tentukan apakah pernyataan berikut benar atau salah!', isian: 'Isilah titik-titik dengan jawaban singkat!', jodoh: 'Pasangkan pernyataan di kiri dengan pilihan di kanan!', esai: 'Jawablah pertanyaan berikut dengan jelas!' };
 function kgBagian_(soal){
@@ -140,9 +152,9 @@ function kgSoalHtml_(q, kisi){
 function kgKisiHtml_(k, baris, dok){
   const ttd = [['Mengetahui,', jabatanKepala_(), dok.kepala, dok.nipKepala], [paTempat_(dok), 'Guru Mata Pelajaran', S.user.nama, dok.nip]], jumlah = KG_LEBAR.reduce((a, b) => a + b);
   return `<div class="pa-kertas lebar kg-kertas"><p style="text-align:center;font-size:17px"><b>KISI-KISI SOAL<br>${esc(k.t.judul.toUpperCase())}</b></p>
-    <table class="polos"><colgroup><col style="width:200px"><col></colgroup>${kgIdent_(k, baris.map(b => b.q)).map(x => `<tr><td>${esc(x[0])}</td><td>: ${esc(x[1])}</td></tr>`).join('')}</table>
+    <table class="polos"><colgroup><col style="width:200px"><col></colgroup>${kgIdent_(k, baris).map(x => `<tr><td>${esc(x[0])}</td><td>: ${esc(x[1])}</td></tr>`).join('')}</table>
     <table><colgroup>${KG_LEBAR.map(l => `<col style="width:${(l / jumlah * 100).toFixed(2)}%">`).join('')}</colgroup><tr>${KG_KEPALA.map(t => `<td style="background:#E2EFDA;text-align:center"><b>${t}</b></td>`).join('')}</tr>
-      ${baris.map(b => `<tr data-no="${b.no}" class="${b.periksa ? 'kg-periksa' : ''}" onclick="aksiKg.ubah(${b.no})"><td style="text-align:center">${b.no}</td><td>${esc(b.materi || '-')}</td><td>${esc(b.cp || '-')}</td><td>${esc(b.tujuan || '-')}</td><td>${kgSoalHtml_(b.q, true)}</td><td>${esc(kgSoal_(b.q).kunci || '-')}</td></tr>`).join('')}</table>
+      ${baris.map(b => `<tr data-no="${b.no}" class="${b.periksa ? 'kg-periksa' : ''}" onclick="aksiKg.ubah(${b.no})"><td style="text-align:center">${b.no}</td><td>${esc(b.materi || '-')}</td><td>${esc(b.cp || '-')}</td><td>${esc(b.tujuan || '-')}</td><td>${kgSoalHtml_(b.q, true)}</td><td>${kgTeksLevel_(b.level)}\n${esc(NAMA_JENIS_(b.q.jenis))}</td><td>${esc(kgSoal_(b.q).kunci || '-')}</td></tr>`).join('')}</table>
     <table class="polos" style="margin-top:20px"><tr>${ttd.map(t => `<td>${esc(t[0])}\n${esc(t[1])}\n\n\n\n<b>${esc(t[2] || '........................................')}</b>\nNIP. ${esc(t[3] || '........................................')}</td>`).join('')}</tr></table></div>`;
 }
 const kgKepalaNaskah_ = k => [[['Mata pelajaran', k.mapel], ['Nama', '................................']], [['Kelas', k.kelas || k.tingkat], ['Kelas', '................................']], [['Waktu', k.t.waktu ? k.t.waktu + ' menit' : '.............. menit'], ['Tanggal', '................................']]];
@@ -180,9 +192,9 @@ const kgButir_ = (nomor, teks, kiri, gantung, o = {}) => pWord_(teks, Object.ass
 async function kgKisiWord_(k, baris, dok){
   const g = await kgMedia_(baris.map(b => b.q)), tengah = t => pWord_(t, { rata: 'center' });
   const isi = baris.map(b => { const q = b.q, s = kgSoal_(q), opsi = a => a.map(x => x[0] ? kgButir_(x[0], x[1], 340, 340) : pWord_(x[1])).join('');
-    return [tengah(b.no), pWord_(b.materi || '-'), pWord_(b.cp || '-'), pWord_(b.tujuan || '-'), pWord_(q.pertanyaan) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], KG_LEBAR[4] - 200, 0) : '') + opsi(s.opsi) + (s.kanan ? pWord_('Pilihan pasangan:') + opsi(s.kanan) : ''), pWord_(s.kunci || '-')]; });
+    return [tengah(b.no), pWord_(b.materi || '-'), pWord_(b.cp || '-'), pWord_(b.tujuan || '-'), pWord_(q.pertanyaan) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], KG_LEBAR[4] - 200, 0) : '') + opsi(s.opsi) + (s.kanan ? pWord_('Pilihan pasangan:') + opsi(s.kanan) : ''), pWord_(kgTeksLevel_(b.level) + '\n' + NAMA_JENIS_(q.jenis)), pWord_(s.kunci || '-')]; });
   return dokumenWord_([{ mendatar: true, isi: pWord_('KISI-KISI SOAL', { tebal: true, ukuran: 28, rata: 'center' }) + pWord_(k.t.judul.toUpperCase(), { tebal: true, ukuran: 24, rata: 'center', sesudah: 200 }) +
-    tabelWord_([2900, 11670], kgIdent_(k, baris.map(b => b.q)).map(x => [pWord_(x[0]), pWord_(': ' + x[1])])) + pWord_('') +
+    tabelWord_([2900, 11670], kgIdent_(k, baris).map(x => [pWord_(x[0]), pWord_(': ' + x[1])])) + pWord_('') +
     tabelWord_(KG_LEBAR, [KG_KEPALA.map(t => pWord_(t, { tebal: true, rata: 'center' }))].concat(isi), true) + pWord_('', { lengket: true }) + sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]) }], g.media);
 }
 async function kgNaskahWord_(k, soal){
@@ -216,7 +228,7 @@ async function kgEditor_(){
     S.kg.dok = f ? null : kgDokumen_(t.judul, isi);
   }
   const y = kotak.querySelector('.pa-layar'), geser = y && [y.scrollLeft, y.scrollTop], baris = kgBarisan_(S.kg);
-  kotak.innerHTML = `<div class="card" id="kgKartu"><h2>Kisi-kisi soal</h2><p class="muted small">Tersusun otomatis dari soal di atas dan hanya terlihat oleh guru.</p>
+  kotak.innerHTML = `<div class="card" id="kgKartu"><h2>Kisi-kisi soal</h2><p class="muted small">Tersusun otomatis dari soal di atas dan hanya terlihat oleh guru. Level C1 sampai C6 diperkirakan dari kata di pertanyaannya, ketuk baris untuk mengubahnya.</p>
     ${baris.length ? kgPesan_(S.kg, baris) + kgTombol_() + `<div class="pa-layar" style="margin-top:12px" tabindex="0" aria-label="Pratinjau kisi-kisi">${kgKisiHtml_(S.kg, baris, dok)}</div>` : '<p class="small">Kisi-kisi muncul di sini setelah ada soal yang diisi.</p>'}</div>`;
   const b = kotak.querySelector('.pa-layar'); if (b && geser) { b.scrollLeft = geser[0]; b.scrollTop = geser[1]; }
   pasangGambar_();
@@ -258,7 +270,7 @@ async function kgLihat_(apa){
   const k = S.kg, dok = await dokumenGuru_(), baris = kgBarisan_(k); k.lihat = apa = apa || k.lihat || 'kisi';
   if (!$('#kgLihat')) paHalaman_('Asesmen');
   main.innerHTML = `<div class="card" id="kgLihat"><h2>${esc(k.t.judul)}</h2><div class="chips" style="margin-bottom:12px">${[['kisi', 'Kisi-kisi'], ['soal', 'Naskah soal']].map(x => `<button class="chip ${x[0] === apa ? 'on' : ''}" aria-pressed="${x[0] === apa}" onclick="aksiKg.gambar('${x[0]}')">${x[1]}</button>`).join('')}</div>
-      ${apa === 'kisi' ? kgPesan_(k, baris) : ''}<p class="small muted">${apa === 'kisi' ? 'Ketuk baris untuk mengubah materi, capaian, atau tujuannya.' : 'Naskah ini tidak memuat kunci jawaban.'} Geser untuk melihat seluruh halaman.</p>${kgTombol_()}</div>
+      ${apa === 'kisi' ? kgPesan_(k, baris) : ''}<p class="small muted">${apa === 'kisi' ? 'Ketuk baris untuk mengubah materi, capaian, tujuan, atau level C1 sampai C6.' : 'Naskah ini tidak memuat kunci jawaban.'} Geser untuk melihat seluruh halaman.</p>${kgTombol_()}</div>
     <div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${apa === 'kisi' ? kgKisiHtml_(k, baris, dok) : kgNaskahHtml_(k, k.soal())}</div>`;
   pasangGambar_();
 }
@@ -289,10 +301,11 @@ const aksiKg = {
     const kolom = (id, label, f, n) => `<label>${label}<textarea id="${id}" rows="${n}" maxlength="${f === 'materi' ? 150 : 1500}" placeholder="${sama(f) ? '' : 'Kosongkan bila tidak diubah'}">${esc(sama(f) || '')}</textarea></label>`;
     if (!await dialogIsi_(no ? 'Ubah kisi-kisi nomor ' + no : 'Ubah isian kisi-kisi', `<div class="form"><label>Berlaku untuk nomor<input id="kgNo" value="${no || '1-' + baris.length}" placeholder="mis. 1-5, 8" autocomplete="off"></label>
       ${usul.length ? `<label>Ambil dari perangkat ajar (opsional)<select id="kgUsul" onchange="aksiKg.pakai(this.value)"><option value="">Pilih tujuan</option>${usul.map(c => `<option value="${k.calon.indexOf(c)}">${esc(c.materi)}: ${esc(c.tujuan.replace(/^Murid mampu /, ''))}</option>`).join('')}</select></label>` : ''}
-      ${kolom('kgMat', 'Materi', 'materi', 2)}${kolom('kgCp', 'Capaian Pembelajaran', 'cp', 4)}${kolom('kgTuj', 'Tujuan Pembelajaran', 'tujuan', 4)}</div>`, async () => {
-      const nomor = kgNomor_($('#kgNo').value, baris.length), isi = { materi: $('#kgMat').value.trim(), cp: $('#kgCp').value.trim(), tujuan: $('#kgTuj').value.trim() };
+      ${kolom('kgMat', 'Materi', 'materi', 2)}${kolom('kgCp', 'Capaian Pembelajaran', 'cp', 4)}${kolom('kgTuj', 'Tujuan Pembelajaran', 'tujuan', 4)}
+      ${paPilih_('kgLv', 'Level taksonomi Bloom', (sama('level') ? [] : [['', 'Berbeda-beda, tidak diubah']]).concat([1, 2, 3, 4, 5, 6].map(l => [l, kgTeksLevel_(l)])), sama('level'))}</div>`, async () => {
+      const nomor = kgNomor_($('#kgNo').value, baris.length), isi = { materi: $('#kgMat').value.trim(), cp: $('#kgCp').value.trim(), tujuan: $('#kgTuj').value.trim(), level: +$('#kgLv').value };
       const lama = nomor.map(n => baris[n - 1].q.kg);
-      nomor.forEach(n => { const b = baris[n - 1]; b.q.kg = { materi: isi.materi || b.materi, cp: isi.cp || b.cp, tujuan: isi.tujuan || b.tujuan }; });
+      nomor.forEach(n => { const b = baris[n - 1]; b.q.kg = { materi: isi.materi || b.materi, cp: isi.cp || b.cp, tujuan: isi.tujuan || b.tujuan, level: isi.level || b.level }; });
       if (!k.editor) { try { await kgSimpan_(k); } catch(e){ nomor.forEach((n, i) => { if (lama[i]) baris[n - 1].q.kg = lama[i]; else delete baris[n - 1].q.kg; }); throw e; } }
     })) return;
     if (k.editor) { if (S.soalTugas.draf) simpanDraf_(); await kgEditor_(); toast(S.soalTugas.draf ? 'Kisi-kisi diubah' : 'Kisi-kisi diubah. Tekan Simpan soal supaya tersimpan.'); }
