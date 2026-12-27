@@ -203,20 +203,21 @@ async function kgKisiWord_(k, baris, dok){
     tabelWord_(KG_LEBAR, [KG_KEPALA.map(t => pWord_(t, { tebal: true, rata: 'center' }))].concat(isi), true) + pWord_('', { lengket: true }) + sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]) }], g.media);
 }
 /** Satu soal sebagai tabel tanpa garis, supaya huruf pilihan tetap lurus di bawah kata pertama soal di semua aplikasi pembaca Word.
-    baris: [[banyak kolom, isi], ...] pada lima kolom: nomor, huruf, isi, huruf kanan, isi kanan (menjodohkan). */
+    Huruf dan isi pilihannya satu sel, karena ada pembaca yang mengabaikan lebar kolom sehingga keduanya berjauhan.
+    baris: [[banyak kolom, isi], ...] pada tiga kolom: nomor, isi, isi kanan (menjodohkan). */
 function kgPetak_(baris){
-  const w = [480, 400, 4200, 400, 4158];
+  const w = [480, 4600, 4558];
   return `<w:tbl><w:tblPr><w:tblW w:w="9638" w:type="dxa"/><w:tblLayout w:type="fixed"/><w:tblCellMar><w:left w:w="0" w:type="dxa"/><w:right w:w="60" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${w.map(l => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>` +
     baris.map(b => { let k = 0; return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${b.map(([n, isi]) => { const l = w.slice(k, k + n).reduce((x, y) => x + y); k += n; return `<w:tc><w:tcPr><w:tcW w:w="${l}" w:type="dxa"/>${n > 1 ? `<w:gridSpan w:val="${n}"/>` : ''}</w:tcPr>${isi}</w:tc>`; }).join('')}</w:tr>`; }).join('') + '</w:tbl>';
 }
 async function kgNaskahWord_(k, soal){
   const g = await kgMedia_(soal), titik = '.'.repeat(90);
-  const satu = ([q, no]) => { const s = kgSoal_(q), opsi = s.opsi.filter(x => x[0]), isi = (t, lengket = true) => pWord_(t, { lengket: lengket });
-    const baris = [[[1, isi(no + '.')], [4, isi(q.pertanyaan) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], 9158, 0) : '')]]];
-    if (s.kanan) for (let i = 0; i < Math.max(opsi.length, s.kanan.length); i++) baris.push([[1, isi('')]].concat([opsi[i], s.kanan[i]].flatMap(x => [[1, isi(x ? x[0] : '')], [1, isi(x ? x[1] : '')]])));
-    else opsi.forEach((x, i) => baris.push([[1, isi('')], [1, isi(x[0], i < opsi.length - 1)], [3, isi(x[1], i < opsi.length - 1)]]));
+  const satu = ([q, no]) => { const s = kgSoal_(q), opsi = s.opsi.filter(x => x[0]), isi = t => pWord_(t, { lengket: true }), pilih = (x, lengket = true) => kgButir_(x[0], x[1], 340, 340, { lengket: lengket });
+    const baris = [[[1, isi(no + '.')], [2, isi(q.pertanyaan) + (q.gambar ? kgGambarWord_(g.ukuran[q.gambar], 9158, 0) : '')]]];
+    if (s.kanan) for (let i = 0; i < Math.max(opsi.length, s.kanan.length); i++) baris.push([[1, isi('')]].concat([opsi[i], s.kanan[i]].map(x => [1, x ? pilih(x) : isi('')])));
+    else opsi.forEach((x, i) => baris.push([[1, isi('')], [2, pilih(x, i < opsi.length - 1)]]));
     const bawah = q.jenis === 'bs' ? ['Benar / Salah'] : q.jenis === 'isian' ? ['Jawab: ' + titik.slice(0, 60)] : q.jenis === 'esai' ? [1, 2, 3, 4].map(() => titik + '.'.repeat(45)) : [];
-    if (bawah.length) baris.push([[1, isi('')], [4, bawah.map(t => pWord_(t, { sesudah: 60 })).join('')]]);
+    if (bawah.length) baris.push([[1, isi('')], [2, bawah.map(t => pWord_(t, { sesudah: 60 })).join('')]]);
     return kgPetak_(baris) + pWord_('', { ukuran: 12 }); };
   return dokumenWord_([{ isi: [KONFIG.NAMA_SEKOLAH, k.t.judul.toUpperCase(), 'TAHUN AJARAN ' + paTahun_(k.tahun)].filter(Boolean).map((t, i, a) => pWord_(t, { tebal: true, ukuran: i ? 24 : 28, rata: 'center', sesudah: i === a.length - 1 ? 160 : 0 })).join('') +
     tabelWord_([1700, 3400, 1100, 3438], kgKepalaNaskah_(k).map(b => b.flatMap(x => [pWord_(x[0]), pWord_(': ' + x[1])]))) + pWord_('') +
