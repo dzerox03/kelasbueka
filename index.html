@@ -1625,6 +1625,28 @@ body.layar-game #toast{bottom:auto!important;top:72px}
   .layar-game .pilah{min-height:150px}.layar-game .pl-keranjang button{min-height:66px}.g-lab .lb-tembak{min-height:48px}.layar-game .lb-pad button{min-height:0;height:42px}
   .layar-game .im-pasukan button{min-height:48px}.layar-game .im-pasukan canvas{width:26px;height:26px}
 }
+/* Detektif Patogen */
+.layar-game .g-pato.bermain{max-width:1200px;height:calc(var(--tg) - 20px)}.pt-arena{flex:1;min-height:260px}.pt-arena>canvas{position:absolute;inset:0}
+.pt-awal canvas{display:block;width:100%;border-radius:16px;margin-bottom:10px}.pt-lebar{width:100%;min-height:52px;margin-top:10px}.pt-kode div{display:flex;gap:8px}.pt-kode input{flex:1;min-width:0;text-align:center;text-transform:uppercase;letter-spacing:.25em;font:700 22px/1 var(--judul)}
+.pt-peran{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px}.pt-cara{margin:8px 0 0;padding-left:20px;display:grid;gap:6px}
+.pt-undang{text-align:center}.pt-kodebesar{display:block;font:800 44px/1.2 var(--judul);letter-spacing:.14em;margin:0 0 8px .14em}.pt-undang .row{justify-content:center}
+.pt-pemain{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:12px 8px;margin-top:8px}.pt-pemain>div{position:relative;text-align:center}.pt-pemain b,.pt-pemain small{display:block;line-height:1.25;overflow-wrap:anywhere}.pt-pemain b{font-size:14px}.pt-pemain small{font-size:13px;color:var(--muted)}.pt-pemain .putus canvas{opacity:.4}.pt-pemain .pato small{color:var(--bad);font-weight:700}
+.pt-pemain button{position:absolute;right:0;top:0;width:36px;height:36px;border:0;border-radius:50%;background:var(--mute-soft);color:var(--ink);cursor:pointer}.pt-potret{width:52px;height:52px;display:block;margin:0 auto}.lr-tutup.pt .pt-potret{width:100px;height:100px}
+.pt-maju{display:block;height:10px;margin-top:5px;border-radius:9px;background:rgba(0,0,0,.35);overflow:hidden}.pt-maju i{display:block;height:100%;width:0;border-radius:9px;background:linear-gradient(#7bee9b,#22a852);transition:width .4s}.lr-tutup .pt-maju{margin:8px 0}
+.pt-tugas{position:absolute;left:8px;top:8px;max-width:44%;display:grid;gap:1px;padding:7px 10px;border-radius:12px;background:rgba(30,27,75,.72);color:#fff;font-size:13px;line-height:1.35;pointer-events:none}.pt-tugas b{color:#fde68a}.pt-tugas .ok{color:#86efac}
+.pt-aksi{position:absolute;right:10px;bottom:10px;display:grid;gap:8px;justify-items:end}.pt-btn{min-width:122px;min-height:54px;padding:6px 14px;border:3px solid #fff;border-radius:18px;background:#2563eb;color:#fff;font:700 17px/1.1 var(--judul);box-shadow:0 4px 0 rgba(0,0,0,.4);cursor:pointer;touch-action:manipulation}.pt-btn b,.pt-btn small{display:block}.pt-btn small{font-size:13px;font-weight:600;line-height:1.2}
+.pt-btn.infeksi,.pt-btn.lapor{background:#dc2626}.pt-btn.toksin{background:#86198f}.pt-btn.periksa{background:#6d28d9}.pt-btn.darurat{background:#c2410c}.pt-btn:disabled{background:#475569;border-color:#cbd5e1}.pt-btn[hidden]{display:none}
+.pt-sinyal{position:relative;z-index:3;margin:0 auto 8px;width:max-content;max-width:100%;padding:6px 14px;border-radius:12px;background:#7f1d1d;color:#fff;font-size:14px}.pt-arena .pt-sinyal{position:absolute;left:50%;bottom:10px;transform:translateX(-50%);margin:0}
+.layar-game #main .pt .pt-batal{background:none;color:#fff;box-shadow:none;font-size:15px;margin-top:6px}
+.pt-laporan{text-align:center}.pt-tab{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}.pt-tab button{position:relative;min-height:46px;border:0;border-radius:14px;background:rgba(255,255,255,.85);color:#3b0764;font:700 16px/1 var(--judul);cursor:pointer}.pt-tab .on{background:#fde047;color:#422006}.pt-tab i{position:absolute;right:9px;top:9px;width:11px;height:11px;border-radius:50%;background:#dc2626}.pt-tab i[hidden]{display:none}
+.pt-opsi{display:grid;gap:7px;margin-top:8px}.layar-game #main .pt-opsi .ok{background:#15803d;color:#fff;opacity:1}.layar-game #main .pt-opsi .no{background:#b91c1c;color:#fff;opacity:1}.pt-temuan{display:flex;gap:10px;align-items:center;justify-content:space-between;padding:8px 0;border-top:1px solid var(--line);font-size:14.5px}.pt-temuan .btn{flex:none;padding:0 14px;min-width:0}#ptDiagnosis{margin-top:14px}#ptDiagnosis p{margin:10px 0}.pt-temuan small{display:block;color:var(--muted)}
+.pt-chat{height:clamp(170px,calc(var(--tg) - 500px),380px);overflow:auto;display:flex;flex-direction:column;gap:6px;padding:4px}.pt-chat>div{align-self:flex-start;max-width:86%;padding:6px 11px;border-radius:14px;border-left:5px solid var(--w);background:var(--mute-soft);color:var(--ink);font-size:15px;line-height:1.35;overflow-wrap:anywhere}.pt-chat>div b{display:block;font-size:13px}.pt-chat>.aku{align-self:flex-end;border-left:0;border-right:5px solid var(--w)}
+.pt-kilat{display:flex;gap:6px;overflow-x:auto;padding:8px 0}.pt-kilat button{flex:none;min-height:40px;padding:0 12px;border:1px solid var(--line);border-radius:99px;background:var(--card);color:var(--ink);font:inherit;font-size:14px;cursor:pointer}.pt-kirim{display:flex;gap:8px}.pt-kirim input{flex:1;min-width:0}
+.pt-calon{display:grid;grid-template-columns:repeat(auto-fill,minmax(98px,1fr));gap:8px}.pt-calon button{min-height:104px;padding:6px 4px;border:3px solid var(--line);border-radius:16px;background:var(--card);color:var(--ink);font:inherit;cursor:pointer}.pt-calon b,.pt-calon small{display:block;line-height:1.25;overflow-wrap:anywhere}.pt-calon small{font-size:13px;color:var(--muted)}.pt-calon .on{border-color:#dc2626;box-shadow:0 0 0 2px #dc2626}.pt-calon .gugur canvas{filter:grayscale(1);opacity:.4}
+.pt-hasil{text-align:center}.pt-hasil .pt-potret{width:120px;height:120px}.pt-suara{display:grid;gap:4px;text-align:left}.pt-suara>div{display:flex;gap:12px;justify-content:space-between;padding:7px 0;border-top:1px solid var(--line)}.pt-suara span{text-align:right;color:var(--muted)}
+.pt-arsip{padding:8px 0;border-top:1px solid var(--line)}.pt-arsip summary{cursor:pointer;min-height:36px}
+@media (max-width:799px){.pt-kolom>section{display:none}.pt-rapat[data-tab=bukti] [data-k=bukti],.pt-rapat[data-tab=diskusi] [data-k=diskusi],.pt-rapat[data-tab=pilih] [data-k=pilih]{display:block}}
+@media (min-width:800px){.layar-game .g-pato.pt-rapat{max-width:1180px}.pt-tab{display:none}.pt-kolom{display:grid;grid-template-columns:1fr 1.1fr 1fr;gap:14px;align-items:start}}
 body.gelap #latarGame{filter:brightness(.62) saturate(.9)}
 </style>
 </head>
@@ -4389,7 +4411,7 @@ const SB = DEMO ? null : supabase.createClient(KONFIG.SUPABASE_URL, KONFIG.SUPAB
 
 async function rpc(fn, params) {
   // pengambilan data dibatasi 25 detik supaya halaman tidak menunggu selamanya; penyimpanan tidak dibatasi
-  const batas = /^(data_|siswa_online|foto_kelas)/.test(fn) ? new AbortController() : null, jam = batas && setTimeout(() => batas.abort(), 25000);
+  const batas = /^(data_|siswa_online|foto_kelas|pato_sinkron)/.test(fn) ? new AbortController() : null, jam = batas && setTimeout(() => batas.abort(), 25000);
   const minta = SB.rpc(fn, params);
   const { data, error } = await (batas ? minta.abortSignal(batas.signal) : minta);
   clearTimeout(jam);
@@ -4757,6 +4779,7 @@ const API = {
   simpanWaGuru: (t, wa) => rpc('simpan_wa_guru', { p_token: t, p_wa: wa }),
   detakSiswa: t => rpc('detak_siswa', { p_token: t }),
   siswaOnline: t => rpc('siswa_online', { p_token: t }),
+  patoGuru: t => rpc('pato_guru', { p_token: t }),
   async fotoKelas(t, k) { return await rpc('foto_kelas', { p_token: t, p_kelas: k }); },
   async hapusMateri(t, id) { await rpc('hapus_materi', { p_token: t, p_id: id }); basi(); return true; },
   // Tanya Bu Eka
@@ -6054,7 +6077,7 @@ function masuk(u){
   if (u.role === 'siswa') { denyutOnline_(); terapLab_(); ambilLab_(); }
   if (!DEMO && load('dikenal_' + u.id) !== 1) API.kenaliPerangkat(u.token).then(() => store('dikenal_' + u.id, 1), () => {});
   if (u.role === 'siswa' && u.wajibGanti) return tampilWajibGanti();
-  segarSuara_(); go('beranda', true, true);
+  segarSuara_(); go('beranda', true, true); undanganPato_();
 }
 function tampilNama_(){
   const u = S.user;
@@ -11003,7 +11026,7 @@ const kartuTampilan_ = () => `<div class="card" id="bTampilan"><h2>Tampilan</h2>
 
 /* ================= Musik & efek suara =================
    Bunyinya dibuat di suara.js. Pengaturan tersimpan per perangkat: suara = { musik, efek, kerasMusik, kerasEfek }. */
-const BERKAS_SUARA = 'suara.js?v=4'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_SUARA = 'suara.js?v=5'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const KERAS_SUARA = [['pelan', 'Pelan'], ['sedang', 'Sedang'], ['keras', 'Keras']];
 function aturSuara_(){
   const a = Object.assign({ musik: true, efek: true }, load('suara'));
@@ -11613,9 +11636,10 @@ const PETAK_GAME = [
   ['pilah', '#4d7c0f', 'Masukkan ke kelompoknya'],
   ['kebun', '#166534', 'Pilih tanaman, rawat tiap hari'],
   ['pertahanan', '#1d4ed8', 'Lawan kuman, level demi level'],
-  ['ikan', '#0369a1', 'Makan yang kecil, hindari yang besar']
+  ['ikan', '#0369a1', 'Makan yang kecil, hindari yang besar'],
+  ['patogen', '#6d28d9', 'Main bersama teman, temukan penyamar']
 ];
-const BERKAS_GRAFIS = 'grafis.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_GRAFIS = 'grafis.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function sGame(){
   await Promise.all([muatGame_(), muatSkrip_(BERKAS_GRAFIS, 'Game belum bisa dimuat.')]);
   S.game = null;
@@ -11627,11 +11651,12 @@ async function sGame(){
       <p class="small muted">Belajar sambil bermain. Skor tidak masuk nilai.</p>
       <label for="gTopik" style="margin-top:0">Topik</label>
       <select id="gTopik" onchange="S.topikGame=this.value">${daftar.map(t => `<option value="${t[0]}" ${t[0] === topik ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select>
-      <div class="small muted" style="margin-top:6px">Teka-teki silang, Lari Sel, Tebak Kata, Kartu Memori, dan Benar atau Salah punya pilihan materi sendiri. Labirin Sel, Pasang Organ, Rantai Makanan, Pilah Makhluk Hidup, dan Ikan Lapar memakai isi sendiri. Kebun Mini memakai soal campuran.</div></div>
+      <div class="small muted" style="margin-top:6px">Teka-teki silang, Lari Sel, Tebak Kata, Kartu Memori, dan Benar atau Salah punya pilihan materi sendiri. Labirin Sel, Pasang Organ, Rantai Makanan, Pilah Makhluk Hidup, dan Ikan Lapar memakai isi sendiri. Di Detektif Patogen, topiknya dipilih pembuat ruang. Kebun Mini memakai soal campuran.</div></div>
     <div class="grid-game">${PETAK_GAME.map(([id, warna, ket]) => `<button class="petak" onclick="act.mainGame('${id}')"><span class="g-gambar" style="background:linear-gradient(160deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),${warna}">${sampul_(id)}</span>
       <span class="g-isi"><b>${NAMA_GAME[id]}</b><small>${ket}</small>${st[id] && st[id].kali ? `<small>${gambarBintang_(bintang_(id, st[id].terbaik))} ${st[id].terbaik}</small>` : '<small class="muted">Belum dimainkan</small>'}</span></button>`).join('')}</div>
     <div class="card" style="margin-top:14px"><div class="item-head"><h2>Papan skor kelas</h2>${d.gagal || !d.papan ? '' : pilihPapan_(S.papanS || '', "S.papanS=this.value;$('#papanIsi').innerHTML=isiPapan_(S.dgame,this.value,S.user.id,10)")}</div>
       ${d.gagal ? '<p class="small muted" style="margin:0">Papan skor belum bisa dimuat. Game tetap bisa dimainkan.</p>' : !d.papan ? '<p class="small muted" style="margin:0">Papan skor sedang dimatikan guru.</p>' : `<div id="papanIsi">${isiPapan_(d, S.papanS || '', S.user.id, 10)}</div>`}</div>`;
+  if (S.bukaPato) { S.bukaPato = false; act.mainGame('patogen'); }
 }
 function papanKetik_(aksi, status, hapus){
   status = status || {};
@@ -12157,7 +12182,7 @@ function lukaLari_(teks){
 const aksiGame = {
   mainGame(id){
     setCrumb('Game'); jejak_('game/'); S.game = null; bukaPanggung_(id); window.scrollTo(0, 0);
-    ({ tts: pilihTTS, lari: pilihLari, kata: pilihTebak, organ: pilihOrgan, ekosistem: pilihRantai, memori: pilihMemori, kilat: pilihKilat, pilah: mulaiPilah, kebun: mulaiKebun, pertahanan: bukaImun, labirin: mulaiLabirin, ikan: bukaIkan })[id]();
+    ({ tts: pilihTTS, lari: pilihLari, kata: pilihTebak, organ: pilihOrgan, ekosistem: pilihRantai, memori: pilihMemori, kilat: pilihKilat, pilah: mulaiPilah, kebun: mulaiKebun, pertahanan: bukaImun, labirin: mulaiLabirin, ikan: bukaIkan, patogen: bukaPatogen })[id]();
   },
   ttsBaru: () => jalan(async () => {
     if (!await tanya('Buat teka-teki baru? Isian yang sekarang akan hilang.')) return;
@@ -12965,6 +12990,35 @@ async function bukaIkan(){
   pilihIkan();
 }
 
+/* ---------- Detektif Patogen: main bersama dengan kode ruang ---------- */
+/* Permainannya ada di patogen.js, latihan dengan robot di patogen-robot.js, soalnya di patogen-soal.js dan imun-soal.js. */
+const BERKAS_PATOGEN = ['imun-soal.js?v=1', 'patogen-soal.js?v=1', 'patogen.js?v=1', 'patogen-robot.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+async function bukaPatogen(){
+  S.game = null;
+  const tunggu = BERKAS_PATOGEN.map(b => muatSkrip_(b, 'Detektif Patogen belum bisa dimuat.')).filter(Boolean);
+  if (tunggu.length) {
+    main.innerHTML = MUAT_;
+    const langkah = LANGKAH;
+    try { await Promise.all(tunggu); } catch (e) {
+      if (langkah === LANGKAH) main.innerHTML = `<div class="g-tebak">${kepalaGame_('Detektif Patogen', '', '#6d28d9')}<div class="card"><p>${esc(e.message)} Periksa koneksi internet, lalu coba lagi.</p><button class="btn" onclick="act.mainGame('patogen')">Coba lagi</button></div></div>`;
+      return;
+    }
+    if (langkah !== LANGKAH) return; // siswa sudah pindah halaman
+  }
+  pilihPato();
+}
+/** Undangan berupa alamat berakhiran #patogen=KODE. Kodenya disimpan sampai siswa selesai masuk, lalu gamenya dibuka dengan kode terisi. */
+function bacaUndangan_(){
+  const m = location.hash.match(/^#patogen=([a-z0-9]{5})$/i); if (!m) return;
+  S.undangPato = m[1].toUpperCase(); history.replaceState(history.state, '', location.pathname + location.search);
+  if (S.user && S.tab) undanganPato_();
+}
+function undanganPato_(){
+  if (!S.undangPato || !S.user || S.user.role !== 'siswa' || S.user.wajibGanti || $('#kuisIsi') || adaUbah_()) return;
+  S.bukaPato = true; go('game', true); // sGame membukakan gamenya setelah daftarnya siap
+}
+window.addEventListener('hashchange', bacaUndangan_);
+
 /* ---------- Kendali game bagian 2 ---------- */
 Object.assign(aksiGame, {
   organPilih(n){ const G = S.game; bunyi('ambil'); G.pilih = G.pilih === n ? '' : n; renderOrgan(); },
@@ -13098,8 +13152,8 @@ Object.assign(aksiGame, {
 });
 
 /* ---------- Papan skor kelas ---------- */
-const NAMA_GAME = { tts: 'Teka-teki silang', lari: 'Lari Sel', kata: 'Tebak Kata', organ: 'Pasang Organ', ekosistem: 'Rantai Makanan', memori: 'Kartu Memori', kilat: 'Benar atau Salah', pilah: 'Pilah Makhluk Hidup', kebun: 'Kebun Mini', pertahanan: 'Pertahanan Tubuh', labirin: 'Labirin Sel', ikan: 'Ikan Lapar' };
-const BINTANG = { tts: [50, 75, 95], lari: [150, 350, 700], kata: [50, 300, 1000], organ: [300, 8000, 30000], ekosistem: [60, 500, 2000], memori: [40, 65, 85], kilat: [60, 140, 220], pilah: [100, 220, 400], kebun: [3, 10, 25], pertahanan: [300, 1500, 3500], labirin: [150, 400, 800], ikan: [200, 4000, 20000] };
+const NAMA_GAME = { tts: 'Teka-teki silang', lari: 'Lari Sel', kata: 'Tebak Kata', organ: 'Pasang Organ', ekosistem: 'Rantai Makanan', memori: 'Kartu Memori', kilat: 'Benar atau Salah', pilah: 'Pilah Makhluk Hidup', kebun: 'Kebun Mini', pertahanan: 'Pertahanan Tubuh', labirin: 'Labirin Sel', ikan: 'Ikan Lapar', patogen: 'Detektif Patogen' };
+const BINTANG = { tts: [50, 75, 95], lari: [150, 350, 700], kata: [50, 300, 1000], organ: [300, 8000, 30000], ekosistem: [60, 500, 2000], memori: [40, 65, 85], kilat: [60, 140, 220], pilah: [100, 220, 400], kebun: [3, 10, 25], pertahanan: [300, 1500, 3500], labirin: [150, 400, 800], ikan: [200, 4000, 20000], patogen: [60, 500, 2000] };
 const bintang_ = (g, skor) => BINTANG[g].filter(b => skor >= b).length;
 const jumlahBintang_ = skor => Object.keys(skor || {}).reduce((a, g) => a + (BINTANG[g] ? bintang_(g, skor[g].terbaik) : 0), 0);
 const jumlahMain_ = skor => Object.keys(skor || {}).reduce((a, g) => a + (NAMA_GAME[g] ? skor[g].kali : 0), 0); // nilai Lab Virtual (pk…) tidak dihitung
@@ -13149,6 +13203,7 @@ async function gGame(idK){
     <div class="card"><div class="item-head"><h2>Papan skor</h2>${pilihPapan_(S.papanG || '', "S.papanG=this.value;$('#papanIsi').innerHTML=isiPapan_(S.dgameG,this.value,'',99)")}</div>
       <label style="display:flex;gap:10px;align-items:center;margin:0 0 6px;color:var(--ink);font-weight:500"><input type="checkbox" ${d.papan ? 'checked' : ''} onchange="act.aturPapan(this)"> Tampilkan papan skor ke siswa kelas ini</label>
       <div id="papanIsi">${isiPapan_(d, S.papanG || '', '', 99)}</div></div>
+    ${DEMO ? '' : `<div class="card" id="patoGuru"><h2>Diskusi Detektif Patogen</h2><p class="small muted">Siswa bermain bersama dengan kode ruang dan berdiskusi lewat tulisan. Isi diskusi 7 hari terakhir bisa dibaca di sini.</p><div id="patoIsi"><button class="btn sec" onclick="act.patoGuru()">Lihat diskusi</button></div></div>`}
     <div class="card"><h2>Siapa yang aktif bermain</h2>
       <p class="small muted">${main_.length} dari ${d.siswa.length} siswa sudah bermain.</p>
       ${main_.length ? `<div class="tbl-wrap" style="margin:0"><table><thead><tr><th class="nama">Nama</th><th>Bintang</th><th>Main</th><th>Game</th><th>Terakhir</th></tr></thead><tbody>${main_.slice().sort((a, b) => jumlahMain_(b.skor) - jumlahMain_(a.skor)).map(s => `<tr><td class="nama">${esc(s.nama)}</td><td>${jumlahBintang_(s.skor)}</td><td>${jumlahMain_(s.skor)}×</td><td>${gameSaja(s).length}</td><td>${tglPendek(akhir(s).slice(0, 10))}</td></tr>`).join('')}</tbody></table></div>` : ''}
@@ -13161,6 +13216,12 @@ Object.assign(aksiGame, {
     if (!soal.length && !await tanya('Kosongkan semua soal game di kelas yang dipilih?')) return;
     const n = await call('simpanSoalGame', S.user.token, kelas, soal);
     toast(n + ' soal tersimpan' + (kelas.length > 1 ? ' di ' + kelas.length + ' kelas' : '')); gGame();
+  }),
+  patoGuru: () => jalan(async () => {
+    let l; try { l = await call('patoGuru', S.user.token); } catch (e) { if (!tanpaFungsi_(e)) throw e; $('#patoIsi').innerHTML = '<p class="small muted" style="margin:0">Belum aktif. Jalankan dulu file detektif-patogen.sql di Supabase.</p>'; return; }
+    if (!$('#patoIsi')) return;
+    $('#patoIsi').innerHTML = l.length ? l.map(r => `<details class="pt-arsip"><summary><b>${tgl(r.waktu)}</b> <span class="small muted">${r.pemain.length} pemain, ${r.chat.length} pesan</span></summary><p class="small muted">${r.pemain.map(esc).join(', ')}</p>
+      ${r.chat.map((c, i) => `${!i || r.chat[i - 1].ke !== c.ke || r.chat[i - 1].ronde !== c.ronde ? `<h3>Permainan ${c.ke}, ronde ${c.ronde}</h3>` : ''}<div class="small"><b>${esc(c.nama)}:</b> ${esc(c.isi)}</div>`).join('') || '<p class="small muted">Belum ada pesan.</p>'}</details>`).join('') : '<p class="small muted" style="margin:0">Belum ada yang bermain dalam 7 hari terakhir.</p>';
   }),
   aturPapan: inp => jalan(async () => {
     try { await call('aturPapanSkor', S.user.token, S.gameKelas, inp.checked); toast(inp.checked ? 'Papan skor ditampilkan ke siswa' : 'Papan skor disembunyikan dari siswa'); }
@@ -15149,6 +15210,7 @@ terapkanTampilan();
 if (window.matchMedia) matchMedia('(prefers-color-scheme: dark)').addEventListener('change', terapkanTampilan);
 daftarSW_();
 muatSkrip_(BERKAS_SUARA).catch(() => {}); // tanpa berkas ini aplikasi tetap jalan, hanya tidak bersuara
+bacaUndangan_();
 const sesiLama = !DEMO && load('tugas_sesi');
 if (sesiLama && sesiLama.token) {
   masuk(sesiLama);
