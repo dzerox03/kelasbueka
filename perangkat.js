@@ -3,6 +3,7 @@
    Setiap berkas ini berubah, naikkan nomor ?v= di BERKAS_PERANGKAT (index.html) dan di sw.js.
    Bentuk data (satu baris = satu dokumen, { id, jenis, data }):
    - program: { mapel, tingkat, tahun, jp, menit, cp, model, penilaian, sumber, ttd, minggu: { senin: keterangan }, bab: [{ sem, judul, tujuan, materi, jp, model }] }
+   - kalender: satu untuk tiap tahun ajaran, lihat bagian Kalender akademik
    - modul dan lkpd: isian guru; ubah = bagian yang disunting guru sehingga tidak lagi mengikuti susunan otomatis. */
 
 document.head.insertAdjacentHTML('beforeend', `<style id="gaya-perangkat">
@@ -26,6 +27,17 @@ document.head.insertAdjacentHTML('beforeend', `<style id="gaya-perangkat">
 .pa-kertas .rapat td{padding:3px 1px;font-size:12px}
 .pa-item .badges{margin-bottom:12px}
 @media(max-width:700px){.pa-kertas{zoom:.62}}
+.pa-kal{display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,300px),1fr));align-items:start}
+.pa-kal .card{margin:0}
+.pa-tgl{display:grid;grid-template-columns:repeat(7,1fr);gap:3px;text-align:center;margin-bottom:8px}
+.pa-tgl b{font-size:12px;color:var(--muted)}
+.pa-tgl button{font:inherit;font-size:14px;min-height:40px;padding:0;border:0;border-radius:8px;background:none;color:var(--ink);cursor:pointer}
+.pa-tgl .warna{color:#1d1d1d}
+.pa-tgl .mg{color:var(--muted)}
+.pa-tgl .kini{outline:2px solid var(--ink);outline-offset:-2px;font-weight:700}
+.pa-warna{display:grid;gap:6px;font-size:13px}
+.pa-warna span{display:flex;gap:8px;align-items:center}
+.pa-warna i{width:18px;height:18px;border-radius:5px;flex:none}
 .pa-garis i{display:block;height:28px;border-bottom:1px solid #777}
 .pa-kertas .pa-garis{margin-bottom:12px}
 </style>`);
@@ -155,25 +167,74 @@ function paMinggu_(tahun, sem){
   }
   return hasil;
 }
-/** Minggu tidak efektif bawaan. Untuk 2026/2027 hasilnya sama dengan Kepdirjen Pendis Nomor 4860 Tahun 2026; tahun lain berupa perkiraan dengan pola yang sama. */
-function paKaldik_(tahun){
-  const h = {}, y = +tahun;
+/* ---------- Kalender akademik ----------
+   data = { judul, tahun, acara: [{ mulai, selesai, nama, jenis }], ttd }. Libur nasional tidak disimpan, selalu dibaca dari libur_(). */
+const PA_ACARA = { libur: ['Libur', 'F4B6B6'], asesmen: ['Asesmen, tidak ada pelajaran', 'B9D3F0'], khusus: ['Kegiatan tanpa pelajaran', 'FFE08A'], info: ['Kegiatan, pelajaran tetap berjalan', 'C5E3B5'] };
+/** Tanggal dari Kepdirjen Pendis Nomor 4860 Tahun 2026. Dua butir bertanda * mengisi sela jadwal itu dan tidak tertulis di dalamnya. Tambahkan tahun berikutnya setelah keputusannya terbit. */
+const PA_KALDIK = { 2026: [
+  ['2026-07-01', '2026-07-11', 'Libur akhir tahun ajaran', 'libur'], // *
+  ['2026-07-13', '2026-07-13', 'Awal masuk tahun ajaran', 'info'], ['2026-07-13', '2026-07-18', 'Pengenalan lingkungan madrasah', 'khusus'],
+  ['2026-11-23', '2026-12-05', 'Asesmen sumatif akhir semester ganjil', 'asesmen'],
+  ['2026-12-07', '2026-12-17', 'Remedial dan pengolahan nilai', 'khusus'], // *
+  ['2026-12-18', '2026-12-19', 'Pembagian rapor semester ganjil', 'khusus'], ['2026-12-21', '2027-01-02', 'Libur semester ganjil', 'libur'],
+  ['2027-01-03', '2027-01-03', 'Hari Amal Bakti Kementerian Agama', 'info'], ['2027-01-04', '2027-01-04', 'Awal masuk semester genap', 'info'],
+  ['2027-03-06', '2027-03-13', 'Libur sekitar Idulfitri', 'libur'], ['2027-03-29', '2027-05-15', 'Rentang ujian madrasah', 'info'],
+  ['2027-05-24', '2027-06-05', 'Asesmen sumatif akhir semester genap', 'asesmen'],
+  ['2027-06-07', '2027-06-17', 'Remedial dan pengolahan nilai', 'khusus'], // *
+  ['2027-06-18', '2027-06-19', 'Pembagian rapor semester genap', 'khusus'], ['2027-06-21', '2027-07-10', 'Libur akhir tahun ajaran', 'libur']] };
+/** Kegiatan bawaan satu tahun ajaran: jadwal resmi bila ada, selain itu perkiraan dengan pola yang sama. */
+function paAcaraBawaan_(tahun){
+  const y = +tahun, buat = a => ({ mulai: a[0], selesai: a[1], nama: a[2], jenis: a[3] });
+  if (PA_KALDIK[y]) return PA_KALDIK[y].map(buat);
+  const h = [];
   [1, 2].forEach(sem => {
-    const mg = paMinggu_(tahun, sem), batas = sem === 1 ? y + '-12-20' : (y + 1) + '-06-20';
-    if (sem === 1) { h[mg[0].senin] = 'Libur akhir tahun ajaran'; h[mg[1].senin] = 'Masa pengenalan madrasah'; }
-    const akhir = mg.findIndex(m => m.senin >= batas);
-    mg.forEach((m, i) => {
-      if (i >= akhir) h[m.senin] = sem === 1 ? 'Libur semester' : 'Libur akhir tahun ajaran';
-      else if (i === akhir - 1) h[m.senin] = 'Pembagian rapor';
-      else if (i === akhir - 2) h[m.senin] = 'Remedial dan pengolahan nilai';
-      else if (i >= akhir - 4) h[m.senin] = 'Asesmen akhir semester';
-      else {
-        const libur = [0, 1, 2, 3, 4, 5].map(n => libur_(paGeser_(m.senin, n))).filter(Boolean);
-        if (libur.length >= 3 && libur.some(x => /idulfitri/i.test(x))) h[m.senin] = 'Libur Idulfitri';
-      }
-    });
+    const mg = paMinggu_(tahun, sem), nama = PA_SEM[sem].toLowerCase(), akhir = mg.findIndex(m => m.senin >= (sem === 1 ? y + '-12-20' : (y + 1) + '-06-20'));
+    if (sem === 1) h.push([y + '-07-01', mg[0].sabtu, 'Libur akhir tahun ajaran', 'libur'], [mg[1].senin, mg[1].sabtu, 'Pengenalan lingkungan madrasah', 'khusus']);
+    mg.slice(0, akhir - 4).forEach(m => { const l = [0, 1, 2, 3, 4, 5].map(n => libur_(paGeser_(m.senin, n))).filter(Boolean); if (l.length >= 3 && l.some(x => /idulfitri/i.test(x))) h.push([m.senin, m.sabtu, 'Libur sekitar Idulfitri', 'libur']); });
+    h.push([mg[akhir - 4].senin, mg[akhir - 3].sabtu, `Asesmen sumatif akhir semester ${nama}`, 'asesmen'], [mg[akhir - 2].senin, mg[akhir - 2].sabtu, 'Remedial dan pengolahan nilai', 'khusus'],
+      [mg[akhir - 1].senin, mg[akhir - 1].sabtu, `Pembagian rapor semester ${nama}`, 'khusus'], [mg[akhir].senin, sem === 1 ? mg[mg.length - 1].sabtu : (y + 1) + '-06-30', sem === 1 ? 'Libur semester ganjil' : 'Libur akhir tahun ajaran', 'libur']);
   });
+  return h.map(buat);
+}
+/** Kalender yang disimpan guru untuk satu tahun ajaran; { id, data } (id kosong = masih bawaan). */
+function paKalender_(tahun){
+  const x = S.pa.list.find(k => k.jenis === 'kalender' && +k.data.tahun === +tahun);
+  return x || { id: '', jenis: 'kalender', data: { judul: 'Kalender akademik ' + paTahun_(tahun), tahun: String(tahun), acara: paAcaraBawaan_(tahun), ttd: '' } };
+}
+/** Isi satu tanggal: { libur (nasional), acara: [kegiatan], jenis (yang diwarnai), tutup } */
+function paHari_(kal, tgl){
+  const libur = libur_(tgl), acara = kal.acara.filter(a => a.mulai <= tgl && tgl <= a.selesai), jenis = libur ? 'libur' : ['libur', 'asesmen', 'khusus', 'info'].find(j => acara.some(a => a.jenis === j)) || '';
+  return { libur: libur, acara: acara, jenis: jenis, tutup: !!jenis && jenis !== 'info' };
+}
+/** Minggu tidak efektif { senin: keterangan }: lebih dari separuh hari Senin sampai Sabtu tanpa pelajaran. */
+function paKaldik_(tahun){
+  const kal = paKalender_(tahun).data, h = {};
+  [1, 2].forEach(sem => paMinggu_(tahun, sem).forEach(m => {
+    const hari = [0, 1, 2, 3, 4, 5].map(n => paHari_(kal, paGeser_(m.senin, n))).filter(x => x.tutup), hitung = {};
+    if (hari.length < 4) return;
+    hari.forEach(x => { const a = x.acara.find(q => q.jenis !== 'info'), nama = a ? a.nama : 'Libur nasional'; hitung[nama] = (hitung[nama] || 0) + 1; });
+    h[m.senin] = Object.keys(hitung).sort((a, b) => hitung[b] - hitung[a])[0];
+  }));
   return h;
+}
+/** Benar bila minggu tidak efektif di program berbeda dari kalender akademik. */
+const paBeda_ = p => Object.keys(p.minggu).sort().join() !== Object.keys(paKaldik_(p.tahun)).sort().join();
+const paRentang_ = a => { const f = t => tglPendekPa_(t); return a.mulai === a.selesai ? f(a.mulai) : a.mulai.slice(0, 7) === a.selesai.slice(0, 7) ? `${+a.mulai.slice(8)} sampai ${f(a.selesai)}` : `${f(a.mulai)} sampai ${f(a.selesai)}`; };
+const paBulanSem_ = (tahun, sem) => Array.from({ length: 6 }, (_, i) => sem === 1 ? `${tahun}-${pad(7 + i)}` : `${+tahun + 1}-${pad(1 + i)}`);
+/** Tanggal satu bulan dalam baris Senin sampai Minggu; '' = kotak kosong. */
+function paKotak_(bulan){
+  const [y, m] = bulan.split('-').map(Number), n = new Date(y, m, 0).getDate(), awal = (new Date(y, m - 1, 1).getDay() + 6) % 7, a = Array(awal).fill('').concat(Array.from({ length: n }, (_, i) => bulan + '-' + pad(i + 1)));
+  while (a.length % 7) a.push('');
+  return Array.from({ length: a.length / 7 }, (_, i) => a.slice(i * 7, i * 7 + 7));
+}
+/** Kegiatan dan libur nasional antara dua tanggal, berurutan. asal = nomor di kal.acara, kosong untuk libur nasional. */
+function paAcara_(kal, dari, sampai){
+  const h = kal.acara.map((a, i) => Object.assign({ asal: i }, a)).filter(a => a.selesai >= dari && a.mulai <= sampai);
+  for (let t = dari; t <= sampai; t = paGeser_(t, 1)) {
+    const nama = libur_(t), kemarin = h[h.length - 1]; if (!nama) continue;
+    if (kemarin && kemarin.asal === undefined && kemarin.nama === nama && kemarin.selesai === paGeser_(t, -1)) kemarin.selesai = t; else h.push({ mulai: t, selesai: t, nama: nama, jenis: 'libur' });
+  }
+  return h.sort((a, b) => a.mulai < b.mulai ? -1 : a.mulai > b.mulai ? 1 : 0);
 }
 /** Ringkasan satu semester: { minggu, efektif: [minggu], jp (jam efektif), bab, terpakai, sisa } */
 function paHitung_(p, sem){
@@ -339,8 +400,25 @@ function paDokLkpd_(d){
     ['tabel', [4819, 4819], [paKepala_(['Nilai', 'Catatan guru']), ['\n\n', '']]], ['ttd', d.ttd]);
   return [{ isi: isi }];
 }
+function paDokKalender_(d){
+  const hari = ['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'], sela = { t: '', sela: 1 }, tengah = (t, o) => Object.assign({ t: t, rata: 'center' }, o), lebar = [0, 1, 2].flatMap(i => Array(7).fill(640).concat(i < 2 ? [565] : []));
+  return [1, 2].map(s => {
+    const bulan = paBulanSem_(d.tahun, s), minggu = paMinggu_(d.tahun, s), tutup = paKaldik_(d.tahun), acara = paAcara_(d, bulan[0] + '-01', akhirBulan_(bulan[5])).reduce((h, a) => {
+      // libur nasional yang berurutan digabung menjadi satu baris
+      const k = h.filter(x => x.asal === undefined).pop();
+      if (a.asal === undefined && k && k.selesai === paGeser_(a.mulai, -1)) { k.selesai = a.selesai; if (!k.nama.includes(a.nama)) k.nama += ', ' + a.nama; } else h.push(a);
+      return h;
+    }, []), gabung = f => [0, 1, 2].flatMap(i => f(i).concat(i < 2 ? [sela] : []));
+    const blok = tiga => { const k = tiga.map(paKotak_), n = Math.max(...k.map(x => x.length));
+      return ['tabel', lebar, [gabung(i => [tengah(paNamaBulan_(tiga[i]), { n: 7, tebal: 1, warna: 'E2EFDA' })]), gabung(() => hari.map(h => tengah(h, { tebal: 1 })))].concat(Array.from({ length: n }, (_, b) => gabung(i => (k[i][b] || Array(7).fill('')).map((t, h) => {
+        if (!t) return ''; const x = paHari_(d, t); return tengah(+t.slice(8), { warna: x.jenis ? PA_ACARA[x.jenis][1] : h === 6 ? 'EDEDED' : '' }); })))), { rapat: 1 }]; };
+    return { mendatar: true, isi: [['judul', 'KALENDER AKADEMIK', `SEMESTER ${PA_SEM[s].toUpperCase()} TAHUN AJARAN ${paTahun_(d.tahun)}`], ['ident', [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Minggu efektif', `${minggu.filter(m => !tutup[m.senin]).length} dari ${minggu.length} minggu`]]],
+      blok(bulan.slice(0, 3)), blok(bulan.slice(3)), ['tabel', [2914, 2914, 2914, 2914, 2914], [Object.values(PA_ACARA).map(a => tengah(a[0], { warna: a[1] })).concat([tengah('Minggu', { warna: 'EDEDED' })])], { rapat: 1 }],
+      ['tabel', [700, 4600, 5470, 3800], [paKepala_(['No', 'Tanggal', 'Kegiatan', 'Keterangan'])].concat(acara.map((a, i) => [tengah(i + 1), paRentang_(a), a.nama, a.asal === undefined ? 'Libur nasional atau cuti bersama' : PA_ACARA[a.jenis][0]])), { kepala: 1, rapat: 1 }], ['ttd', d.ttd]] };
+  });
+}
 const PA_DOK = { efektif: ['Jam mengajar efektif', paDokEfektif_, 'Jam Efektif'], prota: ['Program tahunan (Prota)', paDokProta_, 'Prota'], promes: ['Program semester (Promes)', paDokPromes_, 'Promes'], silabus: ['Silabus', paDokSilabus_, 'Silabus'],
-  modul: ['Modul ajar', paDokModul_, 'Modul Ajar'], lkpd: ['LKPD', paDokLkpd_, 'LKPD'] };
+  kalender: ['Kalender akademik', paDokKalender_, 'Kalender Akademik'], modul: ['Modul ajar', paDokModul_, 'Modul Ajar'], lkpd: ['LKPD', paDokLkpd_, 'LKPD'] };
 
 /* ---------- Blok menjadi Word ---------- */
 const paSel_ = s => s && typeof s === 'object' ? s : { t: s };
@@ -352,7 +430,7 @@ function paTabelWord_(lebar, baris, o = {}){
     baris.map((b, i) => { let k = 0; const kepala = i < (o.kepala || 0);
       return `<w:tr><w:trPr><w:cantSplit/>${kepala ? '<w:tblHeader/>' : ''}</w:trPr>${b.map(x => {
         const s = paSel_(x), n = s.n || 1, w = lebar.slice(k, k + n).reduce((a, c) => a + c); k += n;
-        return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${n > 1 ? `<w:gridSpan w:val="${n}"/>` : ''}${s.v ? `<w:vMerge${s.v === 1 ? ' w:val="restart"' : ''}/>` : ''}${s.warna ? `<w:shd w:val="clear" w:color="auto" w:fill="${s.warna}"/>` : ''}${kepala ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>` +
+        return `<w:tc><w:tcPr><w:tcW w:w="${w}" w:type="dxa"/>${n > 1 ? `<w:gridSpan w:val="${n}"/>` : ''}${s.v ? `<w:vMerge${s.v === 1 ? ' w:val="restart"' : ''}/>` : ''}${s.sela ? '<w:tcBorders><w:top w:val="nil"/><w:bottom w:val="nil"/></w:tcBorders>' : ''}${s.warna ? `<w:shd w:val="clear" w:color="auto" w:fill="${s.warna}"/>` : ''}${kepala ? '<w:vAlign w:val="center"/>' : ''}</w:tcPr>` +
           (s.daftar ? paDaftar_(s.daftar) : pWord_(s.t, { tebal: s.tebal, rata: s.rata, ukuran: o.rapat ? 17 : 0 })) + '</w:tc>';
       }).join('')}</w:tr>`; }).join('') + '</w:tbl>';
 }
@@ -380,7 +458,7 @@ function paHtml_(bagian, dok){
     tabel: () => `<table class="${z && z.rapat ? 'rapat' : ''}"><colgroup>${x.map(w => `<col style="width:${(w / x.reduce((a, c) => a + c) * 100).toFixed(2)}%">`).join('')}</colgroup>${y.map((r, i) => { let k = 0; return `<tr>${r.map(q => {
       const s = paSel_(q), kol = k; k += s.n || 1; if (s.v === 2) return '';
       let turun = 1; if (s.v === 1) while (y[i + turun] && paSel_(y[i + turun][kol]).v === 2) turun++;
-      return `<td ${s.n > 1 ? `colspan="${s.n}"` : ''} ${turun > 1 ? `rowspan="${turun}"` : ''} style="${s.warna ? `background:#${s.warna};` : ''}${s.rata ? `text-align:${s.rata};` : ''}${s.tebal ? 'font-weight:700' : ''}">${s.daftar ? daftar(s.daftar) : esc(s.t)}</td>`; }).join('')}</tr>`; }).join('')}</table>`,
+      return `<td ${s.n > 1 ? `colspan="${s.n}"` : ''} ${turun > 1 ? `rowspan="${turun}"` : ''} style="${s.sela ? 'border-top:0;border-bottom:0;' : ''}${s.warna ? `background:#${s.warna};` : ''}${s.rata ? `text-align:${s.rata};` : ''}${s.tebal ? 'font-weight:700' : ''}">${s.daftar ? daftar(s.daftar) : esc(s.t)}</td>`; }).join('')}</tr>`; }).join('')}</table>`,
     garis: () => `<div class="pa-garis">${'<i></i>'.repeat(x)}</div>`, kotak: () => `<div style="border:1px solid #777;height:${x * 28}px;margin-bottom:12px"></div>`,
     ttd: () => `<table class="polos" style="margin-top:20px"><tr>${[['Mengetahui,', jabatanKepala_(), dok.kepala, dok.nipKepala], [paTempat_(dok, x), 'Guru Mata Pelajaran', S.user.nama, dok.nip]].map(t => `<td>${esc(t[0])}\n${esc(t[1])}\n\n\n\n<b>${esc(t[2] || '........................................')}</b>\nNIP. ${esc(t[3] || '........................................')}</td>`).join('')}</tr></table>`
   })[jenis]()).join('')}</div>`).join('');
@@ -398,18 +476,38 @@ async function paMuat_(){
     const x = lokal[0], id = await call('simpanAjar', S.user.token, { jenis: x.jenis, data: x.data });
     list.unshift({ id: id, jenis: x.jenis, data: x.data }); lokal.shift(); store(paKunci_(), lokal.length ? lokal : undefined);
   }
+  // kalender yang disimpan sebelum kalender-akademik.sql dijalankan
+  const kal = load(paKunci_() + '_kal') || [], sisa = [];
+  for (const x of kal) {
+    if (list.some(k => k.jenis === 'kalender' && k.data.tahun === x.data.tahun)) continue; // yang di akun menang
+    try { x.id = await call('simpanAjar', S.user.token, { jenis: x.jenis, data: x.data }); } catch(e){ sisa.push(x); }
+    list.unshift(x);
+  }
+  if (kal.length) store(paKunci_() + '_kal', sisa.length ? sisa : undefined);
   return { list: list, lokal: false };
 }
 async function paSimpan_(x){
   if (S.pa.lokal) x.id = x.id || 'l' + Date.now();
+  else if (x.jenis === 'kalender') {
+    const lokal = String(x.id).startsWith('l');
+    try { x.id = await call('simpanAjar', S.user.token, { id: lokal ? '' : x.id || '', jenis: x.jenis, data: x.data }); }
+    catch(e){ if (!/data tidak valid/i.test(e.message)) throw e; x.id = lokal ? x.id : 'l' + Date.now(); }
+  }
   else x.id = await call('simpanAjar', S.user.token, { id: x.id || '', jenis: x.jenis, data: x.data });
   S.pa.list = [x].concat(S.pa.list.filter(y => y.id !== x.id));
-  if (S.pa.lokal) store(paKunci_(), S.pa.list);
+  if (S.pa.lokal) store(paKunci_(), S.pa.list); else if (x.jenis === 'kalender') paKalLokal_();
   S.paUbah = false;
+}
+const paKalLokal_ = () => { const a = S.pa.list.filter(k => k.jenis === 'kalender' && String(k.id).startsWith('l')); store(paKunci_() + '_kal', a.length ? a : undefined); };
+async function paHapus_(id){
+  const lokal = S.pa.lokal || String(id).startsWith('l');
+  if (!lokal) await call('hapusAjar', S.user.token, id);
+  S.pa.list = S.pa.list.filter(y => y.id !== id);
+  if (S.pa.lokal) store(paKunci_(), S.pa.list); else if (lokal) paKalLokal_();
 }
 
 /* ================= Halaman ================= */
-const PA_TAB = [['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD']];
+const PA_TAB = [['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik']];
 async function tampilPerangkat_(){
   const [g, pa] = await Promise.all([call('guruData', S.user.token), paMuat_()]);
   S.g = g; S.pa = Object.assign(S.pa || { tab: 'program' }, pa); S.paEdit = null; S.paUbah = false;
@@ -417,11 +515,13 @@ async function tampilPerangkat_(){
 }
 const paNama_ = x => x.jenis === 'program' ? `${x.data.mapel} kelas ${x.data.tingkat}` : x.data.judul;
 function paGambar_(){
-  const t = S.pa.tab, list = S.pa.list.filter(x => x.jenis === t), KET = {
+  const t = S.pa.tab, list = S.pa.list.filter(x => x.jenis === t), chip = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>`;
+  if (t === 'kalender') { main.innerHTML = chip + paGambarKalender_(); return; }
+  const KET = {
     program: ['Program tahunan, semester, jam efektif, dan silabus', 'Isi daftar bab sekali untuk tiap tingkat kelas. Keempat dokumen langsung tersusun dan bisa diunduh.', 'Buat program baru'],
     modul: ['Modul ajar', 'Isi judul, tujuan, materi, metode, media, dan model. Langkah pembelajaran dan asesmennya disusun otomatis, dan masih bisa Anda ubah.', 'Buat modul ajar'],
     lkpd: ['Lembar kerja peserta didik', 'Isi judul, tujuan, materi, metode, media, dan model. Kegiatan dan tempat jawabannya disusun otomatis, dan masih bisa Anda ubah.', 'Buat LKPD'] }[t];
-  main.innerHTML = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>
+  main.innerHTML = `${chip}
     <div class="card"><h2>${KET[0]}</h2><p class="muted small">${KET[1]}</p>
       ${S.pa.lokal ? '<p class="small" style="color:var(--warn)">Dokumen baru tersimpan di perangkat ini saja, karena database belum diperbarui.</p>' : ''}
       <div class="row"><button class="btn" onclick="aksiPa.edit('')">+ ${KET[2]}</button><button class="btn sec" onclick="aksiPa.ttd()">NIP dan tanda tangan</button></div></div>
@@ -435,6 +535,22 @@ function paGambar_(){
         <div class="row"><button class="btn sm" onclick="aksiPa.unduh('${x.id}')">Unduh Word</button><button class="btn sec sm" onclick="aksiPa.lihat('${x.id}')">Lihat</button><button class="btn sec sm" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
           ${t === 'modul' ? `<button class="btn sec sm" onclick="aksiPa.lkpdDari('${x.id}')">Buat LKPD</button>` : ''}<button class="btn sec sm" onclick="aksiPa.salin('${x.id}')">Salin</button><button class="btn danger sm" onclick="aksiPa.hapus('${x.id}')">Hapus</button></div></div>`; }).join('')
       || `<p class="muted">Belum ada ${t === 'program' ? 'program' : t === 'modul' ? 'modul ajar' : 'LKPD'}.</p>`}`;
+}
+/* ---------- Kalender akademik ---------- */
+function paGambarKalender_(){
+  const t = S.pa, y = +semesterKini_().slice(0, 4); t.kalTahun = t.kalTahun || y; t.kalSem = t.kalSem || +semesterKini_().slice(5);
+  const x = paKalender_(t.kalTahun), kal = x.data, tutup = paKaldik_(t.kalTahun), minggu = paMinggu_(t.kalTahun, t.kalSem), beda = t.list.filter(p => p.jenis === 'program' && +p.data.tahun === t.kalTahun && paBeda_(p.data)), resmi = PA_KALDIK[t.kalTahun];
+  return `<div class="card"><h2>Kalender akademik</h2><p class="muted small">${resmi ? 'Tersusun otomatis dari kalender pendidikan madrasah Kemenag dan libur nasional.' : 'Tanggal kegiatan masih perkiraan, karena kalender resmi tahun ajaran ini belum ada di aplikasi.'} Ketuk tanggal untuk menambah kegiatan madrasah Anda.</p>
+      ${t.lokal || String(x.id).startsWith('l') ? '<p class="small" style="color:var(--warn)">Perubahan kalender baru tersimpan di perangkat ini saja, karena database belum diperbarui.</p>' : ''}
+      <div class="form"><div class="dua-kol">${paPilih_('kalTahun', 'Tahun ajaran', [y - 1, y, y + 1].map(n => [n, paTahun_(n)]), t.kalTahun, 'S.pa.kalTahun=+this.value;paGambar_()')}${paPilih_('kalSem', 'Semester', [[1, 'Ganjil'], [2, 'Genap']], t.kalSem, 'S.pa.kalSem=+this.value;paGambar_()')}</div></div>
+      <div class="badges" style="margin:12px 0"><span class="badge ok">${minggu.filter(m => !tutup[m.senin]).length} minggu efektif</span><span class="badge mute">${minggu.filter(m => tutup[m.senin]).length} tidak efektif</span></div>
+      <div class="row"><button class="btn" onclick="aksiPa.acara()">+ Tambah kegiatan</button><button class="btn sec" onclick="aksiPa.unduhKalender()">Unduh Word</button><button class="btn sec" onclick="aksiPa.lihatKalender()">Lihat dokumen</button>${x.id ? '<button class="btn sec" onclick="aksiPa.kalenderBawaan()">Kembalikan ke bawaan</button>' : ''}</div></div>
+    ${beda.length ? `<div class="card"><b>${beda.length} program memakai minggu efektif yang berbeda</b><p class="small muted">${esc(rangkai_(beda.map(paNama_)))}. Samakan supaya jam efektif, Prota, dan Promes mengikuti kalender ini.</p><button class="btn sec" onclick="aksiPa.samakan()">Samakan dengan kalender</button></div>` : ''}
+    <div class="card"><div class="pa-warna">${Object.values(PA_ACARA).map(a => `<span><i style="background:#${a[1]}"></i>${a[0]}</span>`).join('')}</div></div>
+    <div class="pa-kal">${paBulanSem_(t.kalTahun, t.kalSem).map(b => `<div class="card"><h3 style="margin:0 0 8px">${paNamaBulan_(b)}</h3><div class="pa-tgl">${['Sn', 'Sl', 'Rb', 'Km', 'Jm', 'Sb', 'Mg'].map(h => `<b>${h}</b>`).join('')}${paKotak_(b).flat().map((g, i) => {
+      if (!g) return '<span></span>'; const q = paHari_(kal, g), ket = [q.libur].concat(q.acara.map(a => a.nama)).filter(Boolean).join(', ');
+      return `<button type="button" class="${q.jenis ? 'warna' : i % 7 === 6 ? 'mg' : ''} ${g === hariIni() ? 'kini' : ''}" ${q.jenis ? `style="background:#${PA_ACARA[q.jenis][1]}"` : ''} aria-label="${esc(tglPendekPa_(g) + (ket ? ': ' + ket : ''))}" onclick="aksiPa.acara(undefined,'${g}')">${+g.slice(8)}</button>`; }).join('')}</div>
+      ${paAcara_(kal, b + '-01', akhirBulan_(b)).map(a => `<div class="baris"><div class="grow"><b class="small">${esc(a.nama)}</b><div class="small muted">${paRentang_(a)}</div></div>${a.asal === undefined ? '' : `<button class="btn sec sm" aria-label="Ubah ${esc(a.nama)}" onclick="aksiPa.acara(${a.asal})">Ubah</button>`}</div>`).join('')}</div>`).join('')}</div>`;
 }
 const paHalaman_ = judul => { setCrumb(S.label.ajar + ' / ' + judul); window.scrollTo(0, 0); };
 const paTingkatKelas_ = nama => (String(nama).trim().toUpperCase().match(/^(XII|XI|X|12|11|10)(?![A-Z0-9])/) || [])[1];
@@ -475,7 +591,7 @@ function paFormProgram_(){
 }
 function paKartuMinggu_(){
   const p = S.paEdit.data;
-  return `<p class="muted small">${+p.tahun === 2026 ? 'Sudah diisi menurut kalender pendidikan madrasah 2026/2027 dari Kemenag.' : 'Diisi dengan perkiraan. Cocokkan dengan kalender pendidikan madrasah.'} Ketuk minggu yang berbeda di madrasah Anda, misalnya asesmen tengah semester, libur awal Ramadan, atau ujian kelas XII.</p>
+  return `<p class="muted small">Diisi dari Kalender Akademik${PA_KALDIK[p.tahun] || paKalender_(p.tahun).id ? '' : ' yang masih perkiraan'}. Ketuk minggu yang berbeda khusus untuk program ini, misalnya ujian kelas XII.</p>${paBeda_(p) ? '<button type="button" class="btn sec sm" onclick="aksiPa.ikutKalender()">Ikuti kalender akademik</button>' : ''}
     ${[1, 2].map(s => { const h = paHitung_(p, s);
       return `<details ${S.paEdit.buka === s ? 'open' : ''} ontoggle="if (this.open) S.paEdit.buka=${s}; else if (S.paEdit.buka===${s}) S.paEdit.buka=0"><summary style="cursor:pointer;padding:8px 0"><b>Semester ${PA_SEM[s]}</b> · ${h.efektif.length} minggu efektif · ${h.jp} JP</summary>
         ${[...new Set(h.minggu.map(m => m.bulan))].map(b => `<div class="pa-bulan"><b class="small">${paNamaBulan_(b)}</b><div class="pa-minggu">${h.minggu.filter(m => m.bulan === b).map(m => { const k = p.minggu[m.senin];
@@ -581,8 +697,7 @@ const aksiPa = {
   hapus: id => jalan(async () => {
     const x = paCari_(id);
     if (!await tanya(`Hapus "${paNama_(x)}"? Dokumen ini tidak bisa dikembalikan.`)) return;
-    if (!S.pa.lokal) await call('hapusAjar', S.user.token, id);
-    S.pa.list = S.pa.list.filter(y => y.id !== id); if (S.pa.lokal) store(paKunci_(), S.pa.list);
+    await paHapus_(id);
     toast('Dihapus'); paGambar_();
   }),
   /** Salinan dibuka sebagai isian baru, misalnya untuk tahun ajaran berikutnya. */
@@ -602,6 +717,41 @@ const aksiPa = {
     if ($('#paTemu') && b.jp) Object.assign(isi, { paJp: b.jp, paTemu: Math.max(1, Math.ceil(b.jp / Math.min(p.jp, 3))), paMenit: p.menit });
     Object.keys(isi).forEach(k => { $('#' + k).value = isi[k]; }); S.paUbah = true;
   },
+  /* kalender akademik */
+  acara: (i, tgl) => jalan(async () => {
+    const x = paKalender_(S.pa.kalTahun), y = S.pa.kalTahun, awal = tgl || (hariIni() >= `${y}-07-01` && hariIni() <= `${y + 1}-06-30` ? hariIni() : `${y}-07-13`), a = i === undefined ? { nama: '', mulai: awal, selesai: awal, jenis: 'khusus' } : x.data.acara[i], batas = `min="${y}-07-01" max="${y + 1}-07-31"`;
+    if (!await dialogIsi_(i === undefined ? 'Tambah kegiatan' : 'Ubah kegiatan', `<div class="form"><label>Nama kegiatan<input id="kalNama" maxlength="100" list="kalNamaList" value="${esc(a.nama)}"></label><datalist id="kalNamaList">${['Asesmen tengah semester', 'Libur awal Ramadan', 'Pesantren Ramadan', 'Ujian madrasah kelas XII', 'Class meeting', 'Rapat guru', 'Hari Santri', 'Kegiatan madrasah'].map(k => `<option value="${k}">`).join('')}</datalist>
+        <div class="dua-kol"><label>Mulai<input id="kalMulai" type="date" ${batas} value="${a.mulai}" onchange="if($('#kalSelesai').value<this.value)$('#kalSelesai').value=this.value"></label><label>Selesai<input id="kalSelesai" type="date" ${batas} value="${a.selesai}"></label></div>
+        ${paPilih_('kalJenis', 'Jenis', Object.keys(PA_ACARA).map(k => [k, PA_ACARA[k][0]]), a.jenis)}${i === undefined ? '' : '<label style="display:flex;gap:10px;align-items:center"><input type="checkbox" id="kalHapus" style="width:auto">Hapus kegiatan ini</label>'}</div>`, async () => {
+      const b = { mulai: $('#kalMulai').value, selesai: $('#kalSelesai').value, nama: $('#kalNama').value.trim(), jenis: $('#kalJenis').value }, hapus = $('#kalHapus') && $('#kalHapus').checked, acara = x.data.acara.slice();
+      if (!hapus) {
+        if (!b.nama) throw new Error('Nama kegiatan wajib diisi.');
+        if (!b.mulai || !b.selesai) throw new Error('Tanggal mulai dan selesai wajib diisi.');
+        if (b.selesai < b.mulai) throw new Error('Tanggal selesai harus sesudah tanggal mulai.');
+        if (b.mulai < `${y}-07-01` || b.selesai > `${y + 1}-07-31`) throw new Error(`Tanggal harus di tahun ajaran ${paTahun_(y)}.`);
+      }
+      if (i === undefined) acara.push(b); else acara.splice(i, 1, ...(hapus ? [] : [b]));
+      await paSimpan_({ id: x.id, jenis: 'kalender', data: Object.assign({}, x.data, { acara: acara }) });
+    })) return;
+    toast('Kalender tersimpan'); paGambar_();
+  }),
+  kalenderBawaan: () => jalan(async () => {
+    if (!await tanya('Semua perubahan Anda pada kalender tahun ajaran ini dihapus dan diganti susunan bawaan. Lanjutkan?')) return;
+    await paHapus_(paKalender_(S.pa.kalTahun).id); toast('Kalender kembali ke bawaan'); paGambar_();
+  }),
+  unduhKalender: () => jalan(async () => { const d = await dokumenGuru_(), k = paKalender_(S.pa.kalTahun).data; unduhBlob_(paWord_(paDokKalender_(k), d), `${k.judul}.docx`); pesanUnduh_(d); }),
+  lihatKalender: () => jalan(async () => {
+    const d = await dokumenGuru_(); paHalaman_('Kalender akademik');
+    main.innerHTML = `<div class="card"><p class="small muted" style="margin-top:0">Geser untuk melihat seluruh halaman.</p><div class="row"><button class="btn" onclick="aksiPa.unduhKalender()">Unduh Word</button></div></div><div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${paHtml_(paDokKalender_(paKalender_(S.pa.kalTahun).data), d)}</div>`;
+  }),
+  samakan: () => jalan(async () => {
+    const beda = S.pa.list.filter(p => p.jenis === 'program' && +p.data.tahun === S.pa.kalTahun && paBeda_(p.data));
+    if (!await tanya(`Minggu efektif di ${rangkai_(beda.map(paNama_))} diganti menurut kalender ini. Minggu yang pernah Anda tandai sendiri di program itu ikut diganti. Lanjutkan?`)) return;
+    for (const p of beda) await paSimpan_({ id: p.id, jenis: p.jenis, data: Object.assign({}, p.data, { minggu: paKaldik_(p.data.tahun) }) });
+    const lebih = beda.filter(p => [1, 2].some(s => paHitung_(paCari_(p.id).data, s).sisa < 0));
+    toast(lebih.length ? `Tersimpan. Jam bab ${rangkai_(lebih.map(paNama_))} kini melebihi jam efektif, sesuaikan di program itu.` : 'Program sudah mengikuti kalender'); paGambar_();
+  }),
+  ikutKalender: () => { const p = paBacaProgram_(); p.minggu = paKaldik_(p.tahun); S.paUbah = true; aksiPa.hitung(); toast('Minggu efektif mengikuti kalender akademik'); },
   /* program */
   ident: () => {
     if (S.paEdit.jenis !== 'program') return;
