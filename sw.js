@@ -1,7 +1,7 @@
 /* Service worker Kelas Bu Eka: aplikasi bisa dipasang, dibuka saat sinyal lemah,
    dan memeriksa tugas/nilai baru secara berkala (jika browser mengizinkan). */
-const VERSI = 'kbe-v57';
-const INTI = ['./', './index.html', './lab.js?v=6', './lab-sma.js?v=3', './lab-amati.js?v=1', './lab-bedah.js?v=1', './tts-soal.js?v=2', './lari-soal.js?v=2', './kisi-soal.js?v=1', './template-soal.js?v=1', './perangkat.js?v=6', './kisi-guru.js?v=1', './catatan.js?v=1', './pulih.js?v=2', './rantai-soal.js?v=1', './imun-soal.js?v=1', './imun.js?v=4', './ikan-soal.js?v=2', './ikan.js?v=4', './patogen-soal.js?v=1', './patogen.js?v=1', './patogen-robot.js?v=1', './grafis.js?v=3', './suara.js?v=5', './kebun-soal.js?v=1', './organ.js?v=4', './logo-bu-eka.jpg', './ikon-bu-eka.png', './bu-eka.webp', './bu-eka-stiker.webp', './ikon-192.png', './manifest.webmanifest'];
+const VERSI = 'kbe-v58';
+const INTI = ['./', './index.html', './lab.js?v=6', './lab-sma.js?v=3', './lab-amati.js?v=1', './lab-bedah.js?v=1', './tts-soal.js?v=2', './lari-soal.js?v=2', './kisi-soal.js?v=1', './template-soal.js?v=1', './perangkat.js?v=6', './kisi-guru.js?v=1', './catatan.js?v=1', './pulih.js?v=2', './rantai-soal.js?v=1', './imun-soal.js?v=1', './imun.js?v=4', './ikan-soal.js?v=2', './ikan.js?v=4', './patogen-soal.js?v=1', './patogen.js?v=2', './patogen-robot.js?v=1', './grafis.js?v=3', './suara.js?v=5', './kebun-soal.js?v=1', './organ.js?v=4', './logo-bu-eka.jpg', './ikon-bu-eka.png', './bu-eka.webp', './bu-eka-stiker.webp', './ikon-192.png', './manifest.webmanifest'];
 const CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const CDN_INTI = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js']; // sama dengan di index.html
 const CFG = 'kbe-cfg';
@@ -55,9 +55,17 @@ self.addEventListener('fetch', e => {
       })));
       return;
     }
+    // berkas berversi (?v=) tidak perlu diunduh ulang di latar selama versinya sama
+    if (u.searchParams.has('v')) {
+      e.respondWith(caches.match(r).then(hit => hit || fetch(r).then(res => {
+        if (res.ok) { const c = res.clone(); e.waitUntil(caches.open(VERSI).then(x => x.put(r, c)).catch(() => {})); } return res;
+      })));
+      return;
+    }
     e.respondWith(caches.match(r).then(hit => {
-      const baru = fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(VERSI).then(x => x.put(r, c)); } return res; });
-      return hit || baru;
+      const baru = fetch(r).then(res => { if (res.ok) { const c = res.clone(); caches.open(VERSI).then(x => x.put(r, c)).catch(() => {}); } return res; });
+      if (hit) { e.waitUntil(baru.catch(() => {})); return hit; }
+      return baru;
     }));
     return;
   }

@@ -240,11 +240,11 @@ function tanyaPato_(G){
 
 /* ---------- Rapat darurat ---------- */
 function rapatPato_(G){
-  const st = G.st, R = st.rapat, K = KASUS_PATOGEN[R.kasus], korban = R.korban.map(n => esc(panggilPato_(G, n))); G.tab = 'bukti'; G.pilih = null; G.chatKe = 0; G.belumBaca = 0;
+  const st = G.st, R = st.rapat, ciri = R.ciri || (R.kasus !== undefined ? KASUS_PATOGEN[R.kasus][2] : []), korban = R.korban.map(n => esc(panggilPato_(G, n))); G.tab = 'bukti'; G.pilih = null; G.chatKe = 0; G.belumBaca = 0;
   main.innerHTML = `<div class="g-tebak g-pato pt-rapat" data-tab="bukti">${kepalaGame_('Rapat darurat', '<span id="ptWaktu"></span>', '#b91c1c', '', "act.mainGame('patogen')")}<div class="pt-sinyal" id="ptSinyal" hidden>Sinyal terputus, mencoba lagi…</div>
     <div class="card pt-laporan"><b>${R.jenis === 'lapor' ? `${esc(panggilPato_(G, R.oleh))} menemukan sel terinfeksi di ${namaTempat_(R.t)}` : `${esc(panggilPato_(G, R.oleh))} memanggil rapat darurat`}</b><div class="small">${korban.length ? 'Terinfeksi: <b>' + korban.join(', ') + '</b>' : 'Belum ada korban baru di ronde ini.'}</div></div>
     <div class="pt-tab" role="tablist">${[['bukti', 'Bukti'], ['diskusi', 'Diskusi'], ['pilih', 'Pilih']].map(([k, t]) => `<button role="tab" data-t="${k}" onclick="act.patoTab('${k}')">${t}<i hidden></i></button>`).join('')}</div>
-    <div class="pt-kolom"><section class="card" data-k="bukti"><h2>Hasil laboratorium</h2><ul class="pt-cara">${K[2].map(x => `<li>${x}</li>`).join('')}</ul><div id="ptDiagnosis"></div><div id="ptTemuan"></div></section>
+    <div class="pt-kolom"><section class="card" data-k="bukti"><h2>Hasil laboratorium</h2><ul class="pt-cara">${ciri.map(x => `<li>${esc(x)}</li>`).join('')}</ul><div id="ptDiagnosis"></div><div id="ptTemuan"></div></section>
       <section class="card" data-k="diskusi"><h2>Diskusi</h2><div class="pt-chat" id="ptChat" aria-live="polite"></div><div id="ptTulis"></div></section>
       <section class="card" data-k="pilih"><h2>Siapa patogennya?</h2><div id="ptPilih"></div></section></div></div>`;
   $('#ptTulis').innerHTML = st.saya.hidup ? `<div class="pt-kilat">${['Kamu di mana saat infeksi terjadi?', 'Apa buktinya?', 'Aku mencurigai … karena …', 'Aku tadi mengerjakan kuis di …'].map(t => `<button type="button" onclick="act.patoIsi(this.textContent)">${t}</button>`).join('')}</div>
@@ -258,11 +258,11 @@ function teksTemuan_(G, x){
 }
 function segarRapat_(G){
   const st = G.st, y = st.saya, R = st.rapat; if (!$('#ptChat')) return;
-  const kunci = JSON.stringify([y.diagnosis, y.temuan]);
+  const kunci = JSON.stringify([y.diagnosis, y.temuan, R.kasus]);
   if (kunci !== G.kunci) {
-    G.kunci = kunci; const sudah = y.diagnosis !== undefined && y.diagnosis !== null, benar = y.diagnosis === R.kasus;
-    $('#ptDiagnosis').innerHTML = `<b>Patogen apa ini?</b><div class="pt-opsi">${R.pilihan.map(k => `<button class="btn sec ${sudah && k === R.kasus ? 'ok' : sudah && k === y.diagnosis ? 'no' : ''}" ${sudah || !y.hidup ? 'disabled' : ''} onclick="act.patoDiagnosis(${k})">${KASUS_PATOGEN[k][0]}</button>`).join('')}</div>
-      ${sudah ? `<p class="small"><b>${benar ? 'Benar!' : 'Belum tepat.'}</b> ${KASUS_PATOGEN[R.kasus][0]} termasuk ${KASUS_PATOGEN[R.kasus][1].toLowerCase()}. ${y.peran === 'patogen' ? 'Kamu patogen, jadi karanglah alibi yang masuk akal.' : benar && !y.temuan.some(x => x.r === st.ronde && x.j === 'jejak') ? 'Belum ada jejak infeksi yang bisa dilacak di ronde ini.' : ''}</p>` : y.hidup ? '<p class="small muted">Jawaban yang benar membuka satu jejak pemain.</p>' : ''}`;
+    G.kunci = kunci; const sudah = y.diagnosis !== undefined && y.diagnosis !== null, K = R.kasus !== undefined ? KASUS_PATOGEN[R.kasus] : null, benar = !!K && y.diagnosis === R.kasus;
+    $('#ptDiagnosis').innerHTML = `<b>Patogen apa ini?</b><div class="pt-opsi">${R.pilihan.map(k => `<button class="btn sec ${sudah && K && k === R.kasus ? 'ok' : sudah && k === y.diagnosis ? 'no' : ''}" ${sudah || !y.hidup ? 'disabled' : ''} onclick="act.patoDiagnosis(${k})">${KASUS_PATOGEN[k][0]}</button>`).join('')}</div>
+      ${sudah && K ? `<p class="small"><b>${benar ? 'Benar!' : 'Belum tepat.'}</b> ${K[0]} termasuk ${K[1].toLowerCase()}. ${y.peran === 'patogen' ? 'Kamu patogen, jadi karanglah alibi yang masuk akal.' : benar && !y.temuan.some(x => x.r === st.ronde && x.j === 'jejak') ? 'Belum ada jejak infeksi yang bisa dilacak di ronde ini.' : ''}</p>` : !sudah && y.hidup ? '<p class="small muted">Jawaban yang benar membuka satu jejak pemain.</p>' : ''}`;
     $('#ptTemuan').innerHTML = y.temuan.length ? `<h3>Temuanmu</h3>${y.temuan.slice().reverse().map((x, i) => `<div class="pt-temuan"><span><small>Ronde ${x.r}</small>${esc(teksTemuan_(G, x))}</span>${y.hidup ? `<button class="btn sec sm" onclick="act.patoBagikan(${y.temuan.length - 1 - i})">Bagikan</button>` : ''}</div>`).join('')}` : '';
   }
   const baru = (st.chat || []).filter(c => c.id > G.chatKe), el = $('#ptChat');
@@ -442,7 +442,7 @@ Object.assign(act, {
     setTimeout(() => { if (S.game === G && G.kuis === K && $('#ptTutup')) tanyaPato_(G); }, ok ? 250 : 2300);
   },
   patoTab(t){ const G = gamePato_(); if (!G) return; G.tab = t; if (t === 'diskusi') G.belumBaca = 0; $('.pt-rapat').dataset.tab = t; segarRapat_(G); if (t === 'diskusi') $('#ptChat').scrollTop = 1e6; },
-  patoDiagnosis: k => aksiPato_('diagnosis', { n: k }).then(ok => { const G = gamePato_(); if (ok && G && G.st.rapat) bunyi(k === G.st.rapat.kasus ? 'benar' : 'salah'); }),
+  patoDiagnosis: k => aksiPato_('diagnosis', { n: k }).then(ok => { const G = gamePato_(); if (ok && G && G.st.rapat && G.st.rapat.kasus !== undefined) bunyi(k === G.st.rapat.kasus ? 'benar' : 'salah'); }),
   patoIsi(t){ const i = $('#ptPesan'), p = t.indexOf('…'); i.value = t; i.focus(); if (p >= 0) i.setSelectionRange(p, p + 1); },
   async patoPesan(){ const i = $('#ptPesan'), v = i.value.trim(); if (!v || i.dataset.kirim) return; i.dataset.kirim = 1; if (await aksiPato_('pesan', { isi: v }) && i.value.trim() === v) i.value = ''; delete i.dataset.kirim; },
   async patoBagikan(i){ const G = gamePato_(), x = G && G.st.saya.temuan[i]; if (x && await aksiPato_('pesan', { isi: teksTemuan_(G, x) }) && G.layar === 'rapat') act.patoTab('diskusi'); },
