@@ -5264,20 +5264,22 @@ function petakWord_(kisi, baris){
 const ttdWord_ = (atas, jabatan, nama, nip) => [atas, jabatan, '', '', ''].map(t => pWord_(t, { lengket: true })).join('') +
   pWord_(nama || '........................................', { tebal: true, lengket: true }) + pWord_('NIP. ' + (nip || '........................................'));
 const jabatanKepala_ = () => /madrasah/i.test(KONFIG.NAMA_SEKOLAH || '') ? 'Kepala Madrasah' : 'Kepala Sekolah';
-const tempatTanggal_ = () => '...................., ' + tglHari(hariIni()).replace(/^.*?, /, '');
-/** Rekap jurnal mengajar; tiap kelas mulai di halaman baru. rekap: hasil rekapJurnal */
-function dokumenJurnal_(rekap, periode, guru){
+const tempatTanggal_ = kota => (kota || '....................') + ', ' + tglHari(hariIni()).replace(/^.*?, /, '');
+/** Tanda tangan kepala madrasah (kiri) dan guru (kanan). d: hasil dokumenGuru_ */
+const sahWord_ = (d, jabatan, lebar) => tabelWord_(lebar, [[ttdWord_('Mengetahui,', jabatanKepala_(), d.kepala, d.nipKepala), ttdWord_(tempatTanggal_(d.kota), jabatan, S.user.nama, d.nip)]]);
+/** Rekap jurnal mengajar; tiap kelas mulai di halaman baru. rekap: hasil rekapJurnal. dok: hasil dokumenGuru_ */
+function dokumenJurnal_(rekap, periode, dok){
   const sekolah = KONFIG.NAMA_SEKOLAH || '', lebar = [600, 2900, 1000, 4300, 2700, 3070];
   const isi = rekap.map((r, n) => {
     const kepala = ['No', 'Hari, tanggal', 'Jam ke', 'Materi', 'Siswa tidak hadir', 'Catatan'].map(t => pWord_(t, { tebal: true, rata: 'center' }));
     const baris = r.pertemuan.map((p, i) => [pWord_(i + 1, { rata: 'center' }), pWord_(tglHari(p.tanggal)), pWord_(p.jamKe || '-', { rata: 'center' }), pWord_(p.materi || '-'),
       pWord_(p.tidakHadir.map(a => `${a.nama} (${UI_STATUS[a.status]})`).join('\n') || 'Nihil'), pWord_(p.catatan || '-')]);
-    const ident = [['Nama guru', guru], ['Mata pelajaran', r.kelas.mapel || '-'], ['Kelas', r.kelas.namaKelas], ['Periode', periode], ['Jumlah pertemuan', r.pertemuan.length]];
+    const ident = [['Nama guru', S.user.nama], ...(dok.nip ? [['NIP', dok.nip]] : []), ['Mata pelajaran', r.kelas.mapel || '-'], ['Kelas', r.kelas.namaKelas], ['Periode', periode], ['Jumlah pertemuan', r.pertemuan.length]];
     return pWord_('REKAP JURNAL MENGAJAR', { tebal: true, ukuran: 28, rata: 'center', halamanBaru: n > 0, sesudah: sekolah ? 0 : 200 }) +
       (sekolah ? pWord_(sekolah, { tebal: true, ukuran: 24, rata: 'center', sesudah: 200 }) : '') +
       tabelWord_([2300, 12270], ident.map(([a, b]) => [pWord_(a), pWord_(': ' + b)])) + pWord_('') +
       tabelWord_(lebar, [kepala].concat(baris), true) + pWord_('', { lengket: true }) +
-      tabelWord_([9570, 5000], [[ttdWord_('Mengetahui,', jabatanKepala_()), ttdWord_(tempatTanggal_(), 'Guru Mata Pelajaran', guru)]]);
+      sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]);
   }).join('');
   return dokumenWord_([{ isi: isi, mendatar: true }]);
 }
@@ -5694,7 +5696,7 @@ function keluar(diam, yakin){
   if (!diam && !yakin && adaUbah_()) return pindah_(() => keluar(false, true));
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
-  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = false; store('tugas_sesi');
+  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = false; store('tugas_sesi');
   cacheCfg_('akun', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
@@ -5872,6 +5874,7 @@ async function gBeranda(){
     <div id="kTukin"></div>
         <details class="card data-guru"><summary>Data guru</summary><dl class="info">
           <dt>Nama Lengkap</dt><dd>${esc(S.user.nama)}</dd>
+          <dt>NIP</dt><dd><span id="dgNip">${esc((S.dok || {}).nip || '-')}</span></dd>
           <dt>Username</dt><dd>${esc(g.profil.username || '-')}</dd>
           <dt>Mata Pelajaran</dt><dd>${mapel.length ? esc(mapel.join(', ')) : '-'}</dd>
           <dt>Jumlah Kelas</dt><dd>${utama.length}</dd>
@@ -5884,6 +5887,7 @@ async function gBeranda(){
   hitungNaik_();
   denyutOnline_();
   ingatTukin_();
+  dokumenGuru_().then(d => { const el = $('#dgNip'); if (el) el.textContent = d.nip || (d.gagal ? '-' : 'Belum diisi'); }, () => {});
 }
 
 /* ================= Siswa online =================
@@ -7451,8 +7455,8 @@ function waliBarang_(w){
     <div class="savebar" id="invSimpan" hidden><button class="btn sec" onclick="aksiWali.batalUbah()">Batal</button><button class="btn" onclick="aksiWali.simpanBarang()">Simpan</button></div>`;
 }
 
-/* Laporan lengkap wali kelas (Word). ttd: { kepala, nipKepala, nipWali } */
-function laporanWali_(w, ttd){
+/* Laporan lengkap wali kelas (Word). dok: { nip, kota, kepala, nipKepala } */
+function laporanWali_(w, dok){
   const sekolah = KONFIG.NAMA_SEKOLAH || '', sem = namaSemester_(SEMESTER_AKTIF), info_ = w.d.info, kecil = { ukuran: 19 }, tengah = { ukuran: 19, rata: 'center' };
   const nama = id => (w.siswa.find(s => s.id === id) || {}).nama || '', tgl = t => t ? tglHari(t).replace(/^.*?, /, '') : '';
   /* penomoran: A. judul, 1. subjudul atau butir, a. butir di bawah subjudul */
@@ -7465,7 +7469,7 @@ function laporanWali_(w, ttd){
     .concat(baris.map(b => b.map((x, i) => pWord_(x === '' || x == null ? '-' : x, kolom[i][2] ? tengah : kecil)))), true) + pWord_('') : kosongan(kosong);
   const susunan = susunanKelas_(w), ketua = susunan.find(x => x.grup === 'utama'), pk = info_.piket || {}, ps = w.siswa.filter(s => s.persen != null).map(s => s.persen);
   const jk = x => w.siswa.filter(s => s.bio.jk === x).length, belumJk = w.siswa.length - jk('L') - jk('P');
-  const ident = [['Kelas', w.kelas.nama], ['Wali kelas', S.user.nama], ['Semester', sem], ['Jumlah siswa', w.siswa.length + ' orang'], ['Laki-laki', jk('L') + ' orang'], ['Perempuan', jk('P') + ' orang']]
+  const ident = [['Kelas', w.kelas.nama], ['Wali kelas', S.user.nama], ...(dok.nip ? [['NIP wali kelas', dok.nip]] : []), ['Semester', sem], ['Jumlah siswa', w.siswa.length + ' orang'], ['Laki-laki', jk('L') + ' orang'], ['Perempuan', jk('P') + ' orang']]
     .concat(belumJk ? [['Jenis kelamin belum diisi', belumJk + ' orang']] : [], ketua ? [[ketua.jabatan, ketua.nama || '-']] : [], [['Rata-rata kehadiran', ps.length ? angka(ps.reduce((a, b) => a + b, 0) / ps.length) + '%' : '-']]);
   if (sekolah) ident.unshift([/madrasah/i.test(sekolah) ? 'Madrasah' : 'Sekolah', sekolah]);
 
@@ -7481,7 +7485,7 @@ function laporanWali_(w, ttd){
     alinea(`Terima kasih kami sampaikan kepada kepala ${lembaga}, para guru, tenaga kependidikan, orang tua atau wali siswa, serta seluruh siswa ${kelasIni} atas dukungan dan kerja samanya.`) +
     alinea('Kami menyadari laporan ini masih memiliki kekurangan. Saran dan masukan yang membangun sangat kami harapkan untuk perbaikan pada masa mendatang.') +
     (madrasah ? pWord_("Wassalamu'alaikum warahmatullahi wabarakatuh.", { ukuran: 24, spasi: 360 }) : '') + pWord_('') +
-    tabelWord_([5638, 4000], [[pWord_(''), [tempatTanggal_(), 'Wali ' + kelasIni, '', '', ''].map(t => pWord_(t, { ukuran: 24, lengket: true })).join('') + pWord_(S.user.nama, { ukuran: 24, tebal: true })]]);
+    tabelWord_([5638, 4000], [[pWord_(''), [tempatTanggal_(dok.kota), 'Wali ' + kelasIni, '', '', ''].map(t => pWord_(t, { ukuran: 24, lengket: true })).join('') + pWord_(S.user.nama, { ukuran: 24, tebal: true, lengket: !!dok.nip }) + (dok.nip ? pWord_('NIP. ' + dok.nip, { ukuran: 24 }) : '')]]);
 
   const pendahuluan = judul('Pendahuluan') + sub('Latar Belakang') +
     alinea(`Wali kelas berperan penting dalam membimbing, mengelola, dan mendampingi siswa selama belajar di ${lembaga}. Selain menjadi penghubung antara ${lembaga} dan orang tua, wali kelas memantau kehadiran, perkembangan sikap, prestasi, serta kebutuhan setiap siswa di kelasnya.`, 960) +
@@ -7490,7 +7494,7 @@ function laporanWali_(w, ttd){
     sub('Manfaat') + butir([`Bagi ${lembaga}, laporan ini menjadi bahan pemantauan dan pengambilan kebijakan pembinaan siswa.`, 'Bagi wali kelas, laporan ini menjadi arsip dan dasar tindak lanjut pembinaan.', 'Bagi guru mata pelajaran, laporan ini membantu memahami keadaan kelas.', `Bagi siswa dan orang tua, laporan ini mendukung kerja sama antara keluarga dan ${lembaga}.`], true);
 
   const sampul = pWord_('', { sesudah: 2600 }) + pWord_('LAPORAN WALI KELAS', { tebal: true, ukuran: 44, rata: 'center', sesudah: 240 }) + pWord_('Kelas ' + w.kelas.nama, { tebal: true, ukuran: 32, rata: 'center', sesudah: 120 }) +
-    pWord_('Semester ' + sem, { ukuran: 28, rata: 'center', sesudah: 2400 }) + pWord_('Disusun oleh', { ukuran: 24, rata: 'center', sesudah: 80 }) + pWord_(S.user.nama, { tebal: true, ukuran: 28, rata: 'center' }) +
+    pWord_('Semester ' + sem, { ukuran: 28, rata: 'center', sesudah: 2400 }) + pWord_('Disusun oleh', { ukuran: 24, rata: 'center', sesudah: 80 }) + pWord_(S.user.nama, { tebal: true, ukuran: 28, rata: 'center' }) + (dok.nip ? pWord_('NIP. ' + dok.nip, { ukuran: 24, rata: 'center' }) : '') +
     pWord_('Wali Kelas ' + w.kelas.nama, { ukuran: 24, rata: 'center', sesudah: 2400 }) + pWord_(sekolah, { tebal: true, ukuran: 28, rata: 'center' });
 
   const identitas = judul('Identitas Kelas') + tabelWord_([380, 3000, 6258], ident.map(([a, b]) => [pWord_(''), pWord_(a, { sesudah: 60 }), pWord_(': ' + b, { sesudah: 60 })])) + pWord_('');
@@ -7570,7 +7574,7 @@ function laporanWali_(w, ttd){
   const angkaPenutup = [ps.length ? `rata-rata kehadiran siswa ${angka(ps.reduce((a, b) => a + b, 0) / ps.length)}%` : '', jurnalIni.length ? jurnalIni.length + ' kegiatan wali kelas' : '', binaIni.length ? binaIni.length + ' catatan pembinaan' : '', prestasiIni.length ? prestasiIni.length + ' prestasi siswa' : ''].filter(Boolean);
   const penutup = judul('Penutup', true) + alinea(`Demikian Laporan Wali Kelas ${w.kelas.nama}${diSekolah} Semester ${sem} ini disusun berdasarkan data dan kegiatan yang tercatat selama semester berjalan.${angkaPenutup.length ? ` Pada semester ini tercatat ${angkaPenutup.length > 1 ? angkaPenutup.slice(0, -1).join(', ') + (angkaPenutup.length > 2 ? ',' : '') + ' dan ' + angkaPenutup.slice(-1) : angkaPenutup[0]}.` : ''}`, 480) +
     alinea(`Semoga laporan ini bermanfaat sebagai bahan evaluasi dan perencanaan pembinaan ${kelasIni} pada masa mendatang. Atas perhatian, dukungan, dan kerja sama semua pihak, kami mengucapkan terima kasih.`, 480);
-  const sah = pWord_('', { lengket: true }) + tabelWord_([5638, 4000], [[ttdWord_('Mengetahui,', jabatanKepala_(), ttd.kepala, ttd.nipKepala), ttdWord_(tempatTanggal_(), 'Wali Kelas ' + w.kelas.nama, S.user.nama, ttd.nipWali)]]);
+  const sah = pWord_('', { lengket: true }) + sahWord_(dok, 'Wali Kelas ' + w.kelas.nama, [5638, 4000]);
 
   return dokumenWord_([{ isi: sampul, sampul: true }, { isi: pengantar }, { isi: pendahuluan }, { isi: identitas }, { isi: siswa, mendatar: true }, { isi: hadir + jurnal }, { isi: bina, mendatar: true }, { isi: bagan + piket + jadwal, mendatar: true }, { isi: denah, mendatar: true }, { isi: tatib }, ...(rk.terisi ? [{ isi: barang }, { isi: nilai, mendatar: true }, { isi: apresiasi + penutup + sah }] : [{ isi: barang + nilai + apresiasi + penutup + sah }])]);
 }
@@ -7800,12 +7804,12 @@ const aksiWali = {
     if (n) toast(`Nilai ${n} mapel tersimpan`);
   }),
   unduhPeringkat: jenis => jalan(async () => {
-    const w = S.w, i = w.d.info, c = i.cetakPeringkat || {}, t = i.ttd || {}, kurang = rankingKelas_(w).kurang, f = (id, label, v, ket) => `<label>${label}<input id="${id}" value="${esc(v)}" maxlength="100" ${ket || ''}></label>`;
+    const w = S.w, i = w.d.info, c = i.cetakPeringkat || {}, t = await dokumenGuru_(), kurang = rankingKelas_(w).kurang, f = (id, label, v, ket) => `<label>${label}<input id="${id}" value="${esc(v)}" maxlength="100" ${ket || ''}></label>`;
     if (!await modal('Unduh daftar peringkat', `<div class="form">${kurang ? `<p class="small" style="margin:0;color:var(--warn)"><b>Masih ada ${kurang} nilai yang belum diisi</b>, jadi peringkatnya masih bisa berubah.</p>` : ''}
-      ${f('dpSekolah', /madrasah/i.test(KONFIG.NAMA_SEKOLAH || '') ? 'Nama madrasah' : 'Nama sekolah', c.sekolah || KONFIG.NAMA_SEKOLAH)}<div class="dua-kol">${f('dpKota', 'Tempat', c.kota || 'Sampit')}<label>Tanggal<input id="dpTgl" type="date" value="${hariIni()}"></label></div>${f('dpNip', 'NIP Anda', t.nipWali, 'inputmode="numeric" placeholder="Boleh dikosongkan"')}</div>`, 'Unduh ' + (jenis === 'word' ? 'Word' : 'Excel'))) return;
+      ${f('dpSekolah', /madrasah/i.test(KONFIG.NAMA_SEKOLAH || '') ? 'Nama madrasah' : 'Nama sekolah', c.sekolah || KONFIG.NAMA_SEKOLAH)}<div class="dua-kol">${f('dpKota', 'Tempat', c.kota || t.kota)}<label>Tanggal<input id="dpTgl" type="date" value="${hariIni()}"></label></div>${f('dpNip', 'NIP Anda', t.nip, 'inputmode="numeric" placeholder="Boleh dikosongkan"')}</div>`, 'Unduh ' + (jenis === 'word' ? 'Word' : 'Excel'))) return;
     const o = { sekolah: $('#dpSekolah').value.trim(), kota: $('#dpKota').value.trim(), tgl: $('#dpTgl').value, nip: $('#dpNip').value.trim() }, ubah = {};
     if (o.sekolah !== (c.sekolah || '') || o.kota !== (c.kota || '')) ubah.cetakPeringkat = { sekolah: o.sekolah, kota: o.kota };
-    if (o.nip !== (t.nipWali || '')) ubah.ttd = Object.assign({}, t, { nipWali: o.nip });
+    if (o.nip !== t.nip) await simpanDokumen_({ nip: o.nip });
     if (Object.keys(ubah).length){ await simpanWali_('simpanInfoWali', ubah); Object.assign(i, ubah); }
     unduhBlob_(jenis === 'word' ? peringkatWord_(w, o) : peringkatExcel_(w, o), namaFileWali_('Daftar Peringkat') + (jenis === 'word' ? '.docx' : '.xlsx'));
     toast('Daftar peringkat diunduh');
@@ -7874,12 +7878,12 @@ const aksiWali = {
     .map(x => ({ nama: x[0], rows: lembarWali_[x[1]](S.w) })))),
 
   unduhLaporan: () => jalan(async () => {
-    const t = S.w.d.info.ttd || {}, f = (id, label, v, ket) => `<label>${label}<input id="${id}" value="${esc(v)}" maxlength="100" ${ket || ''}></label>`;
+    const t = await dokumenGuru_(), f = (id, label, v, ket) => `<label>${label}<input id="${id}" value="${esc(v)}" maxlength="100" ${ket || ''}></label>`;
     if (!await modal('Unduh laporan wali kelas', `<div class="form"><p class="small muted" style="margin:0">Untuk kolom tanda tangan. Boleh dikosongkan dan diisi nanti di Word.</p>
-      ${f('ltKepala', 'Nama ' + jabatanKepala_().toLowerCase(), t.kepala)}${f('ltNipKepala', 'NIP ' + jabatanKepala_().toLowerCase(), t.nipKepala, 'inputmode="numeric"')}${f('ltNipWali', 'NIP Anda', t.nipWali, 'inputmode="numeric"')}</div>`, 'Unduh Word')) return;
-    const baru = { kepala: $('#ltKepala').value.trim(), nipKepala: $('#ltNipKepala').value.trim(), nipWali: $('#ltNipWali').value.trim() };
-    if (Object.keys(baru).some(k => baru[k] !== (t[k] || ''))){ await simpanWali_('simpanInfoWali', { ttd: baru }); S.w.d.info.ttd = baru; }
-    unduhBlob_(laporanWali_(S.w, baru), namaFileWali_('Laporan Wali Kelas') + '.docx');
+      ${f('ltKepala', 'Nama ' + jabatanKepala_().toLowerCase(), t.kepala)}${f('ltNipKepala', 'NIP ' + jabatanKepala_().toLowerCase(), t.nipKepala, 'inputmode="numeric"')}${f('ltNip', 'NIP Anda', t.nip, 'inputmode="numeric"')}</div>`, 'Unduh Word')) return;
+    const baru = { kepala: $('#ltKepala').value.trim(), nipKepala: $('#ltNipKepala').value.trim(), nip: $('#ltNip').value.trim() };
+    if (Object.keys(baru).some(k => baru[k] !== t[k])) await simpanDokumen_(baru);
+    unduhBlob_(laporanWali_(S.w, Object.assign({}, t, baru)), namaFileWali_('Laporan Wali Kelas') + '.docx');
     toast('Laporan Word diunduh');
   }),
 
@@ -9203,6 +9207,32 @@ async function simpanTukin_(bagian, data){
   if (S.tk.lokal) store(kunciTukin_(), Object.assign(load(kunciTukin_()) || {}, { [bagian]: data }));
   else await call('simpanTukin', S.user.token, bagian, data);
 }
+/** Data guru untuk dokumen: { nip, kota, kepala, nipKepala, gagal }. Disimpan bersama identitas Laporan Tukin supaya NIP cukup diisi sekali.
+    Yang belum pernah diisi memakai isian tanda tangan Wali Kelas yang lama. gagal: belum bisa dimuat, misalnya sinyal putus. */
+async function dokumenGuru_(){
+  const u = S.user;
+  let a, t = {}, gagal = false;
+  try {
+    a = (await muatTukin_(hariIni().slice(0, 7))).atur;
+    if (!a.dok && !(a.nip && a.kepala)) t = ((await call('dataWali', u.token)).info || {}).ttd || {};
+  } catch(e){ if (S.user !== u) throw e; if (S.dok) return S.dok; a = a || {}; gagal = !tanpaFungsi_(e); }
+  const d = { nip: a.nip || t.nipWali || '', kota: a.kota || 'Sampit', kepala: a.kepala || t.kepala || '', nipKepala: a.nipKepala || t.nipKepala || '', gagal: gagal };
+  if (!gagal) S.dok = d;
+  return d;
+}
+/** Mengubah sebagian data dokumen; isian lain di Laporan Tukin tidak tersentuh. */
+async function simpanDokumen_(ubah){
+  if (S.user.demo) return; // akun demo tidak menyimpan identitas
+  const kini = await dokumenGuru_();
+  if (kini.gagal) throw new Error('Data dokumen belum bisa dimuat. Coba lagi saat sinyal kembali.');
+  const l = await muatTukin_(hariIni().slice(0, 7));
+  const atur = Object.assign({}, l.atur, { nip: kini.nip, kota: kini.kota, kepala: kini.kepala, nipKepala: kini.nipKepala }, ubah, { dok: 1 });
+  if (l.lokal) store(kunciTukin_(), Object.assign(load(kunciTukin_()) || {}, { atur: atur }));
+  else await call('simpanTukin', S.user.token, 'atur', atur);
+  S.dok = null;
+}
+/** Pesan setelah unduh, dengan pengingat bila NIP belum tercantum. */
+const pesanUnduh_ = d => toast('File Word diunduh' + (d.nip ? '' : d.gagal ? '. NIP belum bisa dimuat, coba unduh lagi saat sinyal kembali.' : '. NIP masih kosong, isi di Pengaturan supaya tercantum otomatis.'));
 /** Identitas laporan; yang belum diisi memakai tebakan dari data aplikasi. */
 function aturTukin_(){
   const a = S.tk.atur, mapel = (S.tk.bahan.kelas.find(k => k.mapel) || {}).mapel;
@@ -9296,7 +9326,7 @@ const aksiTukin = {
   }),
   atur: () => jalan(async () => {
     const a = aturTukin_(), kotak = (id, label, contoh) => `<label>${label}<input data-tk="${id}" maxlength="120" value="${esc(a[id])}" placeholder="${contoh || ''}"></label>`;
-    const baru = { rutin: {} };
+    const baru = Object.assign({}, S.tk.atur, { rutin: {} });
     const ok = await dialogIsi_('Identitas & kegiatan rutin', `<div class="form">
       ${kotak('nama', 'Nama dan gelar', 'mis. Siti Aminah, S.Pd')}${kotak('nip', 'NIP')}
       <label>Status pegawai<select data-tk="status">${['PPPK', 'PNS'].map(s => `<option ${a.status === s ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
@@ -9308,7 +9338,7 @@ const aksiTukin = {
       await simpanTukin_('atur', baru);
     });
     if (!ok) return;
-    S.tk.atur = baru; renderTukin(); toast('Identitas laporan tersimpan');
+    S.tk.atur = baru; S.dok = null; renderTukin(); toast('Identitas laporan tersimpan');
   }),
   unduh: () => jalan(async () => {
     const a = aturTukin_(), r = hitungTukin_(), m = S.tk.bulan;
@@ -9801,13 +9831,14 @@ function isiAnalisis_(){
       ...['Baik sekali', 'Baik', 'Cukup', 'Jelek', 'Negatif'].map(x => ['Daya beda: ' + x.toLowerCase(), 'beda', x]), ['Valid', 'valid', true], ['Tidak valid', 'valid', false]]
       .map(x => { const b = h.butir.filter(y => y.ikut && y[x[1]] === x[2]); return [x[0], b.length, persen_(b.length, h.ikut) + '%', b.map(y => y.no).join(', ') || '-']; }) };
 }
-function dokumenAnalisis_(){
+/** dok: hasil dokumenGuru_ */
+function dokumenAnalisis_(dok){
   const x = isiAnalisis_(), h = x.h, sekolah = KONFIG.NAMA_SEKOLAH || '', k = { ukuran: 19 }, t = { ukuran: 19, rata: 'center' }, L = 14570;
   const kepala = a => a.map(s => pWord_(s, { ukuran: 19, tebal: true, rata: 'center' })), sub = s => pWord_(s, { tebal: true, ukuran: 24, sesudah: 80, lengket: true }), jeda = pWord_('');
   const urai = (lebar, isi) => tabelWord_(lebar, isi.map(([a, b]) => [pWord_(a), pWord_(': ' + b)]));
   const pilihan = h.butir.filter(b => b.opsi);
   const isi = pWord_('ANALISIS BUTIR SOAL', { tebal: true, ukuran: 28, rata: 'center', sesudah: sekolah ? 0 : 200 }) + (sekolah ? pWord_(sekolah, { tebal: true, ukuran: 24, rata: 'center', sesudah: 200 }) : '') +
-    urai([3000, L - 3000], x.ident) + jeda + sub('A. Ringkasan hasil') + urai([3900, L - 3900], x.ringkas) + jeda +
+    urai([3000, L - 3000], dok.nip ? [x.ident[0], ['NIP', dok.nip], ...x.ident.slice(1)] : x.ident) + jeda + sub('A. Ringkasan hasil') + urai([3900, L - 3900], x.ringkas) + jeda +
     sub('B. Analisis tiap soal') + tabelWord_([560, 4000, 760, 1050, 760, 1150, 900, 1050, 1350, 2990], [kepala(['No', 'Soal', 'P', 'Kesukaran', 'D', 'Daya beda', 'r hitung', 'Validitas', 'Keputusan', 'Tindak lanjut'])]
       .concat(h.butir.map(b => [pWord_(b.no, t), pWord_(b.q.pertanyaan, k)].concat((b.ikut ? [desimal_(b.p), b.sukar, desimal_(b.d), b.beda, desimal_(b.r, 3), b.valid ? 'Valid' : 'Tidak valid'] : ['-', '-', '-', '-', '-', '-']).concat(b.putus).map(s => pWord_(s, t)), pWord_(b.saran.join('\n'), k)))), true, 70) + jeda +
     sub('C. Rekap kualitas soal') + tabelWord_([3600, 1500, 1500, L - 6600], [kepala(['Kriteria', 'Jumlah soal', 'Persentase', 'Nomor soal'])].concat(x.rekap.map(r => [pWord_(r[0], k), pWord_(r[1], t), pWord_(r[2], t), pWord_(r[3], k)])), true) + jeda +
@@ -9815,7 +9846,7 @@ function dokumenAnalisis_(){
       .concat(...pilihan.map(b => b.opsi.map((o, i) => [pWord_(i ? '' : b.no, t), pWord_(o.huruf, t), pWord_(o.teks, k)].concat([o.n, persen_(o.n, h.n) + '%', o.atas, o.bawah, ketOpsi_(b, o)].map(s => pWord_(s, t)))))), true, 70) + jeda : '') +
     sub((pilihan.length ? 'E' : 'D') + '. Hasil siswa') + tabelWord_([700, 6070, 2200, 1700, 1700, 2200], [kepala(['No', 'Nama', 'Kelas', 'Skor', 'Nilai', 'Keterangan'])].concat(h.siswa.map((s, i) => [pWord_(i + 1, t), pWord_(s.nama, k)].concat([s.kelas, angka(s.skor), angka(s.nilai), s.tuntas ? 'Tuntas' : 'Belum tuntas'].map(v => pWord_(v, t))))), true) + jeda +
     sub('Keterangan') + kriteriaAnalisis_(h).map(r => pWord_(r[0] + ': ' + r[1], { ukuran: 19, sesudah: 40 })).join('') + pWord_('', { lengket: true }) +
-    tabelWord_([9570, 5000], [[ttdWord_('Mengetahui,', jabatanKepala_()), ttdWord_(tempatTanggal_(), 'Guru Mata Pelajaran', S.user.nama)]]);
+    sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]);
   return dokumenWord_([{ isi: isi, mendatar: true }]);
 }
 const ketOpsi_ = (b, o) => b.q.jenis === 'jodoh' ? 'Dijawab benar' : o.kunci ? 'Kunci' : b.q.jenis !== 'pg' ? '-' : o.fungsi ? 'Berfungsi' : 'Tidak berfungsi';
@@ -10790,6 +10821,7 @@ async function vPengaturan_(){
       <div class="tng atur-saya">${avatarHTML(u, 64)}<div class="grow"><b>${esc(u.nama)}</b><div class="small muted">Username ${esc(S.g.profil.username || '-')}</div></div></div>
       ${u.demo ? '<p class="small muted" style="margin:0">Ini akun demo. Ganti nama, foto, dan kata sandi, tambah guru, tambah siswa, serta unggah file dinonaktifkan.</p>' : `
       <button type="button" class="atur-baris" onclick="act.ubahProfilGuru()">${ikon('akun', 22)}<span class="grow"><b>Nama dan username</b><small>Nama lengkap, gelar, dan username untuk masuk</small></span>${PANAH_ATUR}</button>
+      <button type="button" class="atur-baris" onclick="act.ubahDokumen()">${ikon('laporan', 22)}<span class="grow"><b>NIP dan tanda tangan</b><small>Tercantum otomatis di semua dokumen yang diunduh</small></span>${PANAH_ATUR}</button>
       ${barisAtur_('foto', 'foto', 'Foto profil', u.foto ? 'Memakai foto' : u.avatar ? 'Memakai avatar' : 'Memakai inisial nama', isiProfil_())}
       ${barisAtur_('sandi', 'kunci', 'Kata sandi', 'Ganti kata sandi untuk masuk', formSandi_())}`}</div>
     <div class="card"><h2>Tampilan</h2>
@@ -13477,7 +13509,8 @@ const act = {
   unduhAnalisis: jenis => jalan(async () => {
     const nama = `Analisis Butir Soal ${S.an.mon[0].tugas.judul} ${S.an.pilih < 0 ? 'gabungan' : kelasAnalisis_()}`;
     if (jenis === 'excel') return unduhXlsx(nama, lembarAnalisis_());
-    unduhBlob_(dokumenAnalisis_(), nama + '.docx'); toast('File Word diunduh');
+    const d = await dokumenGuru_();
+    unduhBlob_(dokumenAnalisis_(d), nama + '.docx'); pesanUnduh_(d);
   }),
   /* --- bank soal --- */
   bukaBank: () => jalan(async () => {
@@ -13883,8 +13916,9 @@ const act = {
     const nama = periode === sem ? 'Semester ' + namaSemester_(sem) : namaBulan(periode);
     const rekap = (await Promise.all((semua ? S.g.kelas : [k]).map(x => call('rekapJurnal', S.user.token, x.id, periode)))).filter(r => r.pertemuan.length);
     if (!rekap.length) throw new Error('Belum ada jurnal tercatat pada ' + nama + '.');
-    unduhBlob_(dokumenJurnal_(rekap, nama, S.user.nama), 'Jurnal Mengajar ' + (semua ? 'Semua Kelas' : k.nama) + ' ' + nama + '.docx');
-    toast('File Word diunduh');
+    const d = await dokumenGuru_();
+    unduhBlob_(dokumenJurnal_(rekap, nama, d), 'Jurnal Mengajar ' + (semua ? 'Semua Kelas' : k.nama) + ' ' + nama + '.docx');
+    pesanUnduh_(d);
   }),
   ubahJurnal: tanggal => jalan(async () => {
     const r = S.jurnal, idKelas = r.kelas.id, cari = t => r.pertemuan.concat(r.kosong).find(p => p.tanggal === t);
@@ -14319,6 +14353,22 @@ const act = {
     S.g = null; S.user.nama = hasil.nama; store('tugas_sesi', S.user); tampilNama_(); tampilAvatarAtas();
     toast('Data guru diperbarui' + (hasil.username !== lama ? '. Username baru: ' + hasil.username : ''));
     await vAkun();
+  }),
+  ubahDokumen: () => jalan(async () => {
+    const d = await dokumenGuru_(), jab = jabatanKepala_().toLowerCase();
+    if (d.gagal) throw new Error('Data belum bisa dimuat. Coba lagi saat sinyal kembali.');
+    const f = (id, label, v, ket) => `<label>${label}<input id="${id}" maxlength="100" autocomplete="off" value="${esc(v)}" ${ket || ''}></label>`, angka18 = 'inputmode="numeric" placeholder="18 angka"';
+    if (!await dialogIsi_('NIP dan tanda tangan', `<div class="form"><p class="small muted" style="margin:0">Cukup diisi sekali. Dipakai di jurnal mengajar, analisis butir soal, Laporan Tukin, daftar peringkat, dan laporan wali kelas.</p>
+      ${f('dgNipIsi', 'NIP Anda', d.nip, angka18)}${f('dgKota', 'Kota di tanda tangan', d.kota)}
+      ${f('dgKepala', 'Nama dan gelar ' + jab, d.kepala)}${f('dgNipKepala', 'NIP ' + jab, d.nipKepala, angka18)}</div>`, async () => {
+      const baru = { nip: $('#dgNipIsi').value.trim(), kota: $('#dgKota').value.trim(), kepala: $('#dgKepala').value.trim(), nipKepala: $('#dgNipKepala').value.trim() };
+      [['nip', 'NIP Anda'], ['nipKepala', 'NIP ' + jab]].forEach(([k, n]) => {
+        const j = baru[k].replace(/\s/g, '');
+        if (j && baru[k] !== d[k] && !/^\d{18}$/.test(j)) throw new Error(`${n} harus 18 angka, yang tertulis ${j.replace(/\D/g, '').length} angka.`);
+      });
+      await simpanDokumen_(baru);
+    })) return;
+    toast('Tersimpan. Dokumen yang diunduh berikutnya langsung memakai data ini.');
   }),
   sembunyiWa: ya => {
     store('wa_sembunyi_' + S.user.id, ya ? 1 : undefined); gambarWa_();
