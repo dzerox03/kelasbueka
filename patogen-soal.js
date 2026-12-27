@@ -1,6 +1,6 @@
 /* Soal game Detektif Patogen.
    SOAL_ORGANEL = soal tugas tiap organel, urutannya sama dengan ORGANEL di patogen.js. Satu baris = satu soal: pertanyaan|jawaban benar|salah|salah.
-   KASUS_PATOGEN = patogen yang diuji di laboratorium saat rapat: [nama, golongan, tiga petunjuk]. Jumlahnya harus 16, sama dengan di pato_aksi (database).
+   KASUS_PATOGEN = patogen yang diuji di laboratorium saat rapat: [nama, golongan, tiga petunjuk]. Jumlahnya harus 16, sama dengan di pato_aksi, dan petunjuknya sama dengan _pato_ciri (database).
    Setiap berkas ini berubah, naikkan nomor ?v= di BERKAS_PATOGEN (index.html) dan di sw.js. */
 const SOAL_ORGANEL = [`
 Nukleus mengatur kegiatan sel melalui molekul?|DNA|Glikogen|Lemak

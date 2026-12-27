@@ -12992,7 +12992,7 @@ async function bukaIkan(){
 
 /* ---------- Detektif Patogen: main bersama dengan kode ruang ---------- */
 /* Permainannya ada di patogen.js, latihan dengan robot di patogen-robot.js, soalnya di patogen-soal.js dan imun-soal.js. */
-const BERKAS_PATOGEN = ['imun-soal.js?v=1', 'patogen-soal.js?v=1', 'patogen.js?v=1', 'patogen-robot.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PATOGEN = ['imun-soal.js?v=1', 'patogen-soal.js?v=1', 'patogen.js?v=2', 'patogen-robot.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaPatogen(){
   S.game = null;
   const tunggu = BERKAS_PATOGEN.map(b => muatSkrip_(b, 'Detektif Patogen belum bisa dimuat.')).filter(Boolean);

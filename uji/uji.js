@@ -149,8 +149,11 @@ const uji = {
     const letak = (await lihat(pato)).pemain.find(x => x.n === no[korban]), k = await aksi(pato, 'infeksi', { n: no[korban], ronde: 1, x: letak.x, y: letak.y, di: -1 }); assert.strictEqual(k.mayat.length, 1);
     assert(!(await lihat(korban)).saya.hidup); const awam = (await lihat(saksi)).pemain.find(x => x.n === no[korban]); assert(awam.h && awam.x === undefined, 'korban diumumkan sebelum rapat');
     await assert.rejects(aksi(korban, 'lapor', { n: no[korban] }), /ditolak/); await aksi(saksi, 'lapor', { n: no[korban], ronde: 1, x: letak.x, y: letak.y, di: -1 });
-    await p.waitForSelector('.pt-rapat'); await t.waitForSelector('.pt-rapat'); const kasus = (await lihat(saksi)).rapat.kasus;
-    assert.strictEqual((await aksi(saksi, 'diagnosis', { n: kasus })).saya.temuan.length, 1); assert.strictEqual((await aksi(pato, 'diagnosis', { n: kasus })).saya.temuan.length, 0);
+    await p.waitForSelector('.pt-rapat'); await t.waitForSelector('.pt-rapat');
+    const rapatSaksi = (await lihat(saksi)).rapat; assert.strictEqual(rapatSaksi.kasus, undefined, 'kunci diagnosis bocor sebelum dijawab'); assert.strictEqual(rapatSaksi.ciri.length, 3, 'petunjuk diagnosis tidak terkirim');
+    const kasus = (await q("select (data->'rapat'->>'kasus')::int k from pato_ruang where id = $1", [id]))[0].k;
+    const jawabSaksi = await aksi(saksi, 'diagnosis', { n: kasus }); assert.strictEqual(jawabSaksi.saya.temuan.length, 1); assert.strictEqual(jawabSaksi.rapat.kasus, kasus);
+    assert.strictEqual((await aksi(pato, 'diagnosis', { n: kasus })).saya.temuan.length, 0);
     await assert.rejects(aksi(korban, 'pesan', { isi: 'Hantu' }), /gugur/); await assert.rejects(aksi(saksi, 'suara', { n: 0 }), /Diskusikan dulu/); await aksi(saksi, 'pesan', { isi: '<img src=x onerror=alert(1)> buktinya' });
     await p.click('.pt-tab [data-t=diskusi]'); await p.waitForSelector('#ptChat >> text=<img src=x'); if (korban !== 0) { await p.fill('#ptPesan', 'Aku di ribosom'); await p.click('.pt-kirim .btn'); await t.waitForFunction(() => /Aku di ribosom/.test(document.querySelector('#ptChat').textContent)); }
     assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'rapat melebar');
