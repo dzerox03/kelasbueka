@@ -66,22 +66,6 @@ const SUARA = (() => {
       },
       iring: [['pizz', '0 . 2 . 1 .', -1, .24], ['pad', 'x - -', -1, .08]], bas: ['bas', '0 - -', .24], tabuh: [],
       alam: [['tetes', 2, 7, .13], ['jangkrik', 6, 14, .035]] },
-    // jenaka dan melompat-lompat, seperti kuman kecil yang sibuk
-    kuman: { bpm: 104, k: 4, dasar: 67, skala: 'mayor', gema: .25, vol: .85, alat: ['marimba', 'pizz'], om: 0, urut: 'AABA', sela: 1,
-      bag: {
-        A: { a: '1 6 4 5 1 6 4 5', m: "1 - 3 - 5 - 3 .|6 - 5 - 3 - - .|4 - 6 - 1' - 6 .|5 - - - 2 - - .|3 - 3 5 1' - 5 .|6 - 1' - 6 - - .|4 - 3 - 2 - 4 .|5 - - - . . . ." },
-        B: { a: '4 5 3 6 4 5 1 1', m: "6 - 4 - 1' - 6 -|7 - 5 - 2' - - .|5 - 3 - 7 - 5 -|6 - - - 3 - - .|4 - 6 - 4 - 2 -|5 - 7 - 2' - 7 -|1' - 5 - 3 - 5 -|1 - - - . . . ." }
-      },
-      iring: [['pizz', '0 . 2 . 1 . 2 .', -1, .18], ['pad', 'x - - -', -1, .06]], bas: ['bas', '0 - - -', .26], tabuh: [['balok', '..o...o.', .06]],
-      alam: [['gelembung', 3, 8, .09]] },
-    // tenang dan hangat di atas detak jantung
-    darah: { bpm: 72, k: 4, dasar: 63, skala: 'mayor', gema: .4, vol: .9, alat: ['epiano', 'vibra'], om: 0, urut: 'AB', sela: 1,
-      bag: {
-        A: { a: '1:7 6 4:7 5 1:7 6 2:7 5', m: "3 - - 5 1' - - -|1' - 7 - 6 - - .|6 - - 5 4 - - -|5 - - - - - . .|3 - - 5 1' - - -|2' - 1' - 6 - - .|4 - - 6 5 - 4 -|2 - - - - - . ." },
-        B: { a: '4:7 5 3 6 4:7 5 1:7 1', m: "6 - - 4 1' - - -|7 - 5 - 2' - - .|5 - - 3 7 - - -|6 - - - - - . .|4 - 6 - 1' - 6 -|5 - 7 - 2' - - .|1' - - 5 3 - 2 -|1 - - - - - . ." }
-      },
-      iring: [['pad', 'x - - -', -1, .13], ['epiano', '0 . 2 . 1 . 2 .', -1, .11]], bas: ['bas', '0 - - -', .25], tabuh: [['jantung', 'x.x.....', .14]],
-      alam: [] },
 
     /* ---------- Lagu game ---------- */
     // mengendap-endap di lorong: petikan pendek bernada kromatis
@@ -382,8 +366,7 @@ const SUARA = (() => {
   /* bunyi tombol mengikuti tema tampilan */
   const KETUK = {
     hutan: (e, t, n) => putar(contohTabuh('balok'), e, t, .5, .72 * n), taman: (e, t, n) => nada('kalimba', 79 + (n > 1 ? 5 : 0), e, t, .24, .2), laut: (e, t, n) => letus(e, t, 420 * n, .24),
-    sel: (e, t, n) => { letus(e, t, 560 * n, .17); nada('celesta', 77, e, t, .1, .15); }, lab: (e, t, n) => nada('marimba', 84 + (n > 1 ? 3 : 0), e, t, .24, .15), terarium: (e, t, n) => luncur(e, t, 760 * n, 1350 * n, .07, .22),
-    kuman: (e, t, n) => letus(e, t, 700 * n, .22), darah: (e, t, n) => { letus(e, t, 260 * n, .26); letus(e, t + .09, 200 * n, .16); }
+    sel: (e, t, n) => { letus(e, t, 560 * n, .17); nada('celesta', 77, e, t, .1, .15); }, lab: (e, t, n) => nada('marimba', 84 + (n > 1 ? 3 : 0), e, t, .24, .15), terarium: (e, t, n) => luncur(e, t, 760 * n, 1350 * n, .07, .22)
   };
   const ketuk = n => (e, t) => (KETUK[document.body.dataset.tema || 'taman'] || KETUK.taman)(e, t, n);
   const EFEK = {
