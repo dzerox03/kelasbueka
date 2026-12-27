@@ -1306,15 +1306,15 @@ body[data-tema=kuman] .pg-guru,body[data-tema=darah] .pg-guru{z-index:1}
 .hs svg{overflow:visible}
 .kv-pojok{right:14px;top:14px;width:80px}.kv-dasar{bottom:11px}
 body:not(.guru) .panggung .kv-dasar{display:none}
-/* tokoh kuman: badan kenyal, kaki melambai, mata melirik dan berkedip */
+/* kuman: badan kenyal, rambut dan paku melambai */
 .kv-gelembung{height:100%}.kv-gelembung circle{fill:#fff;fill-opacity:.26;animation:kv-gelembung 11s infinite ease-in-out}@keyframes kv-gelembung{0%,100%{transform:translateY(8px)}50%{transform:translateY(-12px)}}
 .kv-jauh{opacity:.3}
 .kv-kenyal{transform-box:fill-box;transform-origin:50% 60%;animation:kv-kenyal 1.5s infinite ease-in-out}@keyframes kv-kenyal{0%,100%{transform:scale(1.035,.965)}50%{transform:scale(.965,1.035)}}
 .kv-lambai{animation:kv-lambai 1.1s infinite ease-in-out}@keyframes kv-lambai{0%,100%{transform:rotate(-13deg)}50%{transform:rotate(13deg)}}
 .kv-lompat{animation:kv-lompat 1.3s infinite ease-in-out}@keyframes kv-lompat{0%,100%{transform:translateY(-4px)}50%{transform:translateY(4px)}}
 .kv-kayuh{animation:kv-kayuh 1.4s infinite ease-in-out}@keyframes kv-kayuh{0%,100%{transform:rotate(-7deg)}50%{transform:rotate(9deg)}}
-.kv-kedip{transform-box:fill-box;transform-origin:50% 50%;animation:kv-kedip 4.2s infinite}@keyframes kv-kedip{0%,92%,100%{transform:none}96%{transform:scaleY(.1)}}
-.kv-lirik{animation:kv-lirik 5s infinite ease-in-out}@keyframes kv-lirik{0%,30%,100%{transform:none}38%,62%{transform:translate(-2px,.6px)}70%,90%{transform:translate(.8px,-1px)}}
+
+
 /* berenang: flagela mendorong badan maju sambil naik turun */
 .flagel-lewat .kv-ayun{animation:kv-renang 3.4s infinite ease-in-out}@keyframes kv-renang{0%,100%{transform:translate(-7px,-9px) rotate(-9deg)}25%{transform:translate(8px,0) rotate(5deg)}50%{transform:translate(-5px,10px) rotate(9deg)}75%{transform:translate(9px,1px) rotate(-6deg)}}
 /* detak: dua denyut berurutan lalu jeda, seperti jantung sungguhan */
@@ -5081,85 +5081,79 @@ const kvBulat_ = (p, r, [a, b, c]) => { const id = 'pl' + ++noPola_;
 /** warna bakteri yang dimakan sel darah putih di tema Peredaran Darah */
 const KUMAN_ = { hijau: ['#d9f7a8', '#6fb832', '#285f16'], emas: ['#fff3b0', '#e3b81e', '#7d5a05'] };
 
-/* ---- Bakteri dan Virus: tokoh kartun, sebagian bermuka dan sebagian tidak; semua yang bergerak menghadap kanan ----
-   warna: [terang, utama, bayangan, garis tepi] */
-const LUCU_ = { hijau: ['#d6f58a', '#93d13a', '#6cab1f', '#35660b'], toska: ['#a5f3df', '#34c3a6', '#179a82', '#07584b'], biru: ['#bfe6ff', '#4eb3ee', '#2b8bcb', '#0f4a78'], ungu: ['#e6ceff', '#a873ea', '#8149c8', '#43197d'], merah: ['#ffc1cd', '#f0597c', '#cc3159', '#74102f'], kuning: ['#fff3a3', '#ffd83d', '#e9b016', '#7f5600'], jingga: ['#ffd9a0', '#ff8a24', '#d9640a', '#7a3200'], abu: ['#eef3f8', '#a9b8c8', '#8191a4', '#3c4a5a'] };
-/** badan: warna utama dengan bayangan di sisi kanan bawah, bintik, dan kilau; d = garis tepi, bintik = [[x, y, r]], kilau = [x, y, rx, ry, putar] */
-const kvBadan_ = (d, [a, b, c, g], bintik = [], kilau, tepi = 2.6) => { const id = 'pl' + ++noPola_;
-  return `<clipPath id="${id}"><path d="${d}"/></clipPath><path d="${d}" fill="${c}"/><g clip-path="url(#${id})"><path d="${d}" fill="${b}" transform="translate(-4 -5)"/>${bintik.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}" fill="${i % 3 ? a : c}" fill-opacity="${i % 3 ? .6 : .55}"/>`).join('')}</g>${kilau ? `<ellipse cx="${kilau[0]}" cy="${kilau[1]}" rx="${kilau[2]}" ry="${kilau[3]}" fill="#fff" fill-opacity=".6" transform="rotate(${kilau[4] || 0} ${kilau[0]} ${kilau[1]})"/>` : ''}<path d="${d}" fill="none" stroke="${g}" stroke-width="${tepi}" stroke-linejoin="round"/>`; };
+/* ---- Bakteri dan Virus: gambar datar berpendar tanpa garis tepi dan tanpa muka; semua yang bergerak menghadap kanan ----
+   warna: [terang, utama, bayangan, gelap] */
+const KV_WARNA = { hijau: ['#dcf53c', '#9ccc0a', '#5b9200', '#4d7d00'], jingga: ['#ffc061', '#ff9a26', '#ff5a08', '#d94800'], toska: ['#7df0d8', '#1fb8a0', '#067a74', '#056560'], biru: ['#86d4ff', '#2a94e4', '#0d5cae', '#0c4c92'], ungu: ['#d9a8ff', '#9a4fe0', '#5f22a8', '#521c94'], merah: ['#ff9fc0', '#ec3d78', '#ab1450', '#940f45'], kuning: ['#fff27a', '#ffcf1a', '#ee9300', '#a86400'] };
+/** pendar lembut di sekeliling bentuk d */
+const kvPendar_ = (d, a) => `<path class="kv-pendar" d="${d}" fill="none" stroke="#fff" stroke-width="15" stroke-opacity=".2" stroke-linejoin="round"/><path class="kv-pendar" d="${d}" fill="none" stroke="${a}" stroke-width="7" stroke-opacity=".38" stroke-linejoin="round"/>`;
+/** badan bakteri: gradasi mengilap dengan bintik; bintik = [[x, y, r]], kilau = [x, y, rx, ry, putar] */
+const kvBadan_ = (d, [a, b, c, g], bintik = [], kilau) => { const id = 'pl' + ++noPola_;
+  return `<linearGradient id="${id}" x1=".2" y1="0" x2=".55" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".45" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient>${kvPendar_(d, a)}<path d="${d}" fill="url(#${id})"/>${bintik.map((p, i) => `<circle cx="${p[0]}" cy="${p[1]}" r="${p[2]}" fill="${i % 3 === 2 ? a : g}" fill-opacity="${i % 3 === 2 ? .75 : .5}"/>`).join('')}${kilau ? `<ellipse cx="${kilau[0]}" cy="${kilau[1]}" rx="${kilau[2]}" ry="${kilau[3]}" fill="#fff" fill-opacity=".6" transform="rotate(${kilau[4] || 0} ${kilau[0]} ${kilau[1]})"/>` : ''}`; };
 const kvLonjong_ = (x, y, rx, ry = rx) => `M${x - rx} ${y}a${rx} ${ry} 0 1 1 ${rx * 2} 0a${rx} ${ry} 0 1 1 ${-rx * 2} 0z`;
 const kvKapsul_ = (x, y, l, t) => { const r = Math.min(l, t) / 2; return `M${x + r} ${y}h${l - 2 * r}a${r} ${r} 0 0 1 ${r} ${r}v${t - 2 * r}a${r} ${r} 0 0 1 ${-r} ${r}h${2 * r - l}a${r} ${r} 0 0 1 ${-r} ${-r}v${2 * r - t}a${r} ${r} 0 0 1 ${r} ${-r}z`; };
+/** badan virus dari garis tepi d di sekitar (x, y): warna rata, lingkaran bayangan yang serong, dan kawah */
+const kvVirus_ = (d, x, y, r, [a, b, c]) => { const id = 'pl' + ++noPola_;
+  return `<clipPath id="${id}"><path d="${d}"/></clipPath>${kvPendar_(d, a)}<path d="${d}" fill="${b}"/><g clip-path="url(#${id})"><circle cx="${x + r * .28}" cy="${y - r * .3}" r="${r * .92}" fill="${a}" fill-opacity=".5"/><circle cx="${x - r * .42}" cy="${y + r * .42}" r="${r * .86}" fill="${c}" fill-opacity=".72"/></g>${[[.34, -.12, .17, c], [-.5, -.06, .2, c], [.05, -.62, .1, c], [.62, .28, .13, c], [-.12, .36, .17, a], [.24, .68, .1, c], [-.42, .62, .1, a], [.6, -.42, .07, c], [-.3, -.5, .08, a]].map(([p, q, u, w]) => `<circle cx="${(x + r * p).toFixed(1)}" cy="${(y + r * q).toFixed(1)}" r="${(r * u).toFixed(1)}" fill="${w}" fill-opacity=".8"/>`).join('')}`; };
 /** n titik di tepi lonjong berikut arah keluarnya (derajat) */
 const kvTepi_ = (n, x, y, rx, ry = rx, awal = 0) => Array.from({ length: n }, (_, i) => { const t = (i + awal) * 2 * Math.PI / n; return [x + rx * Math.cos(t), y + ry * Math.sin(t), Math.atan2(Math.sin(t) / ry, Math.cos(t) / rx) * 180 / Math.PI]; });
-/** kaki-kaki gemuk yang melambai */
-const kvKaki_ = (titik, p, [, b, , g], tebal = 7) => titik.map(([x, y, s], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})"><g class="kv-lambai" style="animation-delay:${-(i % 5) * .27}s"><path d="M-4 0H${p}" stroke="${g}" stroke-width="${tebal}" stroke-linecap="round"/><path d="M-4 0H${p}" stroke="${b}" stroke-width="${tebal - 3.8}" stroke-linecap="round"/></g></g>`).join('');
-/** rambut halus */
-const kvRambut_ = (titik, p, g) => titik.map(([x, y, s], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})"><path class="kv-lambai" style="animation-delay:${-(i % 5) * .27}s" d="M-2 0q${p / 2} ${i % 2 ? 3 : -3} ${p} 0" stroke="${g}" stroke-width="2" stroke-linecap="round" fill="none"/></g>`).join('');
-/** satu mata; kelopak = 0 terbuka, sampai .5 mengantuk; alis = derajat kemiringan (tanpa alis bila tidak diisi) */
-const kvMata_ = (x, y, r, [, b, c, g], kelopak = 0, alis) => `<g class="kv-kedip" style="animation-delay:${-(x * 7 % 40) / 10}s"><circle cx="${x}" cy="${y}" r="${r}" fill="#fff" stroke="${g}" stroke-width="1.8"/><g class="kv-lirik"><circle cx="${x + r * .22}" cy="${y + r * .08}" r="${r * .56}" fill="#23180f"/><circle cx="${x + r * .02}" cy="${y - r * .18}" r="${r * .2}" fill="#fff"/><circle cx="${x + r * .42}" cy="${y + r * .3}" r="${r * .1}" fill="#fff"/></g>${kelopak ? `<path d="M${x - r} ${y - r * .15 + kelopak * r * .3}A${r} ${r} 0 0 1 ${x + r} ${y - r * .15 + kelopak * r * .3}z" fill="${c}" stroke="${g}" stroke-width="1.8" stroke-linejoin="round"/>` : ''}</g>${alis === undefined ? '' : `<path d="M${x - r} ${y - r - 2}h${2 * r}" stroke="${g}" stroke-width="3" stroke-linecap="round" transform="rotate(${alis} ${x} ${y - r - 2})"/>`}`;
-/** mulut selebar 2p berpusat di (x, y) */
-const kvMulut_ = (jenis, x, y, p, g) => { const garis = d => `<path d="${d}" stroke="${g}" stroke-width="2.4" stroke-linecap="round" fill="none"/>`;
-  return jenis === 'buka' ? `<path d="M${x - p} ${y}q${p} ${p * .35} ${2 * p} 0q${-p * .1} ${p * 1.35} ${-p} ${p * 1.35}t${-p} ${-p * 1.35}z" fill="#6d1024" stroke="${g}" stroke-width="2" stroke-linejoin="round"/><ellipse cx="${x}" cy="${y + p * .98}" rx="${p * .5}" ry="${p * .27}" fill="#ff7d8c"/><path d="M${x - p * .55} ${y + p * .16}l${p * .2} ${p * .42} ${p * .22} ${-p * .36}z" fill="#fff"/>`
-    : jenis === 'taring' ? garis(`M${x - p} ${y}q${p} ${p * 1.1} ${2 * p} 0`) + `<path d="M${x + p * .2} ${y + p * .5}l${p * .22} ${p * .46} ${p * .26} ${-p * .58}z" fill="#fff" stroke="${g}" stroke-width="1.2" stroke-linejoin="round"/>`
-    : jenis === 'manyun' ? garis(`M${x - p} ${y + p * .4}q${p} ${-p * .9} ${2 * p} 0`) : jenis === 'oh' ? `<ellipse cx="${x}" cy="${y + 2}" rx="${p * .45}" ry="${p * .6}" fill="#6d1024" stroke="${g}" stroke-width="2"/>` : garis(`M${x - p} ${y}q${p} ${p} ${2 * p} 0`); };
-const kvPipi_ = (x1, x2, y) => `<g fill="#ff6f86" fill-opacity=".5"><ellipse cx="${x1}" cy="${y}" rx="4" ry="2.6"/><ellipse cx="${x2}" cy="${y}" rx="4" ry="2.6"/></g>`;
-const kvTokoh_ = (l, t, belakang, badan) => svg_(l, t, `<g class="kv-kenyal">${belakang}${badan}</g>`);
+/** titik di sekeliling kapsul mendatar */
+const kvTepiKapsul_ = (x, y, l, t, jarak = 8) => { const r = t / 2, lurus = Math.max(1, Math.round((l - t) / jarak)), busur = Math.max(2, Math.round(Math.PI * r / jarak));
+  return Array.from({ length: lurus + 1 }, (_, i) => x + r + (l - t) * i / lurus).flatMap(p => [[p, y, -90], [p, y + t, 90]]).concat(Array.from({ length: busur - 1 }, (_, i) => (i + 1) * 180 / busur - 90).flatMap(s => { const q = s * Math.PI / 180; return [[x + l - r + r * Math.cos(q), y + r + r * Math.sin(q), s], [x + r - r * Math.cos(q), y + r - r * Math.sin(q), s + 180]]; })); };
+/** rambut halus (pili) yang melambai; panjangnya selang-seling */
+const kvRambut_ = (titik, p, w) => titik.map(([x, y, s], i) => { const q = p * (i % 3 === 1 ? 1.45 : 1), k = i % 2 ? 1 : -1; return `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})"><path class="kv-lambai" style="animation-delay:${-(i % 5) * .27}s" d="M-2 0q${(q * .4).toFixed(1)} ${-3 * k} ${(q * .7).toFixed(1)} 0t${(q * .5).toFixed(1)} ${2 * k}" stroke="${w}" stroke-width="1.5" stroke-linecap="round" fill="none"/></g>`; }).join('');
+/** satu kuman utuh; semua pendarnya dipindah ke paling belakang supaya tidak menutupi rambut, paku, atau sel tetangga */
+const kvTokoh_ = (l, t, belakang, badan) => { let pendar = ''; badan = badan.replace(/<path class="kv-pendar"[^>]*>/g, p => { pendar += p; return ''; }); return svg_(l, t, `<g class="kv-kenyal">${pendar}${belakang}${badan}</g>`); };
 
 /* bakteri */
-/** Escherichia coli: kapsul berekor flagela */
-const basil_ = (w, muka = 1) => kvTokoh_(140, 78, [[62, 22, 22], [54, 34, 6], [54, 46, -6], [62, 58, -22]].map(c => cambuk_(c[0], c[1], 50, w[3], c[2], 2.8)).join('') + kvRambut_([62, 76, 90, 104, 118].flatMap(x => [[x, 16, -90 + (x - 90) / 2], [x, 64, 90 - (x - 90) / 2]]), 10, w[3]),
-  kvBadan_(kvKapsul_(46, 15, 86, 50), w, [[60, 32, 4], [68, 52, 5], [78, 26, 3], [88, 56, 3], [58, 46, 2.5], [120, 55, 3.5]], [72, 22, 13, 3])
-  + (muka ? kvMata_(94, 35, 10, w) + kvMata_(115, 36, 8, w) + kvMulut_('buka', 104, 48, 8, w[3]) : `<path d="M66 40c4-12 12 6 18-3s10 14 18 2 8 9 14 1-8 14-18 11-10-7-18-2-16 3-14-9z" fill="${w[0]}" stroke="${w[3]}" stroke-width="1.8" stroke-opacity=".7"/><circle cx="74" cy="28" r="4" fill="none" stroke="${w[3]}" stroke-width="1.8" stroke-opacity=".7"/>`));
-/** basil gemuk berkaki pendek di sekeliling badan */
-const gembul_ = w => kvTokoh_(86, 104, kvKaki_(kvTepi_(16, 43, 52, 28, 37, .5), 9, w), kvBadan_(kvLonjong_(43, 52, 29, 38), w, [[26, 70, 5], [36, 80, 3.5], [58, 76, 5], [22, 52, 3], [52, 22, 4], [64, 60, 3], [42, 68, 2.5]], [30, 27, 8, 4, -40])
-  + kvMata_(33, 44, 9.5, w) + kvMata_(54, 43, 8, w) + kvMulut_('taring', 45, 59, 12, w[3]) + kvPipi_(25, 63, 57));
-/** Vibrio cholerae: badan melengkung bermata satu, satu flagela */
-const vibrio_ = w => kvTokoh_(128, 66, cambuk_(50, 46, 48, w[3], -10, 3.4), kvBadan_('M46 56C36 50 38 38 46 32C62 8 104 4 118 30C126 46 108 58 100 46C92 36 74 40 66 50C60 58 52 60 46 56z', w, [[52, 46, 4], [64, 32, 4], [78, 20, 3], [58, 40, 2], [88, 32, 3]], [74, 20, 10, 3, -18]) + kvMata_(103, 28, 10, w) + kvMulut_('senyum', 110, 43, 5, w[3]));
-/** Staphylococcus: gerombolan bola, dua di antaranya bermuka */
-const kokus_ = w => kvTokoh_(104, 92, '', [[26, 30, 17], [56, 20, 16], [80, 36, 17], [24, 60, 16], [78, 66, 16], [51, 47, 21], [50, 74, 15]].map(([x, y, r]) => kvBadan_(kvLonjong_(x, y, r), w, [[x + r * .4, y + r * .5, 3], [x - r * .5, y + r * .35, 2]], [x - r * .4, y - r * .5, r * .3, r * .17, -35])).join('')
-  + kvMata_(43, 43, 7.5, w) + kvMata_(60, 43, 6.5, w) + kvMulut_('senyum', 52, 54, 7, w[3]) + kvMata_(80, 33, 6.5, w) + kvMulut_('oh', 81, 44, 4, w[3]));
-/** Streptococcus: untaian bola seperti ulat, yang terdepan bermuka */
-const streptokokus_ = w => kvTokoh_(146, 62, '', [[14, 36, 11], [32, 28, 12], [51, 31, 13], [70, 38, 13], [90, 34, 14], [118, 30, 21]].map(([x, y, r], i) => `<g class="kv-lompat" style="animation-delay:${i * .14 - 2}s">${kvBadan_(kvLonjong_(x, y, r), w, [[x + r * .3, y + r * .45, r * .16], [x - r * .4, y + r * .4, r * .12]], [x - r * .4, y - r * .5, r * .28, r * .15, -35])}${i === 5 ? kvMata_(112, 26, 7.5, w) + kvMata_(128, 26, 6.5, w) + kvMulut_('buka', 121, 36, 6.5, w[3]) : ''}</g>`).join(''));
-/** Neisseria: si kembar */
-const diplokokus_ = w => kvTokoh_(112, 78, kvRambut_(kvTepi_(9, 36, 40, 26, 28, 2.4).filter(p => p[0] < 44).concat(kvTepi_(9, 76, 40, 26, 28, .1).filter(p => p[0] > 68)), 10, w[3]), kvBadan_(kvLonjong_(38, 40, 26, 28), w, [[24, 54, 4], [34, 60, 3], [20, 40, 2.5]], [27, 22, 7, 3.5, -40]) + kvBadan_(kvLonjong_(75, 40, 26, 28), w, [[90, 54, 4], [80, 60, 3], [92, 40, 2.5]], [66, 21, 7, 3.5, -40])
-  + kvMata_(32, 36, 7, w) + kvMata_(47, 36, 7, w) + kvMulut_('senyum', 40, 48, 6, w[3]) + kvMata_(69, 36, 7, w) + kvMata_(84, 36, 7, w) + kvMulut_('buka', 77, 47, 6, w[3]) + kvPipi_(26, 90, 46));
-/** Treponema: badan ikal bermata mengantuk */
-const spiral_ = w => { const d = 'M10 34q9-32 18 0t18 0 18 0 18 0 18-8 20-2'; return kvTokoh_(136, 62, '', `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="${w[3]}" stroke-width="17"/><path d="${d}" stroke="${w[1]}" stroke-width="12"/><path d="${d}" stroke="${w[0]}" stroke-width="3" stroke-dasharray="7 12" transform="translate(-1 -3)"/></g>` + kvBadan_(kvLonjong_(114, 26, 17), w, [[120, 36, 3], [104, 34, 2]], [106, 14, 5, 2.5, -35]) + kvMata_(109, 24, 7, w, .6) + kvMata_(123, 24, 6, w, .6) + kvMulut_('senyum', 117, 34, 4.5, w[3])); };
-/** Clostridium tetani: seperti pemukul genderang; sporanya yang bermuka */
-const klostridium_ = w => kvTokoh_(144, 72, cambuk_(40, 32, 38, w[3], 12, 2.6) + cambuk_(40, 42, 38, w[3], -12, 2.6), kvBadan_(kvKapsul_(34, 26, 70, 22), w, [[48, 40, 3], [60, 33, 2.5], [72, 42, 3], [84, 33, 2]], [58, 30.5, 13, 2]) + kvBadan_(kvLonjong_(112, 36, 25), w, [[128, 50, 4], [96, 48, 3], [116, 56, 2.5]], [100, 20, 7, 3.5, -35]) + kvMata_(105, 33, 8, w) + kvMata_(122, 33, 8, w) + kvMulut_('taring', 114, 46, 8, w[3]));
-/** Nostoc: untaian sel tanpa muka; yang kuning adalah heterokista */
-const nostok_ = () => kvTokoh_(152, 58, `<path d="M14 34C40 8 58 54 84 32S126 16 138 26" stroke="#e8ffe9" stroke-opacity=".6" stroke-width="32" stroke-linecap="round" fill="none"/>`, [[14, 33], [29, 24], [45, 27], [60, 36], [77, 36], [93, 27], [108, 22], [123, 22], [138, 26]].map(([x, y], i) => { const beda = i % 4 === 3; return `<g class="kv-lompat" style="animation-delay:${i * .14 - 2}s">${kvBadan_(kvLonjong_(x, y, beda ? 11 : 9), beda ? LUCU_.kuning : LUCU_.toska, [[x + 2, y + 4, 2]], [x - 3, y - 4, 2.6, 1.5, -35], 2.2)}</g>`; }).join(''));
+/** Escherichia coli: berambut di seluruh badan, berekor flagela */
+const basil_ = w => kvTokoh_(144, 78, [[62, 26, 20], [52, 35, 6], [52, 44, -6], [62, 53, -20]].map(c => cambuk_(c[0], c[1], 48, w[2], c[2], 2)).join('') + kvRambut_(kvTepiKapsul_(48, 21, 82, 36, 7), 13, w[2]),
+  kvBadan_(kvKapsul_(48, 21, 82, 36), w, [[64, 44, 4], [76, 36, 2.5], [84, 47, 3], [94, 38, 3.5], [106, 46, 4], [116, 36, 2.5], [70, 50, 2], [100, 51, 2]], [82, 28, 24, 3]));
+/** basil gemuk berambut panjang */
+const gembul_ = w => kvTokoh_(96, 112, kvRambut_(kvTepi_(30, 48, 56, 26, 38), 15, w[2]), kvBadan_(kvLonjong_(48, 56, 27, 39), w, [[38, 72, 5], [56, 80, 3.5], [60, 60, 3], [44, 54, 3], [58, 42, 4], [36, 84, 2.5], [48, 34, 2.5], [66, 70, 2.5]], [37, 38, 4.5, 13, 14]));
+/** Vibrio cholerae: melengkung seperti koma, satu flagela */
+const vibrio_ = w => kvTokoh_(128, 66, cambuk_(50, 46, 48, w[2], -10, 2.8), kvBadan_('M46 56C36 50 38 38 46 32C62 8 104 4 118 30C126 46 108 58 100 46C92 36 74 40 66 50C60 58 52 60 46 56z', w, [[52, 46, 4], [66, 34, 3], [78, 24, 3], [92, 28, 4], [108, 38, 4], [102, 22, 2.5]], [76, 18, 14, 2.6, -17]));
+/** Staphylococcus: gerombolan bola */
+const kokus_ = w => kvTokoh_(104, 94, '', [[26, 30, 17], [56, 20, 16], [80, 37, 17], [24, 60, 16], [78, 67, 16], [50, 75, 15], [51, 47, 21]].map(([x, y, r]) => kvBadan_(kvLonjong_(x, y, r), w, [[x + r * .35, y + r * .45, 3], [x - r * .35, y + r * .4, 2], [x + r * .3, y - r * .1, 2]], [x - r * .32, y - r * .48, r * .34, r * .16, -30])).join(''));
+/** Streptococcus: untaian bola yang bergelombang */
+const streptokokus_ = w => kvTokoh_(146, 58, '', [[14, 34], [33, 27], [52, 27], [71, 33], [91, 34], [111, 28], [130, 24]].map(([x, y], i) => `<g class="kv-lompat" style="animation-delay:${i * .14 - 2}s">${kvBadan_(kvLonjong_(x, y, 11.5), w, [[x + 4, y + 5, 2.4], [x - 4, y + 4, 1.6]], [x - 3.5, y - 5.5, 4, 1.9, -30])}</g>`).join(''));
+/** Neisseria: sepasang bola */
+const diplokokus_ = w => kvTokoh_(116, 80, kvRambut_(kvTepi_(14, 40, 40, 25, 25).filter(p => p[0] < 50).concat(kvTepi_(14, 76, 40, 25, 25).filter(p => p[0] > 66)), 12, w[2]), [40, 76].map(x => kvBadan_(kvLonjong_(x, 40, 22, 25), w, [[x - 8, 50, 4], [x + 7, 42, 3], [x + 3, 56, 3], [x + 9, 28, 2.5]], [x - 7, 25, 6.5, 3, -35])).join(''));
+/** Treponema: badan ikal */
+const spiral_ = ([a, b, c]) => { const d = 'M12 34q9.5-34 19 0t19 0 19 0 19 0 19 0 19-4'; return kvTokoh_(138, 64, '', `<g fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${d}" stroke="#fff" stroke-width="20" stroke-opacity=".2"/><path d="${d}" stroke="${c}" stroke-width="11"/><path d="${d}" stroke="${b}" stroke-width="8" transform="translate(-.8 -1)"/><path d="${d}" stroke="${a}" stroke-width="2.8" transform="translate(-1.8 -2.5)"/></g>`); };
+/** Clostridium tetani: seperti pemukul genderang karena sporanya di ujung */
+const klostridium_ = w => kvTokoh_(144, 68, [[40, 28, 16], [36, 34, 0], [40, 40, -16]].map(c => cambuk_(c[0], c[1], 34, w[2], c[2], 2)).join('') + kvRambut_(kvTepiKapsul_(32, 24, 76, 20, 8).filter(p => p[0] > 38 && p[0] < 98), 10, w[2]), kvBadan_(kvKapsul_(32, 24, 76, 20), w, [[46, 38, 2.5], [60, 32, 2], [72, 38, 3], [84, 33, 2]], [66, 28.5, 22, 1.8]) + kvBadan_(kvLonjong_(114, 34, 20), [w[0], w[0], w[1], w[2]], [[120, 44, 3.5], [106, 40, 2.5], [122, 30, 2]], [106, 23, 7, 3, -30]));
+/** Nostoc: untaian sel berselubung; yang kuning adalah heterokista */
+const nostok_ = () => kvTokoh_(152, 58, `<path d="M14 34C40 8 58 54 84 32S126 16 138 26" stroke="#eaffdf" stroke-opacity=".5" stroke-width="32" stroke-linecap="round" fill="none"/>`, [[14, 33], [29, 24], [45, 27], [60, 36], [77, 36], [93, 27], [108, 22], [123, 22], [138, 26]].map(([x, y], i) => { const beda = i % 4 === 3, r = beda ? 11 : 9; return `<g class="kv-lompat" style="animation-delay:${i * .14 - 2}s">${kvBadan_(kvLonjong_(x, y, r), beda ? KV_WARNA.kuning : KV_WARNA.toska, [[x + 2, y + 4, 2]], [x - 3, y - 4.5, 3, 1.5, -30])}</g>`; }).join(''));
 
 /* virus */
-/** virus korona: duri berujung corong, wajah galak */
-const korona_ = w => kvTokoh_(108, 108, `<g class="kv-duri">${kvPutar_(12, 54, 54, () => `<path d="M54 26V9" stroke="${w[3]}" stroke-width="8.500"/><path d="M54 27V9" stroke="${w[1]}" stroke-width="4.500"/><ellipse cx="54" cy="8" rx="9" ry="4.500" fill="${w[2]}" stroke="${w[3]}" stroke-width="2"/>`)}</g>`, kvBadan_(kvLonjong_(54, 54, 32), w, [[36, 68, 5], [72, 72, 4], [54, 78, 4.5], [66, 30, 3], [30, 52, 3], [78, 56, 3.5]], [40, 34, 8, 4, -38]) + kvMata_(43, 52, 8, w, 0, 20) + kvMata_(65, 52, 8, w, 0, -20) + kvMulut_('manyun', 54, 68, 9, w[3]));
-/** virus bertentakel bulat, bermata satu */
-const tentakel_ = w => kvTokoh_(104, 104, kvTepi_(9, 52, 52, 26, 26, .25).map(([x, y, s], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})"><g class="kv-lambai" style="animation-delay:${-(i % 5) * .27}s"><path d="M-3 0H14" stroke="${w[3]}" stroke-width="7"/><path d="M-3 0H14" stroke="${w[1]}" stroke-width="3"/><circle cx="16" r="5.500" fill="${w[1]}" stroke="${w[3]}" stroke-width="2"/></g></g>`).join(''), kvBadan_(kvLonjong_(52, 52, 28), w, [[34, 62, 4], [70, 66, 4], [40, 74, 3], [72, 40, 2.5]], [38, 34, 7, 3.5, -38]) + kvMata_(53, 46, 13, w) + kvMulut_('buka', 53, 63, 9, w[3]));
+/** duri pendek dan tumpul seperti roda gigi */
+const korona_ = w => kvTokoh_(108, 108, `<g class="kv-duri">${kvPutar_(12, 54, 54, () => `<path d="M54 24V7" stroke="#fff" stroke-width="13" stroke-opacity=".2"/><rect x="50.5" y="6" width="7" height="20" rx="1.5" fill="${w[1]}"/><rect x="50.5" y="6" width="3" height="20" rx="1.5" fill="${w[0]}" fill-opacity=".6"/>`)}</g>`, kvVirus_(kvLonjong_(54, 54, 34), 54, 54, 34, w));
+/** virus dengan paku berujung bulat */
+const tentakel_ = w => kvTokoh_(104, 104, kvTepi_(12, 52, 52, 27, 27).map(([x, y, s], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})"><g class="kv-lambai" style="animation-delay:${-(i % 5) * .27}s"><path d="M-3 0H14" stroke="${w[1]}" stroke-width="3.5"/><circle cx="16" r="5" fill="${w[1]}"/><circle cx="14.5" cy="-1.5" r="1.8" fill="${w[0]}"/></g></g>`).join(''), kvVirus_(kvLonjong_(52, 52, 29), 52, 52, 29, w));
 /** bakteriofag T4: kepala bersegi, ekor berulir, kaki yang mengayuh; y = puncak kepala, alas selalu di 104 */
-const fag_ = (w, muka = 1, y = 4) => `<g stroke-linecap="round" stroke-linejoin="round" fill="none">${[[-1, 26, 34], [-1, 15, 20], [1, 15, 20], [1, 26, 34]].map(([s, x, u], i) => `<g class="kv-kayuh" style="transform-origin:40px 90px;animation-delay:${-i * .35}s">${[[w[3], 6], [w[1], 2.6]].map(([c, t]) => `<path d="M${40 + s * 5} 91L${40 + s * x} 78L${40 + s * u} 102" stroke="${c}" stroke-width="${t}"/>`).join('')}</g>`).join('')}</g>
-  <path d="M40 ${y + 48}V88" stroke="${w[3]}" stroke-width="17"/><path d="M40 ${y + 48}V88" stroke="${w[1]}" stroke-width="12"/><path d="M40 ${y + 52}V88" stroke="${w[2]}" stroke-width="12" stroke-dasharray="3 4"/><path d="M27 87h26l-5 8H32z" fill="${w[2]}" stroke="${w[3]}" stroke-width="2.400" stroke-linejoin="round"/>
-  ${kvBadan_(`M40 ${y}l22 12v26L40 ${y + 50} 18 ${y + 38}v-26z`, w, [[28, y + 38, 3], [54, y + 36, 3], [50, y + 10, 2.5]], [29, y + 13, 5, 2.6, -30])}${muka ? kvMata_(40, y + 23, 10, w) + kvMulut_('senyum', 40, y + 38, 6, w[3]) : `<path d="M40 ${y}v14M18 ${y + 12}l22 2 22-2M40 ${y + 14}L28 ${y + 34}h24zM28 ${y + 34}l-10 4M52 ${y + 34}l10 4M28 ${y + 34}l12 16 12-16" stroke="${w[3]}" stroke-width="1.500" fill="none" stroke-linejoin="round"/>`}`;
-const fagTokoh_ = (w, muka) => kvTokoh_(80, 108, '', fag_(w, muka));
+const fag_ = (w, y = 4) => `<g stroke-linecap="round" stroke-linejoin="round" fill="none">${[[-1, 26, 34], [-1, 15, 20], [1, 15, 20], [1, 26, 34]].map(([s, x, u], i) => `<g class="kv-kayuh" style="transform-origin:40px 90px;animation-delay:${-i * .35}s"><path d="M${40 + s * 5} 91L${40 + s * x} 78L${40 + s * u} 102" stroke="${w[2]}" stroke-width="3.4"/></g>`).join('')}</g>
+  <rect x="32" y="${y + 46}" width="16" height="${42 - y}" fill="${w[1]}"/><rect x="34" y="${y + 46}" width="4" height="${42 - y}" fill="${w[0]}"/><path d="M40 ${y + 50}V88" stroke="${w[2]}" stroke-width="16" stroke-dasharray="2.6 4"/><path d="M28 87h24l-5 8H33z" fill="${w[2]}"/><rect x="29" y="${y + 47}" width="22" height="4" rx="2" fill="${w[2]}"/>
+  ${kvPendar_(`M40 ${y}l22 12v26L40 ${y + 50} 18 ${y + 38}v-26z`, w[0])}<path d="M40 ${y}l22 12v26L40 ${y + 50} 18 ${y + 38}v-26z" fill="${w[1]}"/><path d="M40 ${y}L18 ${y + 12}l22 3zM18 ${y + 12}l22 3-12 20z" fill="${w[0]}"/><path d="M40 ${y + 15}l12 20H28z" fill="${w[0]}" fill-opacity=".5"/><path d="M62 ${y + 12}v26l-10-3zM52 ${y + 35}l10 3-22 12zM28 ${y + 35}h24L40 ${y + 50}z" fill="${w[2]}" fill-opacity=".75"/><path d="M28 ${y + 35}L18 ${y + 38}l22 12z" fill="${w[2]}" fill-opacity=".5"/>`;
+const fagTokoh_ = w => kvTokoh_(80, 108, '', fag_(w));
 /** adenovirus: badan bersegi enam dengan enam serabut */
-const adeno_ = w => kvTokoh_(100, 104, kvPutar_(6, 50, 52, () => `<path d="M50 24V8" stroke="${w[3]}" stroke-width="3"/><circle cx="50" cy="7" r="5" fill="${w[0]}" stroke="${w[3]}" stroke-width="2.200"/>`), kvBadan_('M50 20l28 16v32L50 84 22 68V36z', w, [[34, 66, 4], [66, 66, 4], [50, 76, 3], [70, 42, 2.5]], [35, 36, 7, 3, -30]) + kvMata_(41, 48, 8, w) + kvMata_(60, 48, 8, w) + kvMulut_('taring', 50, 61, 8, w[3]) + kvPipi_(31, 69, 60));
-/** virus mosaik tembakau (heliks): protein tersusun ulir, tanpa muka */
-const heliks_ = w => kvTokoh_(140, 54, `<path d="M26 27c-8-14-12 12-17-2s-3 10-7 4" stroke="${LUCU_.merah[1]}" stroke-width="3.500" fill="none" stroke-linecap="round"/>`, Array.from({ length: 12 }, (_, i) => `<g transform="translate(${28 + i * 9} 27) rotate(14)"><rect x="-6" y="-19" width="12" height="38" rx="6" fill="${i % 2 ? w[1] : w[2]}" stroke="${w[3]}" stroke-width="2.200"/><path d="M-1-13v9" stroke="#fff" stroke-opacity=".65" stroke-width="3" stroke-linecap="round"/></g>`).join(''));
-/** virus influenza: gumpalan berbulu yang sedang kesal */
-const influenza_ = w => { const n = 13, d = kvTepi_(n, 50, 46, 34, 31).map(([x, y], i, s) => { const q = s[(i + 1) % n]; return `${i ? '' : `M${x.toFixed(1)} ${y.toFixed(1)}`}A9.500 9.500 0 0 1 ${q[0].toFixed(1)} ${q[1].toFixed(1)}`; }).join('') + 'z';
-  return kvTokoh_(100, 92, '', kvBadan_(d, w, [[30, 64, 4], [68, 66, 5], [50, 72, 3], [72, 36, 3]], [32, 26, 7, 3.5, -35]) + kvMata_(40, 44, 8.5, w, .8) + kvMata_(61, 44, 8.5, w, .8) + kvMulut_('manyun', 51, 60, 7, w[3])); };
+const adeno_ = w => kvTokoh_(100, 104, kvPutar_(6, 50, 52, () => `<path d="M50 24V8" stroke="${w[2]}" stroke-width="2.6"/><circle cx="50" cy="7" r="5" fill="${w[1]}"/><circle cx="48.5" cy="5.5" r="1.8" fill="${w[0]}"/>`), kvVirus_('M50 20l28 16v32L50 84 22 68V36z', 50, 52, 31, w));
+/** virus mosaik tembakau (heliks): protein tersusun ulir, RNA-nya tampak di ujung */
+const heliks_ = w => kvTokoh_(140, 54, `<path d="M26 27c-8-14-12 12-17-2s-3 10-7 4" stroke="${KV_WARNA.merah[1]}" stroke-width="3" fill="none" stroke-linecap="round"/>${kvPendar_(kvKapsul_(20, 9, 112, 36), w[0])}`, Array.from({ length: 13 }, (_, i) => `<g transform="translate(${27 + i * 8.4} 27) rotate(14)"><rect x="-5.5" y="-19" width="11" height="38" rx="5.5" fill="${i % 2 ? w[1] : w[2]}"/><path d="M-1-13v11" stroke="${w[0]}" stroke-width="3" stroke-linecap="round"/><circle cx="1" cy="9" r="1.8" fill="${w[0]}" fill-opacity=".7"/></g>`).join(''));
+/** virus influenza: lonjong, dua macam paku */
+const influenza_ = w => kvTokoh_(108, 92, kvTepi_(22, 54, 46, 34, 27).map(([x, y, s], i) => `<g transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${s.toFixed(0)})">${i % 4 ? `<path d="M-2 0H11" stroke="${w[2]}" stroke-width="4" stroke-linecap="round"/>` : `<path d="M-2 0H10" stroke="${KV_WARNA.kuning[2]}" stroke-width="2.4"/><circle cx="11" r="4" fill="${KV_WARNA.kuning[1]}"/>`}</g>`).join(''), kvVirus_(kvLonjong_(54, 46, 36, 29), 54, 46, 33, w));
 /** virus rabies: berbentuk peluru */
-const rabies_ = w => kvTokoh_(124, 66, kvRambut_([20, 34, 48, 62, 76].flatMap(x => [[x, 13, -90], [x, 53, 90]]), 9, w[3]), kvBadan_('M12 14C28 10 66 10 82 12C106 14 116 24 116 33S106 52 82 54C66 56 28 56 12 52C18 40 18 26 12 14z', w, [[26, 44, 4], [40, 28, 3], [54, 46, 4], [30, 24, 2.5], [62, 24, 2.5]], [48, 18, 14, 2.6]) + kvMata_(86, 28, 9.5, w) + kvMata_(104, 30, 6, w) + kvMulut_('buka', 94, 41, 6, w[3]));
-/** virus Ebola: cacing panjang yang melengkung */
-const ebola_ = w => { const d = 'M12 44C30 18 46 58 66 40S88 10 108 18'; return kvTokoh_(136, 64, '', `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="${w[3]}" stroke-width="18"/><path d="${d}" stroke="${w[1]}" stroke-width="13"/><path d="${d}" stroke="${w[2]}" stroke-width="13" stroke-dasharray=".1 15" stroke-opacity=".6"/><path d="${d}" stroke="${w[0]}" stroke-width="3" transform="translate(-1 -3.500)" stroke-opacity=".8"/></g>` + kvBadan_(kvLonjong_(112, 24, 17), w, [[118, 34, 3]], [104, 12, 5, 2.5, -35]) + kvMata_(107, 21, 7, w) + kvMata_(122, 22, 6, w) + kvMulut_('oh', 116, 32, 5, w[3])); };
-/** HIV: selubung berkenop dengan inti kerucut, tanpa muka */
-const hiv_ = w => kvTokoh_(96, 96, `<g class="kv-duri">${kvPutar_(10, 48, 48, () => `<path d="M48 18V9" stroke="${w[3]}" stroke-width="4"/><circle cx="48" cy="8" r="5.500" fill="${w[1]}" stroke="${w[3]}" stroke-width="2"/>`)}</g>`, kvBadan_(kvLonjong_(48, 48, 32), [w[0], w[0], w[1], w[3]], [], [34, 29, 7, 3.5, -38]) + `<path d="M37 30h22c5 0 6 4 5 8l-10 30c-2 5-10 5-12 0L32 38c-1-4 0-8 5-8z" fill="${w[1]}" stroke="${w[3]}" stroke-width="2.200"/><path d="M43 37c9 5-4 9 4 14s-2 8 2 12M54 37c-7 6 4 10-2 16" stroke="#fff" stroke-width="2.600" fill="none" stroke-linecap="round"/>`);
+const rabies_ = w => kvTokoh_(124, 66, [20, 30, 40, 50, 60, 70, 80].flatMap(x => [[x, 13, -1], [x, 53, 1]]).map(([x, y, s]) => `<path d="M${x} ${y}v${s * 8}" stroke="${w[2]}" stroke-width="4" stroke-linecap="round"/>`).join(''), kvBadan_('M12 14C28 10 66 10 82 12C106 14 116 24 116 33S106 52 82 54C66 56 28 56 12 52C18 40 18 26 12 14z', w, [[30, 42, 4], [44, 30, 3], [56, 44, 4], [70, 32, 3], [84, 42, 4], [98, 32, 3], [34, 28, 2]], [56, 18, 26, 2.4]));
+/** virus Ebola: benang panjang yang melengkung */
+const ebola_ = ([a, b, c]) => { const d = 'M12 46C32 14 48 60 70 38S96 6 116 14S124 40 108 38'; return kvTokoh_(136, 64, '', `<g fill="none" stroke-linecap="round"><path d="${d}" stroke="#fff" stroke-width="21" stroke-opacity=".2"/><path d="${d}" stroke="${c}" stroke-width="12"/><path d="${d}" stroke="${b}" stroke-width="9" transform="translate(-.8 -1)"/><path d="${d}" stroke="${c}" stroke-width="4" stroke-dasharray=".1 11" stroke-opacity=".7"/><path d="${d}" stroke="${a}" stroke-width="2.6" transform="translate(-1.5 -3)"/></g>`); };
+/** HIV: selubung berkenop dengan inti kerucut */
+const hiv_ = w => kvTokoh_(96, 96, `<g class="kv-duri">${kvPutar_(12, 48, 48, () => `<path d="M48 18V9" stroke="${w[2]}" stroke-width="3"/><circle cx="48" cy="8" r="4.5" fill="${w[1]}"/>`)}</g>`, `${kvPendar_(kvLonjong_(48, 48, 32), w[0])}<circle cx="48" cy="48" r="32" fill="${w[1]}"/><circle cx="48" cy="48" r="27" fill="${w[0]}"/><path d="M37 30h22c5 0 6 4 5 8l-10 28c-2 5-10 5-12 0L32 38c-1-4 0-8 5-8z" fill="${w[2]}"/><path d="M43 36c9 5-4 9 4 14s-2 8 2 12M54 36c-7 6 4 10-2 16" stroke="${KV_WARNA.kuning[0]}" stroke-width="2.6" fill="none" stroke-linecap="round"/><ellipse cx="33" cy="29" rx="7" ry="3" fill="#fff" fill-opacity=".6" transform="rotate(-38 33 29)"/>`);
 
 /** yang bergiliran lewat, per kelompok: [lebar, gambar] */
 const LEWAT_ = {
-  flagel: [[94, () => basil_(LUCU_.biru)], [86, () => vibrio_(LUCU_.merah)], [94, () => klostridium_(LUCU_.ungu)], [90, () => basil_(LUCU_.toska, 0)], [86, () => vibrio_(LUCU_.hijau)], [94, () => basil_(LUCU_.merah)]],
-  bakteri: [[60, () => gembul_(LUCU_.hijau)], [94, () => streptokokus_(LUCU_.ungu)], [66, () => kokus_(LUCU_.kuning)], [90, nostok_], [74, () => diplokokus_(LUCU_.merah)], [88, () => spiral_(LUCU_.biru)], [60, () => gembul_(LUCU_.toska)]],
-  virus: [[68, () => korona_(LUCU_.hijau)], [84, () => heliks_(LUCU_.toska)], [64, () => tentakel_(LUCU_.ungu)], [64, () => influenza_(LUCU_.biru)], [80, () => rabies_(LUCU_.merah)], [58, () => hiv_(LUCU_.toska)], [84, () => ebola_(LUCU_.kuning)], [62, () => adeno_(LUCU_.merah)]],
-  fag: [[52, () => fagTokoh_(LUCU_.abu, 1)], [52, () => fagTokoh_(LUCU_.jingga, 1)], [50, () => fagTokoh_(LUCU_.biru, 0)], [52, () => fagTokoh_(LUCU_.ungu, 1)]],
+  flagel: [[98, () => basil_(KV_WARNA.hijau)], [86, () => vibrio_(KV_WARNA.merah)], [98, () => klostridium_(KV_WARNA.ungu)], [98, () => basil_(KV_WARNA.biru)], [86, () => vibrio_(KV_WARNA.hijau)], [98, () => basil_(KV_WARNA.merah)]],
+  bakteri: [[60, () => gembul_(KV_WARNA.hijau)], [92, () => streptokokus_(KV_WARNA.ungu)], [64, () => kokus_(KV_WARNA.kuning)], [90, nostok_], [72, () => diplokokus_(KV_WARNA.merah)], [88, () => spiral_(KV_WARNA.biru)], [60, () => gembul_(KV_WARNA.toska)]],
+  virus: [[66, () => korona_(KV_WARNA.jingga)], [84, () => heliks_(KV_WARNA.toska)], [62, () => tentakel_(KV_WARNA.ungu)], [68, () => influenza_(KV_WARNA.biru)], [80, () => rabies_(KV_WARNA.merah)], [58, () => hiv_(KV_WARNA.toska)], [84, () => ebola_(KV_WARNA.merah)], [62, () => adeno_(KV_WARNA.hijau)]],
+  fag: [[52, () => fagTokoh_(KV_WARNA.ungu)], [52, () => fagTokoh_(KV_WARNA.jingga)], [52, () => fagTokoh_(KV_WARNA.biru)]],
   leukosit: ['neutrofil', 'basofil', 'monosit', 'eosinofil', 'limfosit'].map(j => [48, () => j === 'basofil' ? histamin_() : leukosit_(j)]),
   darah: [[44, () => `<div class="dr-putar">${eritrosit_(.86)}</div>`], [34, () => TROMBOSIT], [36, () => eritrosit_(.55)]]
 };
@@ -5313,29 +5307,28 @@ const TEMA_ = {
       const k = (.78 + .42 * tinggi).toFixed(2);
       return `<g transform="translate(22 90) scale(${k}) translate(-22 -90)">${TERARIUM_BENDA[i % 5]()}</g>`;
     } },
-  kuman: { nama: 'Bakteri dan Virus', ket: 'Kuman lucu berenang', bar: ['#6b3508', '#1a0d03'],
+  kuman: { nama: 'Bakteri dan Virus', ket: 'Kuman berenang', bar: ['#6b3508', '#1a0d03'],
     w: ['#fff1d9', '#ffbf73', '#4a2708', '#f0a14e', '#c46f1e'], m: ['#2a1505', '#7a4212', '#fff3e0', '#5c300c', '#3a1d07'],
     siswa: 'Tiap tugas membiakkan satu bakteri atau virus. Setelah dinilai, ia tumbuh besar.', kosong: 'Bakteri pertamamu akan muncul di sini.', guru: 'tinggi bakteri dan virus',
     latar: () => lapis_('M0 128V52C40 26 78 30 110 48C150 22 206 24 246 46C292 24 348 26 400 50V128z', 1)
       + `<svg class="pg-bukit kv-gelembung" viewBox="0 0 400 210" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${[[30, 96, 13], [84, 30, 8], [132, 112, 17], [176, 60, 7], [214, 132, 11], [238, 22, 15], [286, 88, 9], [322, 140, 16], [352, 44, 7], [388, 104, 12], [60, 150, 7], [262, 166, 7]].map(([x, y, r], i) => `<circle cx="${x}" cy="${y}" r="${r}" style="animation-delay:${-i * 1.3}s"/>`).join('')}</svg>`
-      + hias_('left:-20px;top:46%;width:92px', gembul_(LUCU_.kuning), 'kv-jauh apung') + hias_('right:-16px;top:40%;width:84px', tentakel_(LUCU_.merah), 'kv-jauh apung')
-      + hias_('', korona_(LUCU_.hijau), 'kv-pojok apung')
+      + hias_('left:-20px;top:46%;width:92px', gembul_(KV_WARNA.kuning), 'kv-jauh apung') + hias_('right:-16px;top:40%;width:84px', tentakel_(KV_WARNA.merah), 'kv-jauh apung')
+      + hias_('', korona_(KV_WARNA.jingga), 'kv-pojok apung')
       + lajur_([[31, 'flagel', 25, -11, 58, 0, 'atas'], [44, 'virus', 34, -21, 40, 1], [52, 'fag', 29, -16, 8, 0], [58, 'bakteri', 38, -8, 62, 0], [63, 'flagel', 27, -20, 26, 1]])
-      + hias_('', `<div class="kv-ayun" style="width:58px">${gembul_(LUCU_.toska)}</div>`, 'kv-lintas contoh'),
+      + hias_('', `<div class="kv-ayun" style="width:58px">${gembul_(KV_WARNA.hijau)}</div>`, 'kv-lintas contoh'),
     tanah: () => lapis_('M0 78C50 68 90 84 150 78S250 70 300 80S370 74 400 78V128H0z', 2)
       + `<svg class="pola bawah" style="bottom:0" height="50" aria-hidden="true"><defs><pattern id="pl${++noPola_}" width="90" height="50" patternUnits="userSpaceOnUse">${bercak_(sebar_(16, 45, 27, 42, 20), 2.2, '#fff', .18)}${bercak_([[12, 34], [50, 16], [76, 40]], 4, '#4a2708', .16)}</pattern></defs><rect width="100%" height="50" fill="url(#pl${noPola_})"/></svg>`
       + lajur_([[null, 'flagel', 26, -10, 40, 1, 'kv-dasar']]),
     benda(tahap, tinggi, i){
-      const warna = [LUCU_.hijau, LUCU_.ungu, LUCU_.merah, LUCU_.biru, LUCU_.kuning, LUCU_.toska], w = warna[i % 6];
-      // belum dikerjakan: spora yang masih tidur
-      if (!tahap) return kvBadan_(kvLonjong_(22, 74, 15, 14), w, [[30, 81, 2.5], [14, 80, 2]], [16, 66, 4, 2, -35], 2) + `<path d="M12 74q3.500 3 7 0M24 74q3.500 3 7 0M19 80q3 2 6 0" stroke="${w[3]}" stroke-width="1.800" stroke-linecap="round" fill="none"/>`;
+      const warna = [KV_WARNA.hijau, KV_WARNA.ungu, KV_WARNA.merah, KV_WARNA.biru, KV_WARNA.kuning, KV_WARNA.toska], w = warna[i % 6];
+      // belum dikerjakan: spora yang belum tumbuh
+      if (!tahap) return kvBadan_(kvLonjong_(22, 76, 11), [w[0], w[0], w[1], w[2]], [[26, 81, 2], [18, 79, 1.6]], [18, 70, 3.6, 1.8, -30]);
       const t = tahap === 1 ? 40 : 50 + 32 * tinggi, y = 88 - t;
       const taruh = s => { const [, l, k] = s.match(/viewBox="0 0 (\S+) (\S+)"/), z = Math.min(46 / l, t / k); return `<g transform="translate(${22 - l * z / 2} ${88 - k * z}) scale(${z})">${s}</g>`.replace('<svg ', `<svg width="${l}" height="${k}" `); };
-      // batang tegak: badannya memanjang, mukanya tetap di atas
-      const tegak = mata => kvKaki_(Array.from({ length: Math.max(2, Math.floor((t - 24) / 9)) }, (_, k) => [[8, y + 15 + k * 9, 180], [36, y + 15 + k * 9, 0]]).flat(), 5, w, 5.4) + kvBadan_(kvKapsul_(8, y, 28, t), w, [[16, 80, 2.5], [28, 74, 2], [27, y + t * .7, 2.5]], [16, y + 7, 4, 2, -35], 2)
-        + (mata === 1 ? kvMata_(22, y + 16, 7.5, w) + kvMulut_('buka', 22, y + 28, 5, w[3]) : kvMata_(16.5, y + 15, 5.2, w) + kvMata_(28, y + 15, 4.6, w) + kvMulut_('taring', 22.5, y + 23, 6, w[3]));
-      const fag = () => { const s = t / 104; return `<g transform="translate(${22 - 40 * s * 1.05} ${88 - 104 * s}) scale(${s * 1.05} ${s})">${fag_(i % 4 ? w : LUCU_.jingga, 1)}</g>`; };
-      return [() => tegak(2), fag, () => taruh(gembul_(w)), () => tegak(1), () => taruh(korona_(w)), () => taruh(tentakel_(w)), () => tegak(2), fag, () => taruh(adeno_(w)), () => taruh(influenza_(w))][i % 10]();
+      // batang tegak: kapsul mendatar yang diputar, panjangnya mengikuti nilai
+      const tegak = () => `<g transform="translate(0 88) rotate(-90)">${kvRambut_(kvTepiKapsul_(0, 10, t, 24, 6), 8, w[2])}${kvBadan_(kvKapsul_(0, 10, t, 24), w, [[t * .2, 26, 3], [t * .42, 20, 2.2], [t * .55, 28, 2.5], [t * .74, 22, 3], [t * .86, 27, 2]], [t * .5, 15, t * .28, 1.8])}</g>`;
+      const fag = () => { const s = t / 104; return `<g transform="translate(${22 - 40 * s * 1.05} ${88 - 104 * s}) scale(${s * 1.05} ${s})">${fag_(w)}</g>`; };
+      return [tegak, fag, () => taruh(gembul_(w)), () => taruh(korona_(KV_WARNA.jingga)), tegak, () => taruh(tentakel_(w)), tegak, fag, () => taruh(adeno_(w)), () => taruh(influenza_(w))][i % 10]();
     } },
   darah: { nama: 'Peredaran Darah', ket: 'Jantung dan sel darah', bar: ['#6e0f1d', '#170407'],
     w: ['#fff0ed', '#ffb3ae', '#46101a', '#f08a88', '#a81c2b'], m: ['#2c070d', '#7a1a27', '#fff0ef', '#5a141f', '#4a0c16'],
