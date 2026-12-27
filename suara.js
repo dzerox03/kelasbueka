@@ -2,6 +2,8 @@
    Dimuat setelah halaman tampil. Setiap berkas ini berubah, naikkan nomor ?v= di BERKAS_SUARA (index.html) dan di sw.js.
 
    Dipakai dari luar: SUARA.efek(nama, pilihan) lewat bunyi() di index.html, dan SUARA.atur() setelah pengaturan berubah.
+   Musik tidak diracik sambil diputar, karena di HP hasilnya putus-putus: tiap potongan lagu (beberapa detik, lengkap dengan gemanya) dihitung
+   lebih dulu di latar belakang oleh racik(), lalu diputar sebagai satu rekaman lewat jalur berpenyangga besar (ctxM). Efek suara memakai jalur cepat (ctx).
    Musik dipilih sendiri oleh detak_() dari keadaan aplikasi: tema di luar game, lagu khas di tiap game, hening saat kuis.
 
    Cara menulis lagu (LAGU):
@@ -200,14 +202,14 @@ const SUARA = (() => {
     balok: { d: .1, f: [860, 820], redam: 45 }, detak: { d: .05, f: [2100, 1900], redam: 90, bising: .3, saring: .9 }, denting: { d: .8, f: [2637, 2637], redam: 5 }
   };
   const acak = (a, b) => a + Math.random() * (b - a), hz = m => 440 * Math.pow(2, (m - 69) / 12);
-  const simpan = {};
+  const simpan = {}, GAUNG = 1.7; // lama gaung (detik)
   /** meratakan keras contoh bunyi dan menghaluskan ujungnya supaya tidak meletup */
   function rapi(x){
     let p = 0; for (const v of x) p = Math.max(p, Math.abs(v)); const n = Math.min(400, x.length >> 1);
     for (let i = 0; i < x.length; i++) x[i] = x[i] / (p || 1) * Math.min(1, (x.length - 1 - i) / n);
     return x;
   }
-  function keBuffer(x){ const b = ctx.createBuffer(1, x.length, SR); b.getChannelData(0).set(rapi(x)); return b; }
+  function keBuffer(x){ const b = (ctxM || ctx).createBuffer(1, x.length, SR); b.getChannelData(0).set(rapi(x)); return b; }
   /** contoh bunyi satu alat, satu untuk tiap lima setengah nada; w = laju putar yang membuat nadanya tepat */
   function contoh(alat, midi){
     const z = Math.round(midi / 5) * 5, k = alat + z;
@@ -253,25 +255,27 @@ const SUARA = (() => {
   }
 
   /* ---------- Rangkaian suara ---------- */
-  let ctx = null, utama, busM, busE, gema, desis;
+  let ctx = null, ctxM = null, busM, busE, ruang, desis; // ctx = efek (cepat berbunyi), ctxM = musik (penyangga besar, tahan putus)
+  const OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+  function keluaran(c){
+    const pers = c.createDynamicsCompressor(), bus = c.createGain(); pers.threshold.value = -10; pers.ratio.value = 6; pers.release.value = .2;
+    bus.connect(pers); pers.connect(c.destination); return bus;
+  }
   function nyalakan(){
     if (ctx) return;
     const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return;
     try { if (navigator.audioSession) navigator.audioSession.type = 'ambient'; } catch (e) {} // iPhone: ikut tombol senyap dan tidak menghentikan musik lain
-    ctx = new AC({ latencyHint: 'interactive' });
-    const pers = ctx.createDynamicsCompressor(); pers.threshold.value = -10; pers.ratio.value = 6; pers.release.value = .2;
-    utama = ctx.createGain(); utama.connect(pers); pers.connect(ctx.destination);
-    busM = ctx.createGain(); busE = ctx.createGain(); busM.gain.value = 0; busM.connect(utama); busE.connect(utama);
+    ctx = new AC({ latencyHint: 'interactive' }); busE = keluaran(ctx);
+    ctxM = new AC({ latencyHint: .2 }); busM = keluaran(ctxM); busM.gain.value = 0;
     // gaung ruangan: bising yang meredup
-    const n = Math.floor(ctx.sampleRate * 1.7), ir = ctx.createBuffer(2, n, ctx.sampleRate);
+    const n = Math.floor(ctxM.sampleRate * GAUNG), ir = ruang = ctxM.createBuffer(2, n, ctxM.sampleRate);
     for (let k = 0; k < 2; k++) { const d = ir.getChannelData(k); let h = 0; for (let i = 0; i < n; i++) { h += (acak(-1, 1) - h) * .45; d[i] = h * Math.pow(1 - i / n, 2.6); } }
-    gema = ctx.createConvolver(); gema.buffer = ir; gema.connect(busM);
-    desis = ctx.createBuffer(1, SR * 2, SR); const d = desis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = acak(-1, 1);
+    desis = ctxM.createBuffer(1, SR * 2, SR); const d = desis.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = acak(-1, 1);
     keras();
   }
   /** memutar satu contoh bunyi; dur = lama nada ditahan (detik); pan = kiri (-) atau kanan (+) */
   function putar(b, ke, t, v, laju, dur, pan){
-    const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = b; s.playbackRate.value = laju || 1; s.connect(g);
+    const c = ke.context, s = c.createBufferSource(), g = c.createGain(); s.buffer = b; s.playbackRate.value = laju || 1; s.connect(g);
     g.gain.value = v;
     if (dur) { g.gain.setValueAtTime(v, t + dur); g.gain.setTargetAtTime(0, t + dur, .07); }
     g.connect(pan && ke.sisi ? ke.sisi[pan < 0 ? 0 : 1] : ke); s.start(t); if (dur) s.stop(t + dur + .35);
@@ -313,55 +317,78 @@ const SUARA = (() => {
   /** materi atau tempat yang berbeda memakai nada dasar dan alat melodi yang berbeda */
   const NAIK = [0, 2, -2, 3, -3, 5, -1, 4];
   function mainkan(id, bahan){
-    const L = LAGU[id], h = bahan ? hash(bahan) : 0, P = { id: id, bahan: bahan, L: L, naik: bahan ? NAIK[h % 8] : 0, ragam: bahan ? (h >>> 4) % 3 : 0, putaran: 0, i: 0, siap: false, laju: 1, alam: {} };
+    const L = LAGU[id], h = bahan ? hash(bahan) : 0, P = { id: id, bahan: bahan, L: L, naik: bahan ? NAIK[h % 8] : 0, ragam: bahan ? (h >>> 4) % 3 : 0, putaran: 0, i: 0, b: 0, siap: false, laju: 1, alam: {}, bunyi: [] };
     hentikan(); kini = P; P.ev = susun(L, P.naik, P.ragam, 0);
-    P.g = ctx.createGain(); P.g.gain.value = 0; P.g.connect(busM);
-    if (ctx.createStereoPanner) P.g.sisi = [-.3, .3].map(x => { const n = ctx.createStereoPanner(); n.pan.value = x; n.connect(P.g); return n; });
-    if (!(typeof HEMAT !== 'undefined' && HEMAT > 1)) { P.r = ctx.createGain(); P.r.gain.value = L.gema; P.g.connect(P.r); P.r.connect(gema); }
+    P.g = ctxM.createGain(); P.g.gain.value = 0; P.g.connect(busM);
     // contoh bunyi disiapkan sedikit demi sedikit supaya layar tidak tersendat
     const perlu = {}; P.ev.forEach(e => { perlu[e[2] === null ? e[1] : e[1] + Math.round(e[2] / 5) * 5] = e; });
     const antre = Object.keys(perlu).filter(k => !simpan[k]).map(k => perlu[k]);
     const lanjut = () => {
       if (kini !== P) return;
-      const e = antre.shift(); if (e) { if (e[2] === null) contohTabuh(e[1]); else contoh(e[1], e[2]); return SUARA.depan > 5 ? lanjut() : setTimeout(lanjut, 12); }
-      P.t = ctx.currentTime + .1; P.b = 0; P.siap = true;
-      P.g.gain.setValueAtTime(0, P.t); P.g.gain.linearRampToValueAtTime(L.vol, P.t + (L.sela ? 2.5 : .5)); jadwal();
+      const e = antre.shift(); if (e) { if (e[2] === null) contohTabuh(e[1]); else contoh(e[1], e[2]); return setTimeout(lanjut, 12); }
+      P.siap = true; jadwal();
     };
     lanjut();
   }
   function hentikan(){
-    const P = kini; kini = null; if (!P || !ctx) return;
-    const t = ctx.currentTime; P.g.gain.cancelScheduledValues(t); P.g.gain.setTargetAtTime(0, t, .25);
-    setTimeout(() => { P.g.disconnect(); if (P.r) P.r.disconnect(); }, 2500);
+    const P = kini; kini = null; if (!P || !P.g) return;
+    const t = ctxM.currentTime; P.g.gain.cancelScheduledValues(t); P.g.gain.setTargetAtTime(0, t, .25);
+    setTimeout(() => { P.bunyi.forEach(s => { try { s.stop(); } catch (e) {} }); P.g.disconnect(); }, 2500);
   }
-  /** menjadwalkan nada untuk waktu dekat; dipanggil berkala oleh detak_() */
-  function jadwal(){
-    const P = kini; if (!P || !P.siap) return;
-    const kini_ = ctx.currentTime, batas = kini_ + SUARA.depan, sb = () => 60 / (P.L.bpm * P.laju);
-    if (P.t < kini_ - .3) P.t = kini_ + .05; // halaman sempat macet: lanjutkan dari sini
+  /** menghitung satu potongan lagu P di latar belakang, lalu selesai(rekaman, lama potongan). Rekamannya lebih panjang daripada potongannya:
+      ekor nada dan gemanya bertumpuk dengan potongan berikutnya, jadi sambungannya tidak terdengar */
+  function racik(P, lama, selesai){
+    const sb = 60 / (P.L.bpm * P.laju), isi = []; let t = 0, ujung = lama;
     while (true) {
       const e = P.ev[P.i];
-      if (!e) { const sisa = P.ev.panjang - P.b; P.t += sisa * sb(); P.b = 0; P.i = 0; P.ev = susun(P.L, P.naik, P.ragam, ++P.putaran); if (P.t > batas) break; continue; }
-      const t = P.t + (e[0] - P.b) * sb(); if (t > batas) break;
-      P.t = t; P.b = e[0]; P.i++;
-      const w = Math.max(kini_, t + acak(0, .008)), v = e[4] * acak(.88, 1);
-      if (e[2] === null) putar(contohTabuh(e[1]), P.g, w, v, acak(.98, 1.02), 0, e[5]); else nada(e[1], e[2], P.g, w, v, e[3] * sb(), e[5]);
+      if (!e) { t += (P.ev.panjang - P.b) * sb; P.b = 0; P.i = 0; P.ev = susun(P.L, P.naik, P.ragam, ++P.putaran); if (t >= lama) break; continue; }
+      const w = t + (e[0] - P.b) * sb; if (w >= lama) break;
+      t = w; P.b = e[0]; P.i++; isi.push([w + acak(0, .008), e]);
+      ujung = Math.max(ujung, w + (e[2] === null ? TABUH[e[1]].d : Math.min(ALAT[e[1]].d * 1.2, e[3] * sb + .35)));
     }
+    P.b += (lama - t) / sb; // sisa waktu sesudah nada terakhir ikut dihitung (b melewati nada itu, atau di bawah nol bila putaran baru belum mulai)
+    const alam = [];
     (P.L.alam || []).forEach(([nama, a, b, v]) => {
-      if (P.alam[nama] === undefined) P.alam[nama] = kini_ + acak(1, b);
-      while (P.alam[nama] < batas) { ALAM[nama](P.g, Math.max(kini_, P.alam[nama]), v); P.alam[nama] += acak(a, b); }
+      if (P.alam[nama] === undefined) P.alam[nama] = acak(1, b);
+      while (P.alam[nama] < lama) { alam.push([nama, P.alam[nama], v]); ujung = Math.max(ujung, P.alam[nama] + (nama === 'ombak' ? 6.6 : 1.6)); P.alam[nama] += acak(a, b); }
+      P.alam[nama] -= lama;
+    });
+    const gaung = !(typeof HEMAT !== 'undefined' && HEMAT > 1), sr = ctxM.sampleRate, o = new OAC(2, Math.ceil((ujung + (gaung ? GAUNG : 0) + .1) * sr), sr), g = o.createGain();
+    g.connect(o.destination);
+    if (o.createStereoPanner) g.sisi = [-.3, .3].map(x => { const n = o.createStereoPanner(); n.pan.value = x; n.connect(g); return n; });
+    if (gaung) { const k = o.createConvolver(), r = o.createGain(); k.buffer = ruang; r.gain.value = P.L.gema; g.connect(r); r.connect(k); k.connect(o.destination); }
+    isi.forEach(([w, e]) => { const v = e[4] * acak(.88, 1); if (e[2] === null) putar(contohTabuh(e[1]), g, w, v, acak(.98, 1.02), 0, e[5]); else nada(e[1], e[2], g, w, v, e[3] * sb, e[5]); });
+    alam.forEach(([nama, w, v]) => ALAM[nama](g, w, v));
+    o.oncomplete = h => selesai(h.renderedBuffer);
+    const janji = o.startRendering(); if (janji && janji.catch) janji.catch(() => { P.gagal = (P.gagal || 0) + 1; P.sibuk = P.gagal > 2; }); // berkali-kali gagal: tanpa musik daripada terus mencoba
+  }
+  /** menyiapkan potongan berikutnya sebelum yang sedang main habis; dipanggil berkala oleh detak_().
+      Potongan lagu game pendek supaya lajunya cepat mengikuti permainan */
+  function jadwal(){
+    const P = kini; if (!P || !P.siap || P.sibuk || !OAC) return;
+    const tema = P.L.sela, lama = tema ? 8 : 2; // lagu tema: potongan panjang, lebih hemat
+    if (P.t !== undefined && P.t - ctxM.currentTime > (tema ? 7 : 2)) return;
+    P.sibuk = true;
+    racik(P, lama, b => {
+      P.sibuk = false; if (kini !== P) return;
+      const awal = P.t === undefined, dini = ctxM.currentTime + .05;
+      if (awal || P.t < dini) P.t = dini; // pertama kali, atau halaman sempat macet: lanjutkan dari sini
+      if (awal) { P.g.gain.setValueAtTime(0, P.t); P.g.gain.linearRampToValueAtTime(P.L.vol, P.t + (tema ? 2.5 : .5)); }
+      const s = ctxM.createBufferSource(); s.buffer = b; s.connect(P.g); s.start(P.t); P.t += lama;
+      P.bunyi.push(s); s.onended = () => { s.disconnect(); P.bunyi = P.bunyi.filter(x => x !== s); };
+      jadwal();
     });
   }
 
   /* ---------- Bahan efek ---------- */
   /** nada meluncur dari f ke g */
   function luncur(ke, t, f, g, d, v, jenis){
-    const o = ctx.createOscillator(), a = ctx.createGain(); o.type = jenis || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(g, t + d);
+    const c = ke.context, o = c.createOscillator(), a = c.createGain(); o.type = jenis || 'sine'; o.frequency.setValueAtTime(f, t); o.frequency.exponentialRampToValueAtTime(g, t + d);
     a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v, t + Math.min(.012, d / 4)); a.gain.exponentialRampToValueAtTime(.0008, t + d); o.connect(a); a.connect(ke); o.start(t); o.stop(t + d + .02);
   }
   /** bising tersaring dari f ke g: angin, air, gesekan */
   function hembus(ke, t, f, g, d, v, q, serang){
-    const s = ctx.createBufferSource(), k = ctx.createBiquadFilter(), a = ctx.createGain(); s.buffer = desis; s.loop = true; k.type = 'bandpass'; k.Q.value = q || 1;
+    const c = ke.context, s = c.createBufferSource(), k = c.createBiquadFilter(), a = c.createGain(); s.buffer = desis; s.loop = true; k.type = 'bandpass'; k.Q.value = q || 1;
     k.frequency.setValueAtTime(f, t); k.frequency.exponentialRampToValueAtTime(g, t + d); a.gain.setValueAtTime(0, t); a.gain.linearRampToValueAtTime(v * 1.8, t + (serang || .01)); a.gain.exponentialRampToValueAtTime(.0008, t + d);
     s.connect(k); k.connect(a); a.connect(ke); s.start(t, Math.random()); s.stop(t + d + .02);
   }
@@ -434,11 +461,13 @@ const SUARA = (() => {
   const KERAS_M = { pelan: .22, sedang: .42, keras: .75 }, KERAS_E = { pelan: .32, sedang: .65, keras: 1.1 };
   let pakai = aturSuara_(), redup = 1;
   function keras(){
-    if (!ctx) return; const t = ctx.currentTime;
-    busM.gain.setTargetAtTime(pakai.musik ? KERAS_M[pakai.kerasMusik] * redup : 0, t, .25); busE.gain.setTargetAtTime(KERAS_E[pakai.kerasEfek], t, .02);
+    if (!ctx) return;
+    busM.gain.setTargetAtTime(pakai.musik ? KERAS_M[pakai.kerasMusik] * redup : 0, ctxM.currentTime, .25); busE.gain.setTargetAtTime(KERAS_E[pakai.kerasEfek], ctx.currentTime, .02);
   }
   const jalan = () => pakai.musik || pakai.efek;
-  function bangun(){ if (ctx && ctx.state !== 'running' && ctx.state !== 'closed' && !document.hidden && jalan()) ctx.resume().catch(() => {}); }
+  const hidupkan = c => { if (c && c.state !== 'running' && c.state !== 'closed' && !document.hidden) c.resume().catch(() => {}); };
+  function bangun(){ if (pakai.efek) hidupkan(ctx); if (pakai.musik) hidupkan(ctxM); }
+  const tidurkan = c => { if (c.state === 'running') c.suspend().catch(() => {}); };
   let bahanLama = ['', ''];
   /** [lagu, bahan]: bahan = materi, tempat, atau tingkat yang sedang dimainkan */
   function pilihLagu(){
@@ -463,18 +492,17 @@ const SUARA = (() => {
   }
   function detak_(){
     if (!ctx || document.hidden) return;
-    if (ctx.state === 'running') {
-      const [id, bahan] = pakai.musik ? pilihLagu() : [];
-      if (!id) hentikan(); else if (!kini || kini.id !== id || kini.bahan !== bahan) mainkan(id, bahan);
-      const G = S.game, r = G && G.jeda && G.jenis !== 'pilah' ? .5 : 1; if (r !== redup) { redup = r; keras(); }
-      if (kini) { kini.laju = lajuLagu(); jadwal(); }
-      else if (performance.now() - bangunDi > 8000) ctx.suspend().catch(() => {}); // tidak ada yang berbunyi: hemat baterai
-    } else if (pakai.musik && pilihLagu()[0]) bangun();
+    const diam = performance.now() - bangunDi; if (diam > 20000) tidurkan(ctx); // tidak ada yang berbunyi: hemat baterai
+    const [id, bahan] = pakai.musik ? pilihLagu() : [];
+    if (ctxM.state !== 'running') { if (id) hidupkan(ctxM); return; }
+    if (!id) hentikan(); else if (!kini || kini.id !== id || kini.bahan !== bahan) mainkan(id, bahan);
+    const G = S.game, r = G && G.jeda && G.jenis !== 'pilah' ? .5 : 1; if (r !== redup) { redup = r; keras(); }
+    if (kini) { kini.laju = lajuLagu(); jadwal(); } else if (diam > 8000) tidurkan(ctxM);
   }
   /* Browser baru mengizinkan suara setelah layar disentuh */
   const sentuh = () => { if (!jalan()) return; nyalakan(); bangunDi = performance.now(); bangun(); }; // juga di halaman masuk, supaya musik langsung mulai setelah masuk
   ['pointerup', 'touchend', 'click', 'keydown'].forEach(j => document.addEventListener(j, sentuh, { passive: true, capture: true }));
-  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) ctx.suspend().catch(() => {}); else bangun(); });
+  document.addEventListener('visibilitychange', () => { if (!ctx) return; if (document.hidden) { tidurkan(ctx); tidurkan(ctxM); } else bangun(); });
   setInterval(detak_, 200);
   /* Tombol yang tidak punya bunyi sendiri. Dijalankan setelah aksi tombolnya, jadi tidak menumpuk dengan bunyi aksi itu. */
   document.addEventListener('click', e => {
@@ -482,6 +510,6 @@ const SUARA = (() => {
     if (!b || b.closest('.lb-kendali,.lr-tombol,.mi-lesat') || !S.user || performance.now() - akhirEfek < 90 || $('#kuisIsi')) return;
     efek(b.dataset.tab ? 'pindah' : 'ketuk');
   });
-  return { depan: .9, efek: efek, atur(){ pakai = aturSuara_(); if (jalan()) { nyalakan(); bangun(); } keras(); detak_(); }, lagu: LAGU, efekAda: EFEK, sentuh: sentuh };
+  return { efek: efek, atur(){ pakai = aturSuara_(); if (jalan()) { nyalakan(); bangun(); } keras(); detak_(); }, lagu: LAGU, efekAda: EFEK, sentuh: sentuh };
 })();
 if (navigator.userActivation && navigator.userActivation.hasBeenActive) SUARA.sentuh();
