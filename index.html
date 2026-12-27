@@ -1188,7 +1188,6 @@ body.gelap[data-tema=terarium]{--bg:#121a0b;--card:#202d15;--ink:#f1f8e4;--muted
 .gelembung{border-radius:50%;border:2px solid rgba(255,255,255,.75);background:rgba(255,255,255,.18);aspect-ratio:1;animation:naik 9s infinite linear}
 @keyframes naik{0%{transform:translateY(90px);opacity:0}15%{opacity:1}85%{opacity:1}100%{transform:translateY(-190px);opacity:0}}
 .kupu .sy,.kupu-taman .sy{transform-origin:20px 16px;animation:kepak .5s infinite alternate ease-in-out}@keyframes kepak{to{transform:scaleX(.45)}}
-.kunang{width:6px;height:6px;border-radius:50%;background:#ffe77a;animation:kedip 2.6s infinite}
 .geser{animation:geser 14s infinite linear}@keyframes geser{to{transform:translateX(-120px)}}
 .login .pola.bawah{bottom:0}.login .panggung>.pg-bukit.meja-lab{height:22vh}
 
@@ -1269,6 +1268,30 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 /* Lab Genetika: di beranda guru mejanya turun supaya buku Bu Eka terlihat, tabungnya ikut turun */
 .guru[data-tema=lab] .panggung .meja-lab{transform:translateY(31px)}.guru[data-tema=lab] .panggung .pg-taman{bottom:15px}
 .guru[data-tema=lab] .panggung .pg-guru{bottom:19px}
+
+/* serangga terbang (sg-) di Hutan Kalimantan dan Terarium: di depan tanaman, di belakang Bu Eka dan balon ucapan */
+.sg,.sg-kunang{z-index:1}
+.sg-sayap{transform-box:fill-box;transform-origin:50% 100%;animation:sg-kepak .09s infinite alternate linear}.sg-sayap.bwh{transform-origin:50% 0}
+@keyframes sg-kepak{from{transform:scaleY(1)}to{transform:scaleY(.35)}}
+/* capung melesat, berhenti melayang sebentar, lalu melesat lagi */
+.kv-lintas.sg-capung{animation-name:sg-lesat;animation-timing-function:ease-in-out}
+@keyframes sg-lesat{0%{transform:translate(-24%,14px)}14%{transform:translate(14%,-8px)}26%{transform:translate(16%,-2px)}36%{transform:translate(34%,24px)}48%{transform:translate(32%,18px)}62%{transform:translate(58%,-14px)}72%{transform:translate(60%,-8px)}100%{transform:translate(106%,6px)}}
+.sg-kunang{width:44px;height:44px;margin:-22px;animation:sg-kelana var(--lama) var(--mulai) infinite ease-in-out}.sg-kunang.b{animation-name:sg-kelana-b}
+.sg-kunang::before{content:"";position:absolute;inset:0;border-radius:50%;background:radial-gradient(circle,#fffde0 0 9%,#f6ff8ae6 18%,#dcf95a80 38%,#c8f03a00 70%);animation:sg-pendar 2.4s var(--mulai) infinite ease-in-out}
+.sg-kunang svg{position:absolute;left:18px;top:14px;width:17px}
+@keyframes sg-pendar{0%,100%{opacity:1;transform:scale(1.15)}50%{opacity:.35;transform:scale(.65)}}
+@keyframes sg-kelana{0%,100%{transform:none}20%{transform:translate(34px,-26px)}42%{transform:translate(62px,8px)}63%{transform:translate(26px,30px)}82%{transform:translate(-22px,12px)}}
+@keyframes sg-kelana-b{0%,100%{transform:none}24%{transform:translate(-38px,-18px)}48%{transform:translate(-16px,-44px)}70%{transform:translate(30px,-22px)}86%{transform:translate(20px,10px)}}
+
+/* melintas dari tepi ke tepi sambil mengayun */
+.kv-lintas{left:0;width:100%;transform:translateX(var(--diam));animation:kv-lintas var(--lama) var(--mulai) infinite linear}.kv-lintas.balik{animation-name:kv-balik}
+@keyframes kv-lintas{from{transform:translateX(-26%)}to{transform:translateX(104%)}}
+@keyframes kv-balik{from{transform:translateX(104%)}to{transform:translateX(-26%)}}
+.kv-ayun{animation:kv-ayun 4.6s infinite ease-in-out}@keyframes kv-ayun{0%,100%{transform:translateY(-6px) rotate(-6deg)}50%{transform:translateY(6px) rotate(6deg)}}
+.balik .kv-ayun>svg{scale:-1 1}
+.hs svg{overflow:visible}
+@media(min-width:700px){.kv-lintas{animation-duration:calc(var(--lama)*1.7)}.kv-ayun{zoom:1.25}}
+.tm-gambar .kv-lintas{display:none}
 
 /* Taman Bu Eka: kupu-kupu dan burung kecil, di depan bunga tetapi di belakang Bu Eka */
 .kupu-taman,.pipit,body:not([data-tema]) .pg-guru{z-index:1}
@@ -4972,14 +4995,26 @@ const GALI_ = [
 const penggali_ = () => hias_('', '<svg class="liang" viewBox="0 0 400 40" preserveAspectRatio="none" aria-hidden="true"><path d="M0 12C60 6 110 17 170 11S300 8 400 13M0 31C70 35 120 26 190 31S320 34 400 29M96 13C112 18 118 24 130 29" stroke="#4d3420" stroke-width="13" fill="none" vector-effect="non-scaling-stroke"/></svg>'
   + GALI_.map(([y, w, lama, mulai, diam, balik, kls, g]) => `<div class="tr-gali ${balik ? 'balik' : ''}" style="bottom:${y}px;--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%"><div style="width:${w}px"><div class="${kls}">${g}</div></div></div>`).join(''), 'tr-dalam');
 
+/** satu yang melintas: [atas %, lebar, lama, mulai, letak diam %, berbalik arah, gambar, kelas] */
+const lintas_ = daftar => daftar.map(([y, w, lama, mulai, diam, balik, g, kls]) => hias_(`${y === null ? '' : `top:${y}%;`}--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%`, `<div class="kv-ayun" style="width:${w}px;animation-delay:${mulai / 5}s">${g}</div>`, `kv-lintas ${balik ? 'balik' : ''} ${kls || ''}`)).join('');
+
+/* ---- Serangga terbang, semuanya menghadap kanan ---- */
+const capung_ = (a, b) => svg_(80, 46, `<g class="sg-sayap" fill="#dff4ff" fill-opacity=".8" stroke="#7fa9c4" stroke-width=".9"><path d="M55 22C50 8 42 0 36 2c-5 3 5 14 17 20z"/><path d="M50 22C42 10 30 5 25 8c-4 4 9 12 23 15z"/></g><g class="sg-sayap bwh" fill="#c9e8f8" fill-opacity=".7" stroke="#7fa9c4" stroke-width=".9"><path d="M55 26C51 36 44 43 39 41c-4-3 5-11 14-16z"/></g><path d="M50 24L3 27" stroke="${b}" stroke-width="5" stroke-linecap="round"/><path d="M50 23.5L4 26" stroke="${a}" stroke-width="3" stroke-linecap="round" stroke-dasharray="7 1.5"/><ellipse cx="56" cy="24" rx="10" ry="6.5" fill="${a}" stroke="${b}"/><path d="M52 28l-3 6M58 29l-1 6M63 28l2 5" stroke="${b}" stroke-width="1.2" stroke-linecap="round"/><circle cx="69" cy="23" r="6" fill="${b}"/><circle cx="71" cy="21" r="3.8" fill="#8fd06a"/><circle cx="72" cy="20" r="1.2" fill="#fff"/>`);
+const LEBAH = svg_(54, 42, `<g class="sg-sayap" fill="#eaf7ff" fill-opacity=".85" stroke="#8aa7b8"><path d="M28 18C20 2 30-4 35 4c3 6-1 12-4 14z"/><path d="M24 18C12 8 16 0 22 4c5 4 6 9 6 14z"/></g><path d="M6 25l-6 2 6 3z" fill="#3a2410"/><ellipse cx="22" cy="27" rx="17" ry="11" fill="#ffc22e"/><path d="M15 17c-3 6-3 14 0 20M23 16c-2 7-2 15 0 22M31 18c-1 6-1 12 0 18" stroke="#3a2410" stroke-width="4" fill="none"/><circle cx="41" cy="24" r="8" fill="#3a2410"/><path d="M44 17l5-6M46 19l7-3" stroke="#3a2410" stroke-width="1.6" stroke-linecap="round"/><circle cx="44" cy="23" r="2.6" fill="#fff"/><circle cx="44.6" cy="23" r="1.4" fill="#120b05"/>`);
+/** kumbang yang membuka sayap kerasnya; [warna, gelap, kepala, bintik] */
+const kumbangTerbang_ = (a, b, kepala, bintik) => svg_(60, 50, `<g class="sg-sayap" fill="#e9f3f7" fill-opacity=".8" stroke="#8fa6b0"><path d="M30 26C16 14 4 14 3 20c0 5 14 9 26 8z"/><path d="M32 26C24 8 12 4 10 9c-1 5 9 13 20 18z"/></g><ellipse cx="29" cy="32" rx="15" ry="7.5" fill="#3b2a22"/><path d="M36 27C32 12 24 3 15 4C12 14 20 26 34 30z" fill="${a}" stroke="${b}" stroke-width="1.5"/><path d="M36 30C28 28 14 31 8 38c6 7 20 5 29-5z" fill="${a}" stroke="${b}" stroke-width="1.5"/>${bintik ? titik_([[20, 11], [26, 18], [22, 35], [15, 38]], 2.6, '#22130f') : `<path d="M19 9c4 3 8 8 11 13" stroke="#fff" stroke-opacity=".55" stroke-width="2" fill="none" stroke-linecap="round"/>`}<ellipse cx="41" cy="30" rx="7" ry="7.5" fill="${kepala}"/><circle cx="48" cy="30" r="5" fill="${kepala}"/><path d="M50 26l5-4M52 28l6-1" stroke="${kepala}" stroke-width="1.5" stroke-linecap="round"/><circle cx="49.5" cy="28.5" r="2.2" fill="#fff"/><circle cx="50" cy="28.5" r="1.1" fill="#120b05"/><path d="M24 38l-3 6M32 39l-1 6M39 37l3 6" stroke="#2a1a12" stroke-width="1.6" stroke-linecap="round"/>`);
+const KEPIK_TERBANG = kumbangTerbang_('#e32c22', '#8d120d', '#22130f', 1), KUMBANG_TERBANG = kumbangTerbang_('#23a06a', '#0c5636', '#123f2b', 0);
+/** kunang-kunang malam yang berkelana sambil berpendar */
+const kunang_ = () => [[10, 58, 13], [24, 44, 16], [36, 66, 12], [47, 50, 17], [57, 30, 14], [68, 44, 18], [17, 74, 15], [84, 34, 16], [50, 76, 13]].map(([x, y, lama], i) => hias_(`left:${x}%;top:${y}%;--lama:${lama}s;--mulai:${(-i * 2.3).toFixed(1)}s`, '<svg viewBox="0 0 22 16" aria-hidden="true"><path d="M11 7C6 0 1 1 2 4s6 4 9 3z" fill="#e8f3d8" fill-opacity=".55"/><ellipse cx="6.5" cy="9" rx="5" ry="3" fill="#f0ff70"/><ellipse cx="13" cy="8.5" rx="4.5" ry="3" fill="#3b3222"/><circle cx="18" cy="8" r="2.6" fill="#b5542c"/></svg>', 'sg-kunang' + (i % 2 ? ' b' : ''))).join('');
+
 const TEMA_ = {
   hutan: { nama: 'Hutan Kalimantan', ket: 'Enggang dan talawang', bar: ['#17402a', '#08150d'],
     w: ['#a9dba0', '#f3f5c4', '#14301b', '#5f9f57', '#2f6b35'], m: ['#0c2a22', '#2b6150', '#f2fbe9', '#1d4a36', '#10301f'],
     siswa: 'Tiap tugas menumbuhkan satu pakis. Setelah dinilai, tumbuh kantong semar.', kosong: 'Hutanmu akan tumbuh dari sini.', guru: 'tinggi tumbuhan di hutan',
     latar: malam => lapis_('M0 128V40c10-22 30-22 40-4c8-26 36-26 44 2c10-18 32-16 40 4c10-30 44-28 52 0c10-16 28-14 36 4c12-30 44-28 52 2c10-18 30-18 38 2c10-24 38-22 46 2c10-16 30-18 52-4v80z', 1)
       + hias_('right:-6px;top:-8px;width:104px', DAUN_BESAR, 'daun-besar') + hias_('', '<div style="transform:scaleX(-1)">' + ENGGANG_TERBANG + '</div>', 'enggang-terbang') + hias_('', ENGGANG, 'enggang') + hias_('', TALAWANG, 'talawang')
-      + (malam ? [[12, 62], [30, 46], [44, 66], [56, 38], [70, 52], [86, 60], [22, 74]].map((p, i) => hias_(`left:${p[0]}%;top:${p[1]}%;animation-delay:${i * .37}s`, '', 'kunang')).join('')
-        : hias_('', KUPU, 'kupu apung')),
+      + (malam ? kunang_() : hias_('', KUPU, 'kupu apung')
+        + lintas_([[47, 50, 27, -9, 24, 0, capung_('#e2452b', '#8f1d10'), 'sg sg-capung'], [64, 30, 22, -13, 40, 1, LEBAH, 'sg'], [53, 32, 31, -17, 12, 0, KUMBANG_TERBANG, 'sg']])),
     tanah: lapis_('M0 74C40 58 70 84 120 76S210 60 260 78S360 66 400 74V128H0z', 2),
     benda(tahap, tinggi, i){
       const w = ['#b5321f', '#d9772a', '#8f2f5b', '#a8b53a', '#c9502f'][i % 5];
@@ -5044,7 +5079,8 @@ const TEMA_ = {
     latar: malam => lapis_('M0 128V40C30 12 74 10 112 32C150 4 214 2 254 28C296 4 352 6 400 34V128z', 1)
       + [['semak1', '#8fc94a', '#a5d861', '#b9e47c'], ['semak2', '#7dbb3c', '#97cf52', '#aedd6c']].map(k => hias_('', malam ? SEMAK_PAKU('#4a7a24', '#5a912c', '#6aa535') : SEMAK_PAKU(k[1], k[2], k[3]), 'tr-semak ' + k[0])).join('')
       + `<svg class="pg-bukit" style="height:100%" viewBox="0 0 400 338" preserveAspectRatio="none" aria-hidden="true"><path d="M34 0h46L22 338h-46zM98 0h16L56 338H40zM330 0h38l-58 338h-38z" fill="#fff" fill-opacity="${malam ? '.08' : '.22'}"/></svg>`
-      + hias_('', SULUR, 'tr-sulur') + [[47, 44, 8, 0], [60, 34, 6, -4], [5, 52, 7, -7], [92, 50, 7, -2], [38, 58, 5, -9]].map(p => hias_(`left:${p[0]}%;top:${p[1]}%;width:${p[2]}px;animation-delay:${p[3]}s`, '', 'tr-embun')).join(''),
+      + hias_('', SULUR, 'tr-sulur') + [[47, 44, 8, 0], [60, 34, 6, -4], [5, 52, 7, -7], [92, 50, 7, -2], [38, 58, 5, -9]].map(p => hias_(`left:${p[0]}%;top:${p[1]}%;width:${p[2]}px;animation-delay:${p[3]}s`, '', 'tr-embun')).join('')
+      + (malam ? kunang_() : lintas_([[47, 52, 26, -8, 26, 0, capung_('#2f8fd8', '#124a80'), 'sg sg-capung'], [56, 32, 24, -15, 12, 0, KEPIK_TERBANG, 'sg'], [42, 27, 33, -12, 46, 1, KEPIK_TERBANG, 'sg']])),
     tanah: () => lapisTanah_() + penggali_() + hias_('', KATAK, 'tr-katak') + hias_('', KERIKIL, 'tr-kerikil') + hias_('', ULAT, 'tr-ulat') + hias_('', [0, 1, 0, 0].map(d => `<div>${semut_(d)}</div>`).join(''), 'tr-semut')
       + hias_('', SIPUT, 'tr-siput') + '<div class="tr-kaca"></div>',
     benda(tahap, tinggi, i){
