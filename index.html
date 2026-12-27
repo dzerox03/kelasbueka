@@ -1262,16 +1262,6 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 /* Lab Genetika: di beranda guru mejanya turun supaya buku Bu Eka terlihat, tabungnya ikut turun */
 .guru[data-tema=lab] .panggung .meja-lab{transform:translateY(31px)}.guru[data-tema=lab] .panggung .pg-taman{bottom:15px}
 .guru[data-tema=lab] .panggung .pg-guru{bottom:19px}
-/* enzim yang lewat di sekitar DNA, di belakang tabung dan Bu Eka */
-.lb-enzim{left:0;width:100%;transform:translateX(var(--diam));animation:lb-lewat var(--lama) var(--mulai) infinite linear}
-.lb-enzim.balik{animation-name:lb-lewat-balik}
-@keyframes lb-lewat{from{transform:translateX(-24%)}to{transform:translateX(104%)}}
-@keyframes lb-lewat-balik{from{transform:translateX(104%)}to{transform:translateX(-24%)}}
-.lb-enzim>div{animation:lb-apung 4.4s infinite ease-in-out}@keyframes lb-apung{0%,100%{transform:translateY(-5px) rotate(-5deg)}50%{transform:translateY(6px) rotate(6deg)}}
-.lb-enzim .rahang{transform-origin:32px 34px;animation:lb-kunyah .9s infinite alternate ease-in-out}.lb-enzim .bawah{--buka:17deg}.lb-enzim .atas{--buka:-17deg}@keyframes lb-kunyah{to{transform:rotate(var(--buka))}}
-.lb-enzim .putar{transform-box:fill-box;transform-origin:50% 50%;animation:lb-putar 7s infinite linear}@keyframes lb-putar{to{transform:rotate(360deg)}}
-@media(min-width:700px){.lb-enzim{animation-duration:calc(var(--lama)*1.7)}.lb-enzim>div{zoom:1.3}}
-.tm-gambar .lb-enzim{display:none}
 
 /* Taman Bu Eka: kupu-kupu dan burung kecil, di depan bunga tetapi di belakang Bu Eka */
 .kupu-taman,.pipit,body:not([data-tema]) .pg-guru{z-index:1}
@@ -4908,18 +4898,6 @@ const dna_ = () => {
   const garis = f => 'M' + Array.from({ length: 25 }, (_, i) => `${i * 5} ${y(i * 5, f).toFixed(1)}`).join('L');
   return `<svg class="pola geser" style="top:47%;width:calc(100% + 120px)" height="70" aria-hidden="true"><defs><pattern id="${id}" width="120" height="70" patternUnits="userSpaceOnUse">${g}<path d="${garis(0)}" stroke="var(--untai)" stroke-width="7" fill="none"/><path d="${garis(Math.PI)}" stroke="var(--untai2)" stroke-width="7" fill="none"/></pattern></defs><rect width="100%" height="70" fill="url(#${id})"/></svg>`;
 };
-/* Enzim di Lab Genetika: [letak atas %, lebar, lama, mulai, letak diam %, berbalik arah, gambar] */
-const ENZIM_ = [
-  // helikase: cincin yang membuka untai DNA
-  [50, 52, 30, -4, 36, 0, svg_(64, 64, `<g class="putar">${[0, 60, 120, 180, 240, 300].map((a, i) => `<circle cx="${(32 + 18 * Math.cos(a * Math.PI / 180)).toFixed(1)}" cy="${(32 + 18 * Math.sin(a * Math.PI / 180)).toFixed(1)}" r="12" fill="${i % 2 ? '#8e5bd0' : '#a97be3'}" stroke="#5e3796" stroke-width="2"/>`).join('')}</g>`)],
-  // enzim pemotong: rahangnya menutup pada nukleotida di depannya
-  [68, 52, 23, -13, 58, 0, svg_(84, 68, '<g class="rahang atas"><path d="M32 34L60 23A30 30 0 0 0 2 34z" fill="#3f8fd6" stroke="#22598c" stroke-width="2.5" stroke-linejoin="round"/>' + mt_(30, 17, 5) + '</g><g class="rahang bawah"><path d="M32 34L60 45A30 30 0 0 1 2 34z" fill="#5aa6e8" stroke="#22598c" stroke-width="2.5" stroke-linejoin="round"/></g><path d="M66 34l6-7 8 3v8l-8 3z" fill="#2f9e68" stroke="#1c6843" stroke-width="2"/>')],
-  // polimerase: menjepit untai dan membawa basa baru
-  [43, 58, 34, -24, 14, 1, svg_(80, 60, '<path d="M8 34C2 14 22 2 40 6C60 0 80 14 74 34C72 50 58 58 50 48C46 38 34 38 30 48C22 58 10 50 8 34z" fill="#f08a1d" stroke="#a5560a" stroke-width="2.5"/><path d="M20 16C28 10 36 11 42 12" stroke="#ffd09a" stroke-width="4" stroke-linecap="round" fill="none"/><path d="M36 50h8v9h-8z" fill="#c9361d"/>' + mt_(28, 26, 5) + mt_(50, 26, 5))],
-  // ligase: menyambung dua potong untai
-  [73, 42, 27, -20, 26, 1, svg_(64, 50, '<path d="M4 38h22M38 38h22" stroke="#c9361d" stroke-width="7" stroke-linecap="round"/><path d="M12 24C10 8 26 2 34 6C48 2 58 14 52 28C50 42 40 44 32 38C22 44 14 38 12 24z" fill="#2f9e68" stroke="#1c6843" stroke-width="2.5"/>' + mt_(26, 20, 4.5) + mt_(40, 20, 4.5))]
-];
-const enzim_ = () => ENZIM_.map(([y, w, lama, mulai, diam, balik, g]) => hias_(`top:${y}%;--lama:${lama}s;--mulai:${mulai}s;--diam:${diam}%`, `<div style="width:${w}px;animation-delay:${mulai / 5}s">${g}</div>`, 'lb-enzim' + (balik ? ' balik' : ''))).join('');
 /* membran sel: dua lapis fosfolipid */
 const membran_ = (id = 'pl' + ++noPola_) => `<svg class="pola bawah" style="bottom:0" height="82" aria-hidden="true"><defs><pattern id="${id}" width="20" height="82" patternUnits="userSpaceOnUse"><rect y="8" width="20" height="74" fill="var(--bukit2)"/><path d="M6 14v20M14 14v20M6 40v20M14 40v20" stroke="var(--bukit1)" stroke-width="3" stroke-linecap="round"/><circle cx="10" cy="10" r="9" fill="var(--kepala)"/><circle cx="10" cy="62" r="9" fill="var(--kepala)"/></pattern></defs><rect width="100%" height="82" fill="url(#${id})"/></svg>`;
 
@@ -5035,7 +5013,7 @@ const TEMA_ = {
   lab: { nama: 'Lab Genetika', ket: 'DNA dan tabung reaksi', bar: ['#26333f', '#0c1115'],
     w: ['#fff3c9', '#ffd766', '#26303a', '#f0c14f', '#4b6378'], m: ['#1a232c', '#33434f', '#fff6da', '#2a3742', '#101820'],
     siswa: 'Tiap tugas mengisi satu tabung reaksi. Tabungnya berbuih setelah dinilai.', kosong: 'Tabung pertamamu akan muncul di sini.', guru: 'tinggi isi tabung reaksi',
-    latar: () => dna_() + enzim_() + hias_('right:10px;top:12px;width:76px', LENSA, 'apung'),
+    latar: () => dna_() + hias_('right:10px;top:12px;width:76px', LENSA, 'apung'),
     tanah: `<svg class="pg-bukit meja-lab" viewBox="0 0 400 128" preserveAspectRatio="none" aria-hidden="true"><path d="M0 74H400V128H0z" fill="var(--bukit2)"/><path d="M0 74H400V80H0z" fill="#fff" fill-opacity=".3"/></svg>`,
     benda(tahap, tinggi, i){
       const w = ['#e2452b', '#2f9e68', '#3f8fd6', '#a14fd0', '#f08a1d'][i % 5];
