@@ -3724,6 +3724,17 @@ function simpanKisi(token, d) {
 }
 function hapusKisi(token, id) { auth_(token, 'guru'); KISI_DEMO = KISI_DEMO.filter(function (k) { return k.id !== id; }); return true; }
 
+/* --- Perangkat ajar (mode demo; di Supabase lewat data_ajar, simpan_ajar, hapus_ajar) --- */
+let AJAR_DEMO = [];
+function dataAjar(token) { auth_(token, 'guru'); return AJAR_DEMO; }
+function simpanAjar(token, d) {
+  auth_(token, 'guru');
+  const id = d.id || ST.uid();
+  AJAR_DEMO = [{ id: id, jenis: d.jenis, data: d.data }].concat(AJAR_DEMO.filter(function (x) { return x.id !== id; }));
+  return id;
+}
+function hapusAjar(token, id) { auth_(token, 'guru'); AJAR_DEMO = AJAR_DEMO.filter(function (x) { return x.id !== id; }); return true; }
+
 /* --- Laporan Tukin: laporan kinerja harian & capaian bulanan, disusun dari jadwal dan presensi --- */
 const TUKIN_DEMO = {};
 function dataTukin(token, bulan) { auth_(token, 'guru'); return { atur: TUKIN_DEMO.atur, bulan: TUKIN_DEMO[bulan] }; }
@@ -4686,6 +4697,10 @@ const API = {
   hapusKisi: (t, id) => rpc('hapus_kisi', { p_token: t, p_id: id }),
   dataTukin: (t, b) => rpc('data_tukin', { p_token: t, p_bulan: b }),
   simpanTukin: (t, bagian, d) => rpc('simpan_tukin', { p_token: t, p_bagian: bagian, p_data: d }),
+  // perangkat ajar
+  dataAjar: t => rpc('data_ajar', { p_token: t }),
+  simpanAjar: (t, d) => rpc('simpan_ajar', { p_token: t, p_data: d }),
+  hapusAjar: (t, id) => rpc('hapus_ajar', { p_token: t, p_id: id }),
   // lain-lain
   async salinJadwal(t, dari, ke) { const n = await rpc('salin_jadwal', { p_token: t, p_dari: dari, p_ke: ke }); basi(); return n; },
   async deskripsiRapor(t, k) { await snap(SEGAR); return deskripsiRapor(t, k); },
@@ -4777,7 +4792,7 @@ function load(k){ try { return JSON.parse(localStorage.getItem(k)); } catch(e){ 
 /* ================= Tampilan hidup ================= */
 const TENANG = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)');
 const WARNA_TAB = { beranda: '#3246b8', jadwal: '#2563eb', umum: '#b45309', tugas: '#c2317f', materi: '#0f766e', kisi: '#0d9488', presensi: '#15803d',
-  game: '#7c3aed', nilai: '#3246b8', sikap: '#be123c', laporan: '#15803d', kelas: '#0e7490', wali: '#a21caf', akun: '#4b5a8c', tanya: '#9333ea', tukin: '#0f766e', lab: '#0369a1' };
+  game: '#7c3aed', nilai: '#3246b8', sikap: '#be123c', laporan: '#15803d', kelas: '#0e7490', wali: '#a21caf', akun: '#4b5a8c', tanya: '#9333ea', tukin: '#0f766e', lab: '#0369a1', ajar: '#b45309' };
 const WARNA_BUNGA = ['#f0569f', '#ffc83d', '#ff7a59', '#9b6bff', '#ffffff'];
 function faseHari_(){
   if (document.body.classList.contains('gelap')) return 'malam';
@@ -5768,7 +5783,7 @@ const keTSV = rows => rows.map(r => r.map(v => String(v == null ? '' : v).replac
    Penyimpanan dan unduhan tidak termasuk: keduanya tetap diselesaikan. */
 let LANGKAH = 0;
 const BACA_ = new Set(['guruData', 'daftarSemester', 'dasbor', 'siswaData', 'daftarSiswa', 'fotoKelas', 'monitor', 'rekapNilai', 'rekapKumpul', 'daftarRemedial', 'deskripsiRapor', 'dataDeskripsi',
-  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataTerhapus']);
+  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataAjar', 'dataTerhapus']);
 function call(fn, ...args){
   busy(true);
   const langkah = LANGKAH, lewat = () => BACA_.has(fn) && langkah !== LANGKAH;
@@ -5861,6 +5876,7 @@ const IKON = {
   cadang: '<path d="M4 7c0-1.7 3.6-3 8-3s8 1.3 8 3-3.6 3-8 3-8-1.3-8-3z"/><path d="M4 7v10c0 1.7 3.6 3 8 3s8-1.3 8-3V7M4 12c0 1.7 3.6 3 8 3s8-1.3 8-3"/>',
   game: '<path d="M7 7h10a5 5 0 0 1 5 5.4l-.4 3.4a2.7 2.7 0 0 1-4.8 1.3L15 15H9l-1.8 2.1a2.7 2.7 0 0 1-4.8-1.3L2 12.4A5 5 0 0 1 7 7z"/><path d="M8 9.5v3M6.5 11h3M15.5 10h.01M17.5 12h.01"/>',
   tanya: '<path d="M5 4h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2h-6l-5 4v-4H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/><path d="M9.8 8.6a2.3 2.3 0 1 1 3.3 2.1c-.7.3-1.1.8-1.1 1.4M12 14.4h.01"/>',
+  ajar: '<path d="M7 3h12a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H7a2 2 0 0 0-2 2V5a2 2 0 0 1 2-2z"/><path d="M5 20a1 1 0 0 0 1 1h13M9 8h7M9 12h5"/>',
   tukin: '<path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5M8.5 12.5h7M8.5 16.5h7M12 12.5v4"/>',
   lab: '<path d="M9 3h6M10 3v6L4.6 18.2A1.9 1.9 0 0 0 6.3 21h11.4a1.9 1.9 0 0 0 1.7-2.8L14 9V3"/><path d="M7.5 14.5h9"/>',
   menu: '<path d="M4 7h16M4 12h16M4 17h10"/>',
@@ -5892,7 +5908,7 @@ function masuk(u){
   tampilNama_();
   const menu = u.role === 'guru'
     ? [['beranda','Beranda','rumah'],['h','PEMBELAJARAN'],['jadwal','Jadwal Mengajar'],['materi','Bank Materi'],['kisi','Kisi-kisi','papan'],['tugas','Tugas & Kuis'],['tanya','Pertanyaan Siswa'],['lab','Lab Virtual'],['game','Game Siswa'],
-       ['h','KELAS'],['kelas','Kelas & Siswa'],['presensi','Presensi & Jurnal'],['umum','Pengumuman'],['h','PENILAIAN'],['nilai','Nilai'],['sikap','Catatan Sikap'],['laporan','Laporan Orang Tua'],['h','TUGAS TAMBAHAN'],['wali','Wali Kelas'],['h','LAPORAN KINERJA'],['tukin','Laporan Tukin'],['h','AKUN'],['akun','Pengaturan','atur']]
+       ['h','KELAS'],['kelas','Kelas & Siswa'],['presensi','Presensi & Jurnal'],['umum','Pengumuman'],['h','PENILAIAN'],['nilai','Nilai'],['sikap','Catatan Sikap'],['laporan','Laporan Orang Tua'],['h','TUGAS TAMBAHAN'],['wali','Wali Kelas'],['ajar','Perangkat Ajar'],['h','LAPORAN KINERJA'],['tukin','Laporan Tukin'],['h','AKUN'],['akun','Pengaturan','atur']]
     : [['beranda','Beranda'],['tugas','Tugas Saya'],['materi','Materi'],['kisi','Kisi-kisi','papan'],['lab','Lab Virtual'],['game','Game Biologi'],['nilai','Nilai & Kehadiran'],['h','AKUN'],['akun','Akun']];
   S.label = {}; S.ikonTab = {};
   menu.forEach(m => { if (m[0] !== 'h') { S.label[m[0]] = m[1]; S.ikonTab[m[0]] = m[2] || m[0]; } });
@@ -5951,7 +5967,7 @@ function setCrumb(hal){
 }
 /* Perubahan yang belum disimpan: tanya dulu sebelum halaman diganti */
 const isiPresensi_ = () => JSON.stringify([$$('.hisa button.on').map(b => b.dataset.s), $$('.ket').map(i => i.value), S.presBukti, ['#jJam', '#jMateri', '#jCatatan'].map(s => $(s).value)]);
-const adaUbah_ = () => !!(S.waliUbah || ($('#bankSoal') && S.bank.editor && !S.soalTugas.draf && JSON.stringify(S.soalEdit) !== S.soalAwal) || ($('#jMateri') && isiPresensi_() !== S.presAwal) || ($('#dlKom') && Object.keys(catatDraf_()).length) || deskUbah_() || soalUbah_() || remedialUbah_().length || tulisUbah_() || isianUbah_());
+const adaUbah_ = () => !!(S.waliUbah || S.paUbah || ($('#bankSoal') && S.bank.editor && !S.soalTugas.draf && JSON.stringify(S.soalEdit) !== S.soalAwal) || ($('#jMateri') && isiPresensi_() !== S.presAwal) || ($('#dlKom') && Object.keys(catatDraf_()).length) || deskUbah_() || soalUbah_() || remedialUbah_().length || tulisUbah_() || isianUbah_());
 /* Formulir bertanda data-jaga (tugas baru, pengumuman, materi, KKM & bobot): apakah ada ketikan atau berkas yang belum disimpan */
 const isianUbah_ = () => $$('#main [data-jaga] input, #main [data-jaga] textarea').some(i => i.type === 'file' ? i.files.length : i.type === 'checkbox' ? i.closest('[data-jaga=semua]') && i.checked !== i.defaultChecked
   : i.type !== 'datetime-local' && i.value !== i.defaultValue);
@@ -5970,7 +5986,7 @@ function keluar(diam, yakin){
   if (!diam && !yakin && adaUbah_()) return pindah_(() => keluar(false, true));
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
-  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = false; store('tugas_sesi');
+  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = null; store('tugas_sesi');
   cacheCfg_('akun', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
@@ -5979,7 +5995,7 @@ function keluar(diam, yakin){
 }
 function go(tab, yakin, mundur){
   if (!yakin && adaUbah_()) return pindah_(() => go(tab, true));
-  S.presPulang = ''; S.waliUbah = false; S.binaUbah = ''; S.aprUbah = S.nrUbah = false; S.aturBuka = {};
+  S.presPulang = ''; S.waliUbah = S.paUbah = false; S.binaUbah = ''; S.aprUbah = S.nrUbah = false; S.aturBuka = {};
   const kini = semesterKini_();
   if (kini !== S.semKini){ SEMESTER_AKTIF = S.semKini = kini; S.g = null; tampilSemester(); } // aplikasi masih terbuka saat semester berganti
   tinggalkanUjian_(); modeUjian_(false);
@@ -5987,7 +6003,7 @@ function go(tab, yakin, mundur){
   setCrumb(S.label[tab]);
   window.scrollTo(0, 0);
   const r = S.user.role === 'guru'
-    ? {beranda: gBeranda, jadwal: gJadwal, umum: gUmum, tugas: gTugas, materi: gMateri, kisi: gKisi, tanya: gTanya, presensi: gPresensi, lab: vLab, game: gGame, nilai: gNilai, sikap: gSikap, laporan: gLaporan, wali: gWali, tukin: gTukin, kelas: gKelas, akun: vAkun}
+    ? {beranda: gBeranda, jadwal: gJadwal, umum: gUmum, tugas: gTugas, materi: gMateri, kisi: gKisi, tanya: gTanya, presensi: gPresensi, lab: vLab, game: gGame, nilai: gNilai, sikap: gSikap, laporan: gLaporan, wali: gWali, ajar: gPerangkat, tukin: gTukin, kelas: gKelas, akun: vAkun}
     : {beranda: sBeranda, tugas: sTugas, materi: sMateri, kisi: sKisi, lab: vLab, game: sGame, nilai: sNilai, akun: vAkun};
   if (S.user.role === 'siswa' && S.user.wajibGanti) return tampilWajibGanti();
   S.tab = tab; S.game = null; S.lab = null; LANGKAH++; jejak_(tab, mundur); tutupPanggung_();
@@ -9465,6 +9481,13 @@ function renderLaporan(){
       <div class="row"><a class="btn ok sm" data-lapor="${s.id}" href="${esc(tautanWA_(teksLaporan_(s), s.id))}" target="_blank" rel="noopener" aria-label="Kirim laporan ${esc(s.nama)} lewat WhatsApp" onclick="act.tandaiLapor('${s.id}')">Kirim lewat WhatsApp</a>
         <button class="btn sec sm" onclick="act.lihatLapor('${s.id}')">Lihat &amp; ubah</button></div></div>`).join('')
       || `<div class="card"><p class="muted">${r.siswa.length ? 'Tidak ada siswa di daftar ini.' : 'Belum ada siswa di kelas ini.'}</p></div>`}`;
+}
+
+/* ================= GURU: Perangkat Ajar ================= */
+const BERKAS_PERANGKAT = 'perangkat.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+async function gPerangkat(){
+  await muatSkrip_(BERKAS_PERANGKAT, 'Perangkat Ajar belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
+  if (S.user && S.tab === 'ajar') await tampilPerangkat_();
 }
 
 /* ================= GURU: Laporan Tukin ================= */
@@ -14632,7 +14655,7 @@ const act = {
     const d = await dokumenGuru_(), jab = jabatanKepala_().toLowerCase();
     if (d.gagal) throw new Error('Data belum bisa dimuat. Coba lagi saat sinyal kembali.');
     const f = (id, label, v, ket) => `<label>${label}<input id="${id}" maxlength="100" autocomplete="off" value="${esc(v)}" ${ket || ''}></label>`, angka18 = 'inputmode="numeric" placeholder="18 angka"';
-    if (!await dialogIsi_('NIP dan tanda tangan', `<div class="form"><p class="small muted" style="margin:0">Cukup diisi sekali. Dipakai di jurnal mengajar, analisis butir soal, Laporan Tukin, daftar peringkat, dan laporan wali kelas.</p>
+    if (!await dialogIsi_('NIP dan tanda tangan', `<div class="form"><p class="small muted" style="margin:0">Cukup diisi sekali. Dipakai di jurnal mengajar, analisis butir soal, Laporan Tukin, perangkat ajar, daftar peringkat, dan laporan wali kelas.</p>
       ${f('dgNipIsi', 'NIP Anda', d.nip, angka18)}${f('dgKota', 'Kota di tanda tangan', d.kota)}
       ${f('dgKepala', 'Nama dan gelar ' + jab, d.kepala)}${f('dgNipKepala', 'NIP ' + jab, d.nipKepala, angka18)}</div>`, async () => {
       const baru = { nip: $('#dgNipIsi').value.trim(), kota: $('#dgKota').value.trim(), kepala: $('#dgKepala').value.trim(), nipKepala: $('#dgNipKepala').value.trim() };
@@ -14675,7 +14698,7 @@ const act = {
 
 /* Halaman hanya digambar selama menunya masih dibuka; permintaan yang lebih baru membatalkan yang lama. */
 Object.entries({ gBeranda: 'beranda', gJadwal: 'jadwal', gUmum: 'umum', gTugas: 'tugas', gMateri: 'materi', gTanya: 'tanya', gPresensi: 'presensi', gGame: 'game', gNilai: 'nilai',
-  gSikap: 'sikap', gLaporan: 'laporan', gWali: 'wali', gTukin: 'tukin', gKelas: 'kelas', vAkun: 'akun', sBeranda: 'beranda', sTugas: 'tugas', sMateri: 'materi', sGame: 'game', sNilai: 'nilai' })
+  gSikap: 'sikap', gLaporan: 'laporan', gWali: 'wali', gTukin: 'tukin', gPerangkat: 'ajar', gKelas: 'kelas', vAkun: 'akun', sBeranda: 'beranda', sTugas: 'tugas', sMateri: 'materi', sGame: 'game', sNilai: 'nilai' })
   .forEach(([nama, tab]) => {
     const asli = window[nama];
     window[nama] = async (...a) => { if (!S.user || S.tab !== tab) return; LANGKAH++; jejak_(tab, TEMPAT === tab + '/'); return asli(...a); };

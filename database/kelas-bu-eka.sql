@@ -2041,7 +2041,7 @@ declare v jsonb := '{}'::jsonb; isi jsonb; n text;
 begin
   foreach n in array array['guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen',
     'jadwal', 'pengumuman', 'materi', 'sikap', 'skor_game', 'soal_game', 'wali_kelas', 'wali_biodata',
-    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'pelanggaran',
+    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'pelanggaran',
     'pelanggaran_jenis'] loop
     continue when to_regclass('public.' || n) is null;
     execute format('select coalesce(jsonb_agg(to_jsonb(x)), ''[]''::jsonb) from public.%I x', n) into isi;
@@ -3028,6 +3028,55 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------
+--  Perangkat ajar: program tahunan dan semester, silabus, modul ajar, LKPD
+-- ---------------------------------------------------------------------
+-- data = isian guru; dokumennya disusun aplikasi (perangkat.js).
+create table if not exists public.perangkat_ajar (
+  id       uuid primary key default gen_random_uuid(),
+  id_guru  uuid not null references public.guru(id) on delete cascade,
+  jenis    text not null check (jenis in ('program', 'modul', 'lkpd')),
+  data     jsonb not null,
+  diubah   timestamptz not null default now()
+);
+create index if not exists perangkat_ajar_guru_idx on public.perangkat_ajar(id_guru);
+alter table public.perangkat_ajar enable row level security;
+revoke all on public.perangkat_ajar from public, anon, authenticated;
+
+create or replace function public.data_ajar(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'jenis', x.jenis, 'data', x.data) order by x.diubah desc), '[]'::jsonb)
+            from public.perangkat_ajar x where x.id_guru = s.id_user);
+end $$;
+
+create or replace function public.simpan_ajar(p_token text, p_data jsonb)
+returns uuid language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); v_id uuid; v_isi jsonb := p_data->'data';
+begin
+  perform public._tolak_demo(s);
+  if coalesce(p_data->>'jenis', '') not in ('program', 'modul', 'lkpd') or jsonb_typeof(v_isi) is distinct from 'object' then raise exception 'Data tidak valid.'; end if;
+  if length(v_isi::text) > 45000 then raise exception 'Isi dokumen terlalu panjang. Persingkat dulu, lalu simpan lagi.'; end if;
+  if coalesce(p_data->>'id', '') <> '' then
+    update public.perangkat_ajar set data = v_isi, diubah = now() where id = (p_data->>'id')::uuid and id_guru = s.id_user and jenis = p_data->>'jenis' returning id into v_id;
+    if v_id is null then raise exception 'Dokumen tidak ditemukan.'; end if;
+    return v_id;
+  end if;
+  if (select count(*) from public.perangkat_ajar where id_guru = s.id_user) >= 300 then raise exception 'Dokumen sudah 300. Hapus yang tidak dipakai dulu.'; end if;
+  insert into public.perangkat_ajar (id_guru, jenis, data) values (s.id_user, p_data->>'jenis', v_isi) returning id into v_id;
+  return v_id;
+end $$;
+
+create or replace function public.hapus_ajar(p_token text, p_id uuid)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  delete from public.perangkat_ajar where id = p_id and id_guru = s.id_user;
+  if not found then raise exception 'Dokumen tidak ditemukan.'; end if;
+  return true;
+end $$;
+
+-- ---------------------------------------------------------------------
 --  Kisi-kisi per bab
 -- ---------------------------------------------------------------------
 -- butir = [{"id": "b1", "teks": "Menjelaskan ciri virus"}]. topik = materi soal bawaan aplikasi untuk latihan ('' = otomatis dari judul)
@@ -3238,7 +3287,8 @@ begin
       cross join lateral generate_series(1, greatest(1, (length(z.teks) + 29999) / 30000)) b),
     'Riwayat Kelas', (select coalesce(jsonb_agg(jsonb_build_object('nis', x.nis, 'nama', x.nama, 'kelasLama', k.nama, 'sampaiSemester', r.sampai) order by x.nama, r.sampai), '[]'::jsonb)
       from public.riwayat_kelas r join public.siswa x on x.id = r.id_siswa join public.kelas k on k.id = r.id_kelas where k.id_guru = g),
-    'Laporan Tukin', (select coalesce(jsonb_agg(jsonb_build_object('bagian', t.bagian, 'isi', t.data) order by t.bagian), '[]'::jsonb) from public.tukin t where t.id_guru = g));
+    'Laporan Tukin', (select coalesce(jsonb_agg(jsonb_build_object('bagian', t.bagian, 'isi', t.data) order by t.bagian), '[]'::jsonb) from public.tukin t where t.id_guru = g),
+    'Perangkat Ajar', (select coalesce(jsonb_agg(jsonb_build_object('jenis', x.jenis, 'judul', coalesce(x.data->>'judul', x.data->>'mapel'), 'isi', x.data) order by x.jenis, x.diubah), '[]'::jsonb) from public.perangkat_ajar x where x.id_guru = g));
 end $$;
 
 -- ---------------------------------------------------------------------
@@ -3357,7 +3407,7 @@ begin
   for f in select format('public.%I', c.relname) t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in (
       'guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen', 'jadwal', 'pengumuman', 'materi', 'sikap', 'sesi', 'gagal_login', 'perangkat',
       'skor_game', 'soal_game', 'lab_kerja', 'wali_kelas', 'wali_biodata', 'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'aktif_siswa',
-      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar') loop
+      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar') loop
     execute format('alter table %s enable row level security', f.t);
     execute format('revoke all on %s from public, anon, authenticated', f.t);
   end loop;
@@ -3372,7 +3422,7 @@ begin
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
               'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online',
-              'data_tukin', 'simpan_tukin', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'reset_data_demo', 'reset_demo',
+              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'reset_data_demo', 'reset_demo',
               'ekspor_semua', 'izin_berkas', 'kumpul_file', 'kumpul_drive')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('izin_berkas', 'kumpul_file', 'kumpul_drive', 'ekspor_semua') then
