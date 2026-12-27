@@ -6735,7 +6735,7 @@ const JENIS_BINA = ['Konseling', 'Panggilan orang tua', 'Kunjungan rumah', 'Pela
 /* Susunan awal pengurus; guru bebas mengubahnya (info.susunan: [{ grup, jabatan, siswa }]) */
 const GRUP_KELAS = [['utama', 'Pimpinan kelas', 'jabatan'], ['harian', 'Pengurus harian', 'jabatan'], ['seksi', 'Seksi-seksi', 'seksi']];
 const JABATAN_KELAS = { utama: ['Ketua kelas', 'Wakil ketua'], harian: ['Sekretaris 1', 'Sekretaris 2', 'Bendahara 1', 'Bendahara 2'], seksi: ['Seksi keagamaan', 'Seksi kebersihan', 'Seksi keamanan', 'Seksi olahraga', 'Seksi perlengkapan'] };
-const BIODATA = [['nisLokal', 'NIS'], ['jk', 'Jenis kelamin'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'], ['alamat', 'Alamat'], ['hp', 'HP siswa'], ['ayah', 'Nama ayah'],
+const BIODATA = [['jk', 'Jenis kelamin'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'], ['alamat', 'Alamat'], ['hp', 'HP siswa'], ['ayah', 'Nama ayah'],
   ['ibu', 'Nama ibu'], ['wali', 'Nama wali (jika ada)'], ['kerjaOrtu', 'Pekerjaan orang tua'], ['hpOrtu', 'HP/WA orang tua'], ['catatan', 'Catatan khusus']];
 /* Data diri yang bisa diisi siswa di menu Akun: [kunci, nama, contoh isian]. Yang kuncinya sama dengan BIODATA adalah data yang sama. */
 const DATA_DIRI = [['panggilan', 'Nama panggilan'], ['jk', 'Jenis kelamin'], ['tempatLahir', 'Tempat lahir'], ['tglLahir', 'Tanggal lahir'], ['hp', 'Nomor WA', 'mis. 081234567890'], ['alamat', 'Alamat', 'Jalan, RT/RW, desa atau kelurahan'],
@@ -7019,18 +7019,17 @@ function isiNilaiMapel_(w){
 }
 /* --- daftar urutan peringkat kelas (Word dan Excel), susunannya mengikuti dokumen madrasah --- */
 const BARIS_PERINGKAT = 35; // siswa per halaman; judul dan kepala tabel diulang di tiap halaman
-/** o: { sekolah, kota, tgl, nip }. Kolom NIS hanya ada bila sudah diisi di Data siswa. */
+/** o: { sekolah, kota, tgl, nip }. */
 function dataPeringkat_(w, o){
-  const r = rankingKelas_(w), nis = {}, adaNis = w.siswa.some(s => s.bio.nisLokal);
-  w.siswa.forEach(s => { nis[s.id] = s.bio.nisLokal || ''; });
+  const r = rankingKelas_(w);
   return { info: [['Kelas', w.kelas.nama], [/madrasah|^m(an|ts|i)/i.test(o.sekolah) ? 'Madrasah' : 'Sekolah', o.sekolah], ['Semester', namaSemester_(SEMESTER_AKTIF).split(' ')[0]], ['Tahun Pelajaran', namaSemester_(SEMESTER_AKTIF).split(' ')[1]]],
-    kolom: ['No'].concat(adaNis ? 'NIS' : [], 'NISN', 'Nama', 'Jumlah\nNilai', 'Rata-rata', 'Peringkat'), nama: adaNis ? 3 : 2,
-    baris: r.siswa.map((s, i) => [i + 1].concat(adaNis ? nis[s.id] : [], s.nis, s.nama, s.jumlah == null ? '-' : s.jumlah, s.rata == null ? '-' : Math.round(s.rata * 100) / 100, s.ranking || '-')),
+    kolom: ['No', 'NISN', 'Nama', 'Jumlah\nNilai', 'Rata-rata', 'Peringkat'], nama: 2,
+    baris: r.siswa.map((s, i) => [i + 1, s.nis, s.nama, s.jumlah == null ? '-' : s.jumlah, s.rata == null ? '-' : Math.round(s.rata * 100) / 100, s.ranking || '-']),
     ttd: [`${o.kota || '....................'}, ${o.tgl ? tglHari(o.tgl).replace(/^.*?, /, '') : '....................'}`, 'Wali Kelas ' + w.kelas.nama, S.user.nama, 'NIP. ' + (o.nip || '........................................')] };
 }
 function peringkatWord_(w, o){
   const d = dataPeringkat_(w, o), u = { ukuran: 22 }, tengah = { ukuran: 22, rata: 'center' }, teks = v => typeof v === 'number' ? String(v).replace('.', ',') : v;
-  const lebar = d.nama === 3 ? [560, 950, 1350, 3528, 950, 1150, 1150] : [560, 1500, 4378, 1050, 1100, 1050];
+  const lebar = [560, 1500, 4128, 1050, 1200, 1200];
   const halaman = [];
   for (let i = 0; i < d.baris.length; i += BARIS_PERINGKAT) halaman.push(d.baris.slice(i, i + BARIS_PERINGKAT));
   const isi = halaman.map((h, n) => pWord_('DAFTAR URUTAN PERINGKAT KELAS', { tebal: true, ukuran: 24, rata: 'center', sesudah: 120, halamanBaru: n > 0 }) +
@@ -7060,7 +7059,7 @@ function peringkatExcel_(w, o){
   d.baris.forEach((r, i) => { const b = KEPALA + 1 + i; baris(b, r[d.nama].length > 38 ? 31 : 17, r.map((v, k) => sel(k, b, v, k === d.nama ? 5 : k === akhir - 1 ? 6 : 4)).join('')); });
   const t = KEPALA + d.baris.length + 2, kol = akhir - 2;
   [[t, d.ttd[0]], [t + 1, d.ttd[1]], [t + 5, d.ttd[2]], [t + 6, d.ttd[3]]].forEach(([b, v]) => baris(b, 16, sel(kol, b, v, 7)));
-  const lebar = d.nama === 3 ? [5, 10, 14, 40, 11, 11, 11] : [5, 15, 42, 12, 12, 12];
+  const lebar = [5, 15, 42, 12, 12, 12];
   const lembar = `${X}<worksheet ${M}><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>` +
     `<cols>${lebar.map((l, i) => `<col min="${i + 1}" max="${i + 1}" width="${l}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.join('')}</sheetData><mergeCells count="${gabung.length}">${gabung.map(g => `<mergeCell ref="${g}"/>`).join('')}</mergeCells>` +
     '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.75" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
@@ -7498,7 +7497,7 @@ const aksiWali = {
   biodata: id => jalan(() => {
     const s = S.w.siswa.find(x => x.id === id), b = s.bio;
     const f = (k, ket) => `<label>${BIODATA.find(x => x[0] === k)[1]}<input data-bio="${k}" value="${esc(b[k])}" maxlength="200" ${ket || ''}></label>`;
-    return dialogWali_(s.nama, `<div class="form">${f('nisLokal', 'inputmode="numeric" placeholder="Nomor induk siswa di madrasah"')}<label>Jenis kelamin<select data-bio="jk"><option value="">Belum diisi</option><option value="L" ${b.jk === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${b.jk === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
+    return dialogWali_(s.nama, `<div class="form"><label>Jenis kelamin<select data-bio="jk"><option value="">Belum diisi</option><option value="L" ${b.jk === 'L' ? 'selected' : ''}>Laki-laki</option><option value="P" ${b.jk === 'P' ? 'selected' : ''}>Perempuan</option></select></label>
       <div class="dua-kol">${f('tempatLahir')}${f('tglLahir', 'type="date"')}</div>
       <label>Alamat<textarea data-bio="alamat" rows="2" maxlength="500">${esc(b.alamat)}</textarea></label>${f('hp', 'type="tel"')}
       <div class="dua-kol">${f('ayah')}${f('ibu')}</div>${f('wali')}${f('kerjaOrtu')}${f('hpOrtu', 'type="tel" placeholder="mis. 0812…"')}
@@ -7656,8 +7655,7 @@ const aksiWali = {
   unduhPeringkat: jenis => jalan(async () => {
     const w = S.w, i = w.d.info, c = i.cetakPeringkat || {}, t = i.ttd || {}, kurang = rankingKelas_(w).kurang, f = (id, label, v, ket) => `<label>${label}<input id="${id}" value="${esc(v)}" maxlength="100" ${ket || ''}></label>`;
     if (!await modal('Unduh daftar peringkat', `<div class="form">${kurang ? `<p class="small" style="margin:0;color:var(--warn)"><b>Masih ada ${kurang} nilai yang belum diisi</b>, jadi peringkatnya masih bisa berubah.</p>` : ''}
-      ${f('dpSekolah', /madrasah/i.test(KONFIG.NAMA_SEKOLAH || '') ? 'Nama madrasah' : 'Nama sekolah', c.sekolah || KONFIG.NAMA_SEKOLAH)}<div class="dua-kol">${f('dpKota', 'Tempat', c.kota || 'Sampit')}<label>Tanggal<input id="dpTgl" type="date" value="${hariIni()}"></label></div>${f('dpNip', 'NIP Anda', t.nipWali, 'inputmode="numeric" placeholder="Boleh dikosongkan"')}
-      ${w.siswa.some(s => s.bio.nisLokal) ? '' : '<p class="small muted" style="margin:0">Kolom NIS belum ikut karena NIS siswa belum diisi. Isi lewat tab Data siswa, satu per satu atau dengan template Excel.</p>'}</div>`, 'Unduh ' + (jenis === 'word' ? 'Word' : 'Excel'))) return;
+      ${f('dpSekolah', /madrasah/i.test(KONFIG.NAMA_SEKOLAH || '') ? 'Nama madrasah' : 'Nama sekolah', c.sekolah || KONFIG.NAMA_SEKOLAH)}<div class="dua-kol">${f('dpKota', 'Tempat', c.kota || 'Sampit')}<label>Tanggal<input id="dpTgl" type="date" value="${hariIni()}"></label></div>${f('dpNip', 'NIP Anda', t.nipWali, 'inputmode="numeric" placeholder="Boleh dikosongkan"')}</div>`, 'Unduh ' + (jenis === 'word' ? 'Word' : 'Excel'))) return;
     const o = { sekolah: $('#dpSekolah').value.trim(), kota: $('#dpKota').value.trim(), tgl: $('#dpTgl').value, nip: $('#dpNip').value.trim() }, ubah = {};
     if (o.sekolah !== (c.sekolah || '') || o.kota !== (c.kota || '')) ubah.cetakPeringkat = { sekolah: o.sekolah, kota: o.kota };
     if (o.nip !== (t.nipWali || '')) ubah.ttd = Object.assign({}, t, { nipWali: o.nip });
