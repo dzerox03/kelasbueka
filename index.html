@@ -708,10 +708,13 @@ body.main-game #toast,body.siswa.main-game #toast{bottom:auto;top:76px}
 .kuis1{max-width:620px;margin:0 auto}
 .kuis1 .kepala{background:#312e81;color:#fff;border-radius:18px 18px 0 0;padding:16px}
 .kuis1 .kepala b{color:#fff}
-.titik{display:flex;gap:6px;margin-top:14px}
-.titik button{flex:1;height:8px;border:0;border-radius:4px;padding:0;cursor:pointer;background:rgba(255,255,255,.25)}
-.titik button.isi{background:#a5b4fc;min-height:0;margin:0}
-.titik button.kini{background:var(--card)}
+.nomor-soal{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.nomor-soal .kisi-no{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:8px;margin:10px 0}
+.nomor-soal button{height:44px;padding:0;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);font:inherit;font-weight:800;cursor:pointer;touch-action:manipulation}
+.nomor-soal button.dijawab{background:var(--ok);border-color:var(--ok);color:#fff}
+.nomor-soal button.keliru{background:var(--bad);border-color:var(--bad);color:#fff}
+.nomor-soal button.kini{outline:3px solid #f59e0b;outline-offset:1px}
+body.gelap .nomor-soal button.dijawab,body.gelap .nomor-soal button.keliru{color:#0f172a}
 .kuis1 .badan{background:var(--card);border-radius:0 0 18px 18px;padding:20px 16px 16px;border:1px solid var(--line);border-top:0}
 .kuis1 .tanya1{font-size:19px;font-weight:700;line-height:1.45;margin:6px 0 18px;white-space:pre-wrap}
 .opsi1{display:flex;align-items:center;gap:12px;width:100%;min-height:60px;padding:10px 12px;margin-bottom:10px;border-radius:16px;border:2px solid var(--line);background:var(--card);cursor:pointer;text-align:left;font:inherit;font-size:15px;color:var(--ink)}
@@ -823,7 +826,6 @@ body.gelap .chip.on{background:var(--pri);color:#fff}
 body.gelap .tng .grow b,body.gelap .s-progres b{color:var(--ink)}
 body.gelap .sisa-chip,body.gelap .ik{filter:saturate(.8) brightness(.9)}
 body.gelap .top .av.inisial{background:#e6e9ef}
-body.gelap .titik button.kini{background:#fff}
 body.gelap .lencana.kunci{border-color:#3a4352}
 
 .grafik-bulan{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:8px;margin-top:14px;text-align:center}
@@ -9499,8 +9501,7 @@ function renderKuisSiswa(){
       <button class="btn" style="background:rgba(255,255,255,.14);width:44px;height:44px;padding:0;flex:none" aria-label="Keluar, jawaban tersimpan" onclick="act.keluarKuis()">✕</button>
       <div class="grow"><b>${esc(t.judul)}</b><div class="small" style="color:#c7d2fe"><span id="kuisIsian"></span> · ${adaSusulan_() ? 'ditutup ' + tgl(t.batas) : 'tersimpan otomatis'}</div></div>
       ${U && t.durasi ? '<span class="uj-jam" id="ujJam" role="timer"></span>' : ''}
-      <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${i + 1}/${urut.length}</span></div>
-      <div class="titik">${urut.map((x, k) => { const ada = terjawab_(x, jwb[x.id]); return `<button aria-label="Soal ${k + 1}${ada ? ', sudah dijawab' : ''}" class="${k === i ? 'kini' : ada ? 'isi' : ''}" onclick="act.kuisKe(${k})"></button>`; }).join('')}</div></div>
+      <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${i + 1}/${urut.length}</span></div></div>
     ${U && U.pantau ? '<div class="uj-pita">Dalam pengawasan guru. Jawablah dengan jujur.</div>' : ''}
     <div class="badan">${U && U.pantau ? `<div class="uj-cap" aria-hidden="true" style="background-image:${capNama_()}"></div>` : ''}
       ${i === 0 && (t.deskripsi || t.lampiranNama || t.tautan) ? `<div class="catatan" style="margin:0 0 14px">${t.deskripsi ? `<div class="pre" style="margin:0">${esc(t.deskripsi)}</div>` : ''}${lampiranHTML(t)}</div>` : ''}
@@ -9508,11 +9509,26 @@ function renderKuisSiswa(){
       ${gambarSoal_(q)}<div class="tanya1">${esc(q.pertanyaan)}</div>
       ${isianSoal_(q, jwb[q.id], 'jawab')}
       <div class="nav2"><button class="btn sec" ${i === 0 ? 'disabled' : ''} onclick="act.kuisKe(${i - 1})">Sebelumnya</button>
-        ${akhir ? '<button class="btn" style="background:var(--ok)" onclick="act.kirimKuis()">Kirim jawaban</button>' : `<button class="btn" onclick="act.kuisKe(${i + 1})">Berikutnya</button>`}</div>
+        ${akhir ? '<button class="btn" style="background:var(--ok)" onclick="act.kirimKuis()">Kirim jawaban</button>' : `<button class="btn" id="kuisLanjut" onclick="act.kuisKe(${i + 1})"></button>`}</div>
+      ${nomorSoal_(urut.map(x => terjawab_(x, jwb[x.id]) ? 'dijawab' : ''), i, 'kuisKe')}
     </div></div>`;
   hitungTerjawab_(); jamUjian_(); pasangGambar_();
 }
-const hitungTerjawab_ = () => { const s = S.kuis.t.soal, el = $('#kuisIsian'); if (el) el.textContent = `${s.filter(q => terjawab_(q, S.kuis.jawab[q.id])).length} dari ${s.length} terjawab`; };
+/** Deretan nomor di bawah soal. status[k] = '', 'dijawab', atau 'keliru'; aksi menerima urutan soal mulai 0. */
+const ARTI_NOMOR = { dijawab: 'sudah dijawab', keliru: 'belum tepat', '': 'belum dijawab' };
+function nomorSoal_(status, kini, aksi){
+  return `<div class="nomor-soal"><b>Pilih nomor soal</b>
+    <div class="kisi-no">${status.map((x, k) => `<button type="button" class="${x}${k === kini ? ' kini' : ''}" ${k === kini ? 'aria-current="true"' : ''} aria-label="Soal ${k + 1}, ${ARTI_NOMOR[x]}" onclick="act.${aksi}(${k})">${k + 1}</button>`).join('')}</div>
+    <div class="small muted">${status.includes('keliru') ? 'Hijau: benar. Merah: belum tepat.' : 'Hijau: sudah dijawab.'} Tanpa warna: belum dijawab. Soal boleh dilewati dan dibuka lagi.</div></div>`;
+}
+/** Jumlah terjawab, warna nomor soal ini, dan tombol lanjut; dipanggil juga saat siswa mengetik. */
+const hitungTerjawab_ = () => {
+  const s = S.kuis.t.soal, el = $('#kuisIsian'), q = S.kuis.urut[S.kuis.i], ada = terjawab_(q, S.kuis.jawab[q.id]);
+  const no = document.querySelector('.nomor-soal button.kini'), lanjut = $('#kuisLanjut');
+  if (el) el.textContent = `${s.filter(q => terjawab_(q, S.kuis.jawab[q.id])).length} dari ${s.length} terjawab`;
+  if (no) { no.classList.toggle('dijawab', ada); no.setAttribute('aria-label', `Soal ${S.kuis.i + 1}, ${ARTI_NOMOR[ada ? 'dijawab' : '']}`); }
+  if (lanjut) lanjut.textContent = ada ? 'Berikutnya' : 'Lewati';
+};
 /** Satu soal beserta kunci dan jawaban siswa. */
 function hasilSoal_(q, j, skorEsai){
   if (q.jenis === 'esai') { const p = poin_(q, j, skorEsai); return `<div class="pil" style="cursor:default"><span style="white-space:pre-wrap">${j == null ? '<i class="muted">Tidak dijawab</i>' : esc(j)}</span></div>
@@ -10083,8 +10099,7 @@ function renderLatihan(){
     <div class="kepala" style="background:#0e7490"><div class="tng">
       <button class="btn" style="background:rgba(255,255,255,.14);width:44px;height:44px;padding:0;flex:none" aria-label="Keluar latihan" onclick="go('${L.t.kisi ? 'kisi' : 'materi'}')">✕</button>
       <div class="grow"><b>Latihan: ${esc(L.t.judul)}</b><div class="small" style="color:#cffafe">Tidak mengubah nilai · ${benar} benar sejauh ini</div></div>
-      <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${L.i + 1}/${L.soal.length}</span></div>
-      <div class="titik">${L.soal.map((x, k) => `<button tabindex="-1" aria-hidden="true" class="${k === L.i ? 'kini' : L.jawab[x.id] != null ? 'isi' : ''}" style="${L.jawab[x.id] != null && k !== L.i ? 'background:' + (x.jenis === 'esai' ? '#a5b4fc' : poin_(x, L.jawab[x.id]) === 1 ? '#86efac' : '#fca5a5') : ''}"></button>`).join('')}</div></div>
+      <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${L.i + 1}/${L.soal.length}</span></div></div>
     <div class="badan">
       <div class="small" style="font-weight:800;color:#0e7490">SOAL ${L.i + 1}</div>
       ${gambarSoal_(q)}<div class="tanya1">${esc(q.pertanyaan)}</div>
@@ -10092,8 +10107,10 @@ function renderLatihan(){
         return `<button class="opsi1 ${kls}" ${sudah ? 'disabled' : ''} onclick="act.jawabLatihan(${k})"><span class="h" style="background:${WARNA_OPSI[k]}">${HURUF[k]}</span><span>${esc(p)}</span>${sudah && k === q.kunci ? '<b style="color:var(--ok)">✓</b>' : sudah && k === j ? '<b style="color:var(--bad)">✗</b>' : ''}</button>`; }).join('')
         : sudah ? hasilSoal_(q, j) : isianSoal_(q, L.draf[q.id], 'drafLatihan')}
       ${sudah ? `<div class="umpan ${betul || q.jenis === 'esai' ? 'ok' : 'no'}">${q.jenis === 'esai' ? (q.jawab[0] ? 'Bandingkan jawabanmu dengan contoh jawaban.' : 'Jawabanmu tidak dinilai otomatis.') : betul ? 'Benar! 🎉' : pilih ? `Belum tepat. Jawaban benar: <b>${HURUF[q.kunci]}. ${esc(q.pilihan[q.kunci])}</b>` : poin_(q, j) > 0 ? 'Benar sebagian.' : 'Belum tepat.'}</div>${q.pembahasan ? `<div class="catatan pre">${esc(q.pembahasan)}</div>` : ''}` : ''}
-      <div class="nav2">${sudah ? (akhir ? '<button class="btn" onclick="act.selesaiLatihan()">Lihat hasil</button>' : `<button class="btn" onclick="act.lanjutLatihan()">Soal berikutnya</button>`)
-        : pilih ? '<div class="small muted" style="text-align:center;flex:1">Pilih satu jawaban</div>' : '<button class="btn" onclick="act.periksaLatihan()">Periksa jawaban</button>'}</div>
+      ${sudah ? '' : pilih ? '<div class="small muted" style="text-align:center">Pilih satu jawaban</div>' : '<button class="btn" style="width:100%;min-height:52px;border-radius:14px" onclick="act.periksaLatihan()">Periksa jawaban</button>'}
+      <div class="nav2"><button class="btn sec" ${L.i === 0 ? 'disabled' : ''} onclick="act.latihanKe(${L.i - 1})">Sebelumnya</button>
+        ${akhir ? `<button class="btn ${sudah ? '' : 'sec'}" onclick="act.selesaiLatihan()">Lihat hasil</button>` : `<button class="btn ${sudah ? '' : 'sec'}" onclick="act.latihanKe(${L.i + 1})">${sudah ? 'Berikutnya' : 'Lewati'}</button>`}</div>
+      ${nomorSoal_(L.soal.map(x => L.jawab[x.id] == null ? '' : x.jenis === 'esai' || poin_(x, L.jawab[x.id]) === 1 ? 'dijawab' : 'keliru'), L.i, 'latihanKe')}
     </div></div>`;
   pasangGambar_();
 }
@@ -13060,8 +13077,8 @@ const act = {
     if (q.jenis === 'ganda') renderLatihan();
   },
   kirimKuis: () => jalan(async () => {
-    const soal = S.kuis.t.soal, n = soal.filter(q => !terjawab_(q, S.kuis.jawab[q.id])).length;
-    if (!await tanya(n ? `Masih ada ${n} soal yang belum dijawab lengkap. Tetap kirim? Kuis hanya bisa dikirim satu kali.` : 'Kirim jawaban sekarang? Kuis hanya bisa dikirim satu kali.')) return;
+    const kosong = S.kuis.urut.map((q, i) => terjawab_(q, S.kuis.jawab[q.id]) ? 0 : i + 1).filter(Boolean), n = kosong.length;
+    if (!await tanya(n ? `Masih ada ${n} soal yang belum dijawab lengkap: nomor ${kosong.slice(0, 15).join(', ')}${n > 15 ? ', dan lainnya' : ''}. Tetap kirim? Kuis hanya bisa dikirim satu kali.` : 'Kirim jawaban sekarang? Kuis hanya bisa dikirim satu kali.')) return;
     if (!halamanKuis_()) return; // waktunya habis saat pertanyaan ini terbuka
     await kirimUjian_(false);
   }),
@@ -13128,7 +13145,7 @@ const act = {
   mulaiLatihan(id){
     if (S.lat && S.lat.t.kisi && S.lat.t.id === id) return mulaiKisi_(S.lat.t.kisi);
     const t = semuaLatihan_(S.sdata).find(x => x.id === id);
-    const soal = t.soal.slice().sort(() => Math.random() - .5);
+    const soal = acak_(t.soal);
     S.lat = { t: t, soal: soal, i: 0, jawab: {}, draf: {} };
     setCrumb('Materi / Latihan'); window.scrollTo(0, 0); renderLatihan();
   },
@@ -13138,9 +13155,11 @@ const act = {
     if (!terjawab_(q, j)) return toast(q.jenis === 'jodoh' ? 'Pilih pasangan untuk semua baris dulu.' : 'Isi jawabanmu dulu.', true);
     act.jawabLatihan(j);
   },
-  lanjutLatihan(){ S.lat.i++; window.scrollTo(0, 0); renderLatihan(); },
-  selesaiLatihan(){
-    const L = S.lat, dihitung = L.soal.filter(q => q.jenis !== 'esai'), salah = dihitung.filter(q => poin_(q, L.jawab[q.id]) < 1);
+  latihanKe(i){ S.lat.i = i; window.scrollTo(0, 0); renderLatihan(); },
+  selesaiLatihan: () => jalan(async () => {
+    const L = S.lat, kosong = L.soal.map((q, i) => L.jawab[q.id] == null ? i + 1 : 0).filter(Boolean);
+    if (kosong.length && !await tanya(`Masih ada ${kosong.length} soal yang belum dijawab: nomor ${kosong.slice(0, 15).join(', ')}${kosong.length > 15 ? ', dan lainnya' : ''}. Tetap lihat hasil?`)) return;
+    const dihitung = L.soal.filter(q => q.jenis !== 'esai'), salah = dihitung.filter(q => poin_(q, L.jawab[q.id]) < 1);
     const nilai = dihitung.length ? Math.round((dihitung.length - salah.length) / dihitung.length * 100) : 100;
     const lat = load('latihan_' + S.user.id) || {}, x = lat[L.t.id] || { kali: 0, terbaik: 0 };
     x.kali++; x.terbaik = Math.max(x.terbaik, nilai); lat[L.t.id] = x; store('latihan_' + S.user.id, lat);
@@ -13153,7 +13172,7 @@ const act = {
       ${salah.length ? `<button class="btn" style="width:100%;min-height:52px;border-radius:14px" onclick="act.ulangSalah()">Ulangi ${salah.length} soal yang salah</button>` : ''}
       <button class="btn sec" style="width:100%;min-height:48px;border-radius:14px;margin-top:10px" onclick="act.mulaiLatihan('${L.t.id}')">${L.t.kisi ? 'Buat soal lagi' : 'Latihan lagi dari awal'}</button>
       <button class="btn sec" style="width:100%;min-height:48px;border-radius:14px;margin-top:10px" onclick="go('${L.t.kisi ? 'kisi' : 'materi'}')">Kembali</button></div>`;
-  },
+  }),
   ulangSalah(){ S.lat = { t: S.lat.t, soal: S.latSalah.slice(), i: 0, jawab: {}, draf: {} }; window.scrollTo(0, 0); renderLatihan(); },
   /* --- kartu belajar --- */
   mulaiKartu(id, hanya){
