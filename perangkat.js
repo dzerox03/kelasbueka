@@ -294,7 +294,7 @@ const paSusunLkpd_ = d => PA_MODEL[d.model].lkpd.map(x => ({ judul: x[0], perint
 /* ================= Isi dokumen =================
    Satu susunan blok dipakai untuk pratinjau dan file Word, jadi keduanya selalu sama:
    ['judul', teks...] ['h', teks] ['p', teks] ['no', [teks]] ['ident', [[label, isi]]] ['garis', banyak] ['kotak', banyak] ['ttd', tanggal]
-   ['tabel', lebar kolom, baris, { kepala, rapat }]; sel = teks atau { t, n (gabung kolom), v (1 awal gabungan baris, 2 lanjutannya), rata, tebal, warna, daftar } */
+   ['tabel', lebar kolom, baris, { kepala, rapat (huruf kecil), tipis (baris rendah) }]; sel = teks atau { t, n (gabung kolom), v (1 awal gabungan baris, 2 lanjutannya), rata, tebal, warna, daftar } */
 const paKepala_ = a => a.map(t => ({ t: t, tebal: 1, rata: 'center', warna: 'E2EFDA' }));
 const paKelas_ = d => `${d.tingkat} / Fase ${PA_TINGKAT[d.tingkat]}`;
 const paIdent_ = (d, lain) => ['ident', [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Nama guru', S.user.nama], ['Mata pelajaran', d.mapel], ['Kelas / Fase', paKelas_(d)], ['Tahun ajaran', paTahun_(d.tahun)]].concat(lain || [])];
@@ -426,7 +426,7 @@ const paDaftar_ = a => a.length > 1 ? a.map((t, i) => pWord_(t, { nomor: i + 1 +
 function paTabelWord_(lebar, baris, o = {}){
   const tepi = o.rapat ? 20 : 80;
   return `<w:tbl><w:tblPr><w:tblW w:w="${lebar.reduce((a, b) => a + b)}" w:type="dxa"/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(s => `<w:${s} w:val="single" w:sz="4" w:space="0" w:color="777777"/>`).join('')}</w:tblBorders><w:tblLayout w:type="fixed"/>` +
-    `<w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="${tepi}" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="${tepi}" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${lebar.map(l => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>` +
+    `<w:tblCellMar><w:top w:w="${o.tipis ? 5 : 40}" w:type="dxa"/><w:left w:w="${tepi}" w:type="dxa"/><w:bottom w:w="${o.tipis ? 5 : 40}" w:type="dxa"/><w:right w:w="${tepi}" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${lebar.map(l => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>` +
     baris.map((b, i) => { let k = 0; const kepala = i < (o.kepala || 0);
       return `<w:tr><w:trPr><w:cantSplit/>${kepala ? '<w:tblHeader/>' : ''}</w:trPr>${b.map(x => {
         const s = paSel_(x), n = s.n || 1, w = lebar.slice(k, k + n).reduce((a, c) => a + c); k += n;
@@ -507,7 +507,13 @@ async function paHapus_(id){
 }
 
 /* ================= Halaman ================= */
-const PA_TAB = [['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik']];
+const PA_TAB = [['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
+/* Buku catatan konseling dan anekdot siswa ada di berkas sendiri. */
+const BERKAS_CATATAN = 'catatan.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+async function bukaCatatan_(){
+  await muatSkrip_(BERKAS_CATATAN, 'Buku catatan belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
+  if ($('#ctIsi')) await ctTampil_();
+}
 async function tampilPerangkat_(){
   const [g, pa] = await Promise.all([call('guruData', S.user.token), paMuat_()]);
   S.g = g; S.pa = Object.assign(S.pa || { tab: 'program' }, pa); S.paEdit = null; S.paUbah = false;
@@ -517,6 +523,7 @@ const paNama_ = x => x.jenis === 'program' ? `${x.data.mapel} kelas ${x.data.tin
 function paGambar_(){
   const t = S.pa.tab, list = S.pa.list.filter(x => x.jenis === t), chip = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>`;
   if (t === 'kalender') { main.innerHTML = chip + paGambarKalender_(); return; }
+  if (t === 'catatan') { main.innerHTML = chip + '<div id="ctIsi"><p class="muted">Memuat catatan…</p></div>'; jalan(bukaCatatan_); return; }
   const KET = {
     program: ['Program tahunan, semester, jam efektif, dan silabus', 'Isi daftar bab sekali untuk tiap tingkat kelas. Keempat dokumen langsung tersusun dan bisa diunduh.', 'Buat program baru'],
     modul: ['Modul ajar', 'Isi judul, tujuan, materi, metode, media, dan model. Langkah pembelajaran dan asesmennya disusun otomatis, dan masih bisa Anda ubah.', 'Buat modul ajar'],

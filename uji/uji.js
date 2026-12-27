@@ -85,6 +85,29 @@ const uji = {
     assert.deepStrictEqual(galat, []); await tutup();
   },
 
+  async 'konseling dan anekdot'() {
+    const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
+    await p.click('button.chip:has-text("Konseling")'); await p.waitForSelector('#ctIsi li button'); await p.click('#ctIsi li button >> nth=0');
+    const lebar = async h => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h + ' melebar');
+    await p.click('text=+ Anekdot'); await p.fill('[data-ct=peristiwa]', 'Membantu teman'); await p.fill('[data-ct=tindak]', 'Beri pujian'); await p.click('#mOk'); await p.waitForSelector('text=Masih proses');
+    await p.click('text=+ Konseling'); await p.fill('[data-ct=masalah]', 'RAHASIA-KONSELING'); await p.click('#mOk'); await p.waitForSelector('text=RAHASIA-KONSELING'); await lebar('halaman siswa');
+    await p.click('text=Isi instrumen'); await p.waitForSelector('#ctForm'); await lebar('instrumen');
+    await p.evaluate(() => { $$('#ctForm input[type=radio]').forEach(i => { const k = i.name.slice(3); if (i.value === (k === 'k5' ? '4' : k[0] === 'k' ? '1' : '3')) i.checked = true; }); });
+    await p.click('.savebar >> text="Simpan"'); await p.waitForSelector('text=Kesimpulan dan saran');
+    const isi = await teks(p); assert(/3,00 · Baik/.test(isi) && /1,38 · Sangat ringan/.test(isi) && /Kendala pertemanan sering muncul/.test(isi), isi);
+    const unduh = async f => (await Promise.all([p.waitForEvent('download'), f()]))[0];
+    const baca = async d => fs.readFileSync(await d.path(), 'utf8');
+    await p.click('text=Unduh laporan'); await p.uncheck('#ctUraian'); const w = await baca(await unduh(() => p.click('#mOk')));
+    assert(/Membantu teman/.test(w) && !/RAHASIA-KONSELING/.test(w), 'uraian konseling ikut tercetak');
+    await p.click('text=Lihat laporan'); await p.waitForSelector('#ctLihat'); await lebar('pratinjau'); await p.click('#btnKembali'); await p.waitForSelector('text=Hasil pengukuran'); await p.click('#btnKembali'); await p.waitForSelector('#ctIsi li button');
+    assert(/Unduh laporan kelas/.test(await teks(p))); await unduh(() => p.click('text=Unduh kuesioner kosong'));
+    assert.deepStrictEqual(galat, []); await tutup();
+    // guru lain dan siswa tidak bisa membacanya
+    const k = (await q("select id_kelas k from siswa where nis = '3000000101'"))[0].k, g2 = await rpc('login', { p_peran: 'guru', p_user: 'guru2', p_sandi: 'guru1234' }), s = await rpc('login', { p_peran: 'siswa', p_user: '3000000101', p_sandi: 'siswa123' });
+    for (const x of [g2, s]) await assert.rejects(rpc('data_catatan_siswa', { p_token: x.token, p_kelas: k }));
+    await assert.rejects(rpc('hapus_catatan_siswa', { p_token: g2.token, p_id: (await q('select id from catatan_siswa limit 1'))[0].id }), /tidak ditemukan/);
+  },
+
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
     const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);
