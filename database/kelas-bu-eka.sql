@@ -3140,13 +3140,13 @@ end $$;
 create table if not exists public.perangkat_ajar (
   id       uuid primary key default gen_random_uuid(),
   id_guru  uuid not null references public.guru(id) on delete cascade,
-  jenis    text not null check (jenis in ('program', 'modul', 'lkpd', 'kalender')),
+  jenis    text not null check (jenis ~ '^[a-z]{2,20}$'),
   data     jsonb not null,
   diubah   timestamptz not null default now()
 );
--- database lama belum mengenal jenis kalender
+-- jenis bebas berupa satu kata huruf kecil, supaya jenis dokumen baru tidak perlu SQL lagi
 alter table public.perangkat_ajar drop constraint if exists perangkat_ajar_jenis_check;
-alter table public.perangkat_ajar add constraint perangkat_ajar_jenis_check check (jenis in ('program', 'modul', 'lkpd', 'kalender'));
+alter table public.perangkat_ajar add constraint perangkat_ajar_jenis_check check (jenis ~ '^[a-z]{2,20}$');
 create index if not exists perangkat_ajar_guru_idx on public.perangkat_ajar(id_guru);
 alter table public.perangkat_ajar enable row level security;
 revoke all on public.perangkat_ajar from public, anon, authenticated;
@@ -3164,7 +3164,7 @@ returns uuid language plpgsql security definer set search_path = public as $$
 declare s public.sesi := public._sesi(p_token, 'guru'); v_id uuid; v_isi jsonb := p_data->'data';
 begin
   perform public._tolak_demo(s);
-  if coalesce(p_data->>'jenis', '') not in ('program', 'modul', 'lkpd', 'kalender') or jsonb_typeof(v_isi) is distinct from 'object' then raise exception 'Data tidak valid.'; end if;
+  if coalesce(p_data->>'jenis', '') !~ '^[a-z]{2,20}$' or jsonb_typeof(v_isi) is distinct from 'object' then raise exception 'Data tidak valid.'; end if;
   if length(v_isi::text) > 45000 then raise exception 'Isi dokumen terlalu panjang. Persingkat dulu, lalu simpan lagi.'; end if;
   if coalesce(p_data->>'id', '') <> '' then
     update public.perangkat_ajar set data = v_isi, diubah = now() where id = (p_data->>'id')::uuid and id_guru = s.id_user and jenis = p_data->>'jenis' returning id into v_id;

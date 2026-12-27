@@ -108,6 +108,21 @@ const uji = {
     await assert.rejects(rpc('hapus_catatan_siswa', { p_token: g2.token, p_id: (await q('select id from catatan_siswa limit 1'))[0].id }), /tidak ditemukan/);
   },
 
+  async 'perangkat ajar: CP dan ATP'() {
+    const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
+    await p.click('.chip:has-text("CP & ATP")'); await p.click('#main button:has-text("Buat CP dan ATP")');
+    await p.fill('#atMapel', 'Biologi'); await p.press('#atMapel', 'Tab'); await tunggu(p, 200);
+    await p.selectOption('#atFase', 'F'); await tunggu(p, 200);
+    assert(/organel/.test(await p.inputValue('[data-el="0"] textarea')), 'CP tidak mengikuti fase');
+    await p.click('button:has-text("Isi dengan usulan")'); await p.click('.savebar .btn'); await p.waitForSelector('.pa-kertas');
+    const d = (await q("select data from perangkat_ajar where jenis = 'atp'")).map(x => x.data);
+    assert.strictEqual(d.length, 1, 'ATP tidak tersimpan di akun'); assert.deepStrictEqual([...new Set(d[0].tp.map(t => t.tingkat))], ['XI', 'XII']);
+    await ke(p, 'ajar'); await p.click('.chip:has-text("CP & ATP")'); await p.click('button:has-text("Buat program kelas XII")'); await tunggu(p, 300);
+    assert.strictEqual(await p.evaluate(() => S.paEdit.data.bab.length), 5); await p.click('.savebar .btn'); await tunggu(p, 700);
+    assert((await q("select count(*)::int n from perangkat_ajar where jenis = 'program' and data->>'tingkat' = 'XII'"))[0].n === 1, 'program tidak tersimpan');
+    assert.deepStrictEqual(galat, []); await tutup();
+  },
+
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
     const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);

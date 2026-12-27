@@ -3,6 +3,7 @@
    Setiap berkas ini berubah, naikkan nomor ?v= di BERKAS_PERANGKAT (index.html) dan di sw.js.
    Bentuk data (satu baris = satu dokumen, { id, jenis, data }):
    - program: { mapel, tingkat, tahun, jp, menit, cp, model, penilaian, sumber, ttd, minggu: { senin: keterangan }, bab: [{ sem, judul, tujuan, materi, jp, model }] }
+   - atp: satu untuk tiap fase, lihat bagian Capaian Pembelajaran
    - kalender: satu untuk tiap tahun ajaran, lihat bagian Kalender akademik
    - modul dan lkpd: isian guru; ubah = bagian yang disunting guru sehingga tidak lagi mengikuti susunan otomatis. */
 
@@ -261,7 +262,42 @@ function paBagiJp_(p, sem){
   else h.bab.forEach((b, i) => { b.jp = Math.floor(h.jp / n) + (i < h.jp % n ? 1 : 0); }); // bab lebih banyak daripada minggu
 }
 const paProgram_ = d => S.pa.list.filter(x => x.jenis === 'program').map(x => x.data).find(p => p.mapel === d.mapel && p.tingkat === d.tingkat && p.tahun === d.tahun);
-const paCp_ = d => d.cp || (paProgram_(d) || {}).cp || '';
+/* ---------- Capaian Pembelajaran (CP) dan Alur Tujuan Pembelajaran (ATP) ----------
+   data = { judul, mapel, fase, tahun, elemen: [{ nama, isi }], tp: [{ tingkat, sem, materi, tujuan, jp }], ttd }. Satu dokumen untuk satu fase. */
+const PA_FASE = { E: ['X'], F: ['XI', 'XII'] };
+const PA_PROSES = 'Mengamati\nMempertanyakan dan memprediksi\nMerencanakan dan melakukan penyelidikan\nMemproses, menganalisis data dan informasi\nMengevaluasi dan refleksi\nMengomunikasikan hasil';
+/** Bunyi CP Biologi menurut Keputusan Kepala BSKAP Nomor 046/H/KR/2025, dibaca dari salinan di internet, bukan dari naskah aslinya. Keterampilan proses hanya nama keterampilannya. */
+const PA_CP_BIOLOGI = {
+  E: [{ nama: 'Pemahaman Biologi', isi: 'Pada akhir Fase E, murid memiliki kemampuan untuk:\nMenerapkan prinsip klasifikasi dan strategi pelestarian keanekaragaman hayati;\nMendeskripsikan peranan virus, bakteri, dan jamur dalam kehidupan;\nMenganalisis interaksi antar komponen ekosistem dan pengaruhnya terhadap keseimbangan ekosistem.' }, { nama: 'Keterampilan Proses', isi: PA_PROSES }],
+  F: [{ nama: 'Pemahaman Biologi', isi: 'Pada akhir Fase F, murid memiliki kemampuan untuk:\nMengaitkan hubungan antara struktur dan fungsi organel di dalam sel;\nMenerapkan prinsip-prinsip bioproses yang terjadi di dalam sel;\nMenganalisis keterkaitan antar sistem organ dalam tubuh untuk merespons stimulus internal dan eksternal;\nMenerapkan prinsip pewarisan sifat;\nMengaitkan mekanisme evolusi dengan proses terjadi keanekaragaman dan kelangsungan hidup organisme;\nMenerapkan prinsip pertumbuhan dan perkembangan;\nSerta menganalisis proses bioteknologi modern.' }, { nama: 'Keterampilan Proses', isi: PA_PROSES }]
+};
+/** Usulan materi dan tujuan Biologi, disusun dari CP di atas: [kelas, semester, materi, tujuan]. Guru mengubahnya sesuai kebutuhan. */
+const PA_TP_BIOLOGI = {
+  E: [['X', 1, 'Klasifikasi makhluk hidup', 'Murid mampu menjelaskan prinsip klasifikasi makhluk hidup.\nMurid mampu mengelompokkan makhluk hidup berdasarkan persamaan dan perbedaan cirinya.'],
+    ['X', 1, 'Keanekaragaman hayati dan pelestariannya', 'Murid mampu membedakan keanekaragaman tingkat gen, jenis, dan ekosistem.\nMurid mampu mengusulkan strategi pelestarian keanekaragaman hayati di daerahnya.'],
+    ['X', 1, 'Virus dan peranannya', 'Murid mampu menjelaskan struktur dan replikasi virus.\nMurid mampu mendeskripsikan peranan virus dalam kehidupan.'],
+    ['X', 2, 'Bakteri dan peranannya', 'Murid mampu menjelaskan ciri bakteri.\nMurid mampu mendeskripsikan peranan bakteri yang menguntungkan dan merugikan.'],
+    ['X', 2, 'Jamur dan peranannya', 'Murid mampu menjelaskan ciri dan pengelompokan jamur.\nMurid mampu mendeskripsikan peranan jamur dalam kehidupan.'],
+    ['X', 2, 'Ekosistem', 'Murid mampu menganalisis interaksi antarkomponen ekosistem.\nMurid mampu menganalisis pengaruh perubahan komponen terhadap keseimbangan ekosistem.']],
+  F: [['XI', 1, 'Struktur dan fungsi sel', 'Murid mampu mengaitkan struktur organel dengan fungsinya.\nMurid mampu membandingkan sel hewan dan sel tumbuhan.'],
+    ['XI', 1, 'Transpor membran', 'Murid mampu membedakan transpor pasif dan transpor aktif.\nMurid mampu menerapkan prinsip transpor membran pada peristiwa sehari-hari.'],
+    ['XI', 1, 'Pertumbuhan dan perkembangan', 'Murid mampu membedakan pertumbuhan dan perkembangan.\nMurid mampu menganalisis faktor yang memengaruhi pertumbuhan melalui percobaan.'],
+    ['XI', 2, 'Sistem organ manusia', 'Murid mampu menjelaskan hubungan struktur dan fungsi organ pada sistem organ manusia.\nMurid mampu menganalisis gangguan pada sistem organ.'],
+    ['XI', 2, 'Koordinasi dan keterkaitan antarsistem organ', 'Murid mampu menganalisis kerja sama antarsistem organ dalam menanggapi rangsang dari dalam dan luar tubuh.'],
+    ['XII', 1, 'Enzim dan metabolisme', 'Murid mampu menjelaskan cara kerja enzim dan faktor yang memengaruhinya.\nMurid mampu membandingkan proses katabolisme dan anabolisme.'],
+    ['XII', 1, 'Materi genetik dan pembelahan sel', 'Murid mampu menjelaskan hubungan DNA, RNA, dan sintesis protein.\nMurid mampu membandingkan mitosis dan meiosis.'],
+    ['XII', 1, 'Pewarisan sifat', 'Murid mampu menerapkan hukum Mendel pada persilangan.\nMurid mampu menganalisis pola pewarisan sifat pada manusia.'],
+    ['XII', 2, 'Evolusi', 'Murid mampu mengaitkan mekanisme evolusi dengan keanekaragaman dan kelangsungan hidup organisme.'],
+    ['XII', 2, 'Bioteknologi modern', 'Murid mampu menganalisis proses dan penerapan bioteknologi modern.\nMurid mampu menilai manfaat dan dampak bioteknologi modern.']]
+};
+const paBiologi_ = m => /^biologi\b/i.test(String(m).trim());
+const paCpBawaan_ = (mapel, fase) => paBiologi_(mapel) ? JSON.parse(JSON.stringify(PA_CP_BIOLOGI[fase])) : [{ nama: 'Pemahaman ' + (mapel || 'mata pelajaran'), isi: '' }, { nama: 'Keterampilan Proses', isi: '' }];
+/** CP dan ATP yang berlaku untuk mapel dan kelas; tahun ajaran yang sama didahulukan. */
+const paAtp_ = d => { const a = S.pa.list.filter(x => x.jenis === 'atp' && x.data.mapel === d.mapel && PA_FASE[x.data.fase].includes(d.tingkat)); return (a.find(x => String(x.data.tahun) === String(d.tahun)) || a[0] || {}).data; };
+const paTeksCp_ = a => a ? a.elemen.filter(e => e.isi).map(e => `${e.nama}\n${e.isi}`).join('\n\n') : '';
+const paBabDari_ = t => ({ sem: t.sem, judul: t.materi, tujuan: t.tujuan, materi: '', jp: t.jp || 0, model: '' });
+const paCp_ = d => d.cp || (paProgram_(d) || {}).cp || paTeksCp_(paAtp_(d));
+const paUsulTp_ = fase => PA_TP_BIOLOGI[fase].map(t => ({ tingkat: t[0], sem: t[1], materi: t[2], tujuan: t[3], jp: 0 }));
 
 /** Bagian modul yang disusun otomatis dari isian guru. */
 function paSusunModul_(d){
@@ -355,7 +391,7 @@ function paDokSilabus_(p){
       baris.push([{ t: ++no, rata: 'center' }, b.judul + paBaris_(b.materi).map(t => '\n• ' + t).join(''), { daftar: paBaris_(b.tujuan) }, `Model: ${m.nama}` + m.langkah.map(x => '\n• ' + x[1]).join(''), p.penilaian, { t: b.jp + ' JP', rata: 'center' }, p.sumber]);
     });
   });
-  return [{ mendatar: true, isi: [['judul', 'SILABUS', 'ALUR TUJUAN PEMBELAJARAN'], paIdent_(p, [['Alokasi waktu', `${p.jp} JP per minggu`]]), ...(p.cp ? [['h', 'Capaian Pembelajaran'], ['p', p.cp]] : []),
+  return [{ mendatar: true, isi: [['judul', 'SILABUS', `TAHUN AJARAN ${paTahun_(p.tahun)}`], paIdent_(p, [['Alokasi waktu', `${p.jp} JP per minggu`]]), ...(paCp_(p) ? [['h', 'Capaian Pembelajaran'], ['p', paCp_(p)]] : []),
     ['tabel', [500, 2700, 3300, 3300, 1900, 970, 1900], baris, { kepala: 1 }], ['ttd', p.ttd]] }];
 }
 function paDokModul_(d){
@@ -417,8 +453,22 @@ function paDokKalender_(d){
       ['tabel', [700, 4600, 5470, 3800], [paKepala_(['No', 'Tanggal', 'Kegiatan', 'Keterangan'])].concat(acara.map((a, i) => [tengah(i + 1), paRentang_(a), a.nama, a.asal === undefined ? 'Libur nasional atau cuti bersama' : PA_ACARA[a.jenis][0]])), { kepala: 1, rapat: 1 }], ['ttd', d.ttd]] };
   });
 }
+function paDokAtp_(d){
+  const kelas = PA_FASE[d.fase], tengah = t => ({ t: t, rata: 'center' }), isi = [['judul', 'CAPAIAN PEMBELAJARAN DAN ALUR TUJUAN PEMBELAJARAN', `FASE ${d.fase} TAHUN AJARAN ${paTahun_(d.tahun)}`],
+    ['ident', [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Nama guru', S.user.nama], ['Mata pelajaran', d.mapel], ['Fase / Kelas', `${d.fase} / ${kelas.join(' dan ')}`]]],
+    ['h', 'A. Capaian Pembelajaran'], ['tabel', [3000, 11570], [paKepala_(['Elemen', 'Capaian pembelajaran'])].concat(d.elemen.filter(e => e.isi).map(e => [{ t: e.nama, tebal: 1 }, e.isi])), { kepala: 1 }], ['h', 'B. Alur Tujuan Pembelajaran']];
+  kelas.forEach(k => {
+    const tp = d.tp.filter(t => t.tingkat === k); if (!tp.length) return; let no = 0, kode = 0; const jumlah = tp.reduce((a, t) => a + (t.jp || 0), 0), baris = [paKepala_(['No', 'Materi pokok', 'Tujuan pembelajaran', 'Alokasi waktu'])];
+    [1, 2].forEach(s => { const a = tp.filter(t => t.sem === s); if (!a.length) return;
+      baris.push([{ t: `Kelas ${k}, semester ${PA_SEM[s].toLowerCase()}`, n: 4, tebal: 1, warna: 'F2F2F2' }]);
+      a.forEach(t => baris.push([tengah(++no), t.materi, paBaris_(t.tujuan).map(x => `${k}.${++kode}  ${x}`).join('\n') || '-', tengah(t.jp ? t.jp + ' JP' : '-')])); });
+    if (jumlah) baris.push([{ t: `Jumlah kelas ${k}`, n: 3, tebal: 1, rata: 'right' }, { t: jumlah + ' JP', tebal: 1, rata: 'center' }]);
+    isi.push(['tabel', [700, 3900, 8470, 1500], baris, { kepala: 1 }]);
+  });
+  return [{ mendatar: true, isi: isi.concat([['ttd', d.ttd]]) }];
+}
 const PA_DOK = { efektif: ['Jam mengajar efektif', paDokEfektif_, 'Jam Efektif'], prota: ['Program tahunan (Prota)', paDokProta_, 'Prota'], promes: ['Program semester (Promes)', paDokPromes_, 'Promes'], silabus: ['Silabus', paDokSilabus_, 'Silabus'],
-  kalender: ['Kalender akademik', paDokKalender_, 'Kalender Akademik'], modul: ['Modul ajar', paDokModul_, 'Modul Ajar'], lkpd: ['LKPD', paDokLkpd_, 'LKPD'] };
+  atp: ['CP dan ATP', paDokAtp_, 'CP dan ATP'], kalender: ['Kalender akademik', paDokKalender_, 'Kalender Akademik'], modul: ['Modul ajar', paDokModul_, 'Modul Ajar'], lkpd: ['LKPD', paDokLkpd_, 'LKPD'] };
 
 /* ---------- Blok menjadi Word ---------- */
 const paSel_ = s => s && typeof s === 'object' ? s : { t: s };
@@ -467,6 +517,8 @@ function paHtml_(bagian, dok){
 /* ================= Penyimpanan ================= */
 const paKunci_ = () => 'perangkat_' + S.user.id;
 /** Sebelum SQL-nya dijalankan, dokumen disimpan di perangkat ini; sesudahnya dipindahkan sendiri ke akun. */
+/** Jenis yang ditolak database lama ("Data tidak valid"); disimpan di perangkat dulu. */
+const PA_BARU = ['kalender', 'atp'];
 async function paMuat_(){
   const lokal = load(paKunci_()) || [];
   let list;
@@ -476,10 +528,10 @@ async function paMuat_(){
     const x = lokal[0], id = await call('simpanAjar', S.user.token, { jenis: x.jenis, data: x.data });
     list.unshift({ id: id, jenis: x.jenis, data: x.data }); lokal.shift(); store(paKunci_(), lokal.length ? lokal : undefined);
   }
-  // kalender yang disimpan sebelum kalender-akademik.sql dijalankan
+  // kalender dan ATP yang disimpan sebelum database mengenal jenisnya
   const kal = load(paKunci_() + '_kal') || [], sisa = [];
   for (const x of kal) {
-    if (list.some(k => k.jenis === 'kalender' && k.data.tahun === x.data.tahun)) continue; // yang di akun menang
+    if (x.jenis === 'kalender' && list.some(k => k.jenis === 'kalender' && k.data.tahun === x.data.tahun)) continue; // yang di akun menang
     try { x.id = await call('simpanAjar', S.user.token, { jenis: x.jenis, data: x.data }); } catch(e){ sisa.push(x); }
     list.unshift(x);
   }
@@ -488,17 +540,17 @@ async function paMuat_(){
 }
 async function paSimpan_(x){
   if (S.pa.lokal) x.id = x.id || 'l' + Date.now();
-  else if (x.jenis === 'kalender') {
+  else if (PA_BARU.includes(x.jenis)) {
     const lokal = String(x.id).startsWith('l');
     try { x.id = await call('simpanAjar', S.user.token, { id: lokal ? '' : x.id || '', jenis: x.jenis, data: x.data }); }
     catch(e){ if (!/data tidak valid/i.test(e.message)) throw e; x.id = lokal ? x.id : 'l' + Date.now(); }
   }
   else x.id = await call('simpanAjar', S.user.token, { id: x.id || '', jenis: x.jenis, data: x.data });
   S.pa.list = [x].concat(S.pa.list.filter(y => y.id !== x.id));
-  if (S.pa.lokal) store(paKunci_(), S.pa.list); else if (x.jenis === 'kalender') paKalLokal_();
+  if (S.pa.lokal) store(paKunci_(), S.pa.list); else if (PA_BARU.includes(x.jenis)) paKalLokal_();
   S.paUbah = false;
 }
-const paKalLokal_ = () => { const a = S.pa.list.filter(k => k.jenis === 'kalender' && String(k.id).startsWith('l')); store(paKunci_() + '_kal', a.length ? a : undefined); };
+const paKalLokal_ = () => { const a = S.pa.list.filter(k => String(k.id).startsWith('l')); store(paKunci_() + '_kal', a.length ? a : undefined); };
 async function paHapus_(id){
   const lokal = S.pa.lokal || String(id).startsWith('l');
   if (!lokal) await call('hapusAjar', S.user.token, id);
@@ -507,7 +559,7 @@ async function paHapus_(id){
 }
 
 /* ================= Halaman ================= */
-const PA_TAB = [['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
+const PA_TAB = [['atp', 'CP & ATP'], ['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
 /* Buku catatan konseling dan anekdot siswa ada di berkas sendiri. */
 const BERKAS_CATATAN = 'catatan.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaCatatan_(){
@@ -519,18 +571,19 @@ async function tampilPerangkat_(){
   S.g = g; S.pa = Object.assign(S.pa || { tab: 'program' }, pa); S.paEdit = null; S.paUbah = false;
   paGambar_();
 }
-const paNama_ = x => x.jenis === 'program' ? `${x.data.mapel} kelas ${x.data.tingkat}` : x.data.judul;
+const paNama_ = x => x.jenis === 'program' ? `${x.data.mapel} kelas ${x.data.tingkat}` : x.jenis === 'atp' ? `${x.data.mapel} Fase ${x.data.fase}` : x.data.judul;
 function paGambar_(){
   const t = S.pa.tab, list = S.pa.list.filter(x => x.jenis === t), chip = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>`;
   if (t === 'kalender') { main.innerHTML = chip + paGambarKalender_(); return; }
   if (t === 'catatan') { main.innerHTML = chip + '<div id="ctIsi"><p class="muted">Memuat catatan…</p></div>'; jalan(bukaCatatan_); return; }
   const KET = {
+    atp: ['Capaian dan Alur Tujuan Pembelajaran', 'Pilih fase, isi CP, lalu tentukan materi dan tujuan untuk tiap kelas. Hasilnya dipakai lagi di program tahunan, silabus, modul ajar, dan LKPD.', 'Buat CP dan ATP'],
     program: ['Program tahunan, semester, jam efektif, dan silabus', 'Isi daftar bab sekali untuk tiap tingkat kelas. Keempat dokumen langsung tersusun dan bisa diunduh.', 'Buat program baru'],
     modul: ['Modul ajar', 'Isi judul, tujuan, materi, metode, media, dan model. Langkah pembelajaran dan asesmennya disusun otomatis, dan masih bisa Anda ubah.', 'Buat modul ajar'],
     lkpd: ['Lembar kerja peserta didik', 'Isi judul, tujuan, materi, metode, media, dan model. Kegiatan dan tempat jawabannya disusun otomatis, dan masih bisa Anda ubah.', 'Buat LKPD'] }[t];
   main.innerHTML = `${chip}
     <div class="card"><h2>${KET[0]}</h2><p class="muted small">${KET[1]}</p>
-      ${S.pa.lokal ? '<p class="small" style="color:var(--warn)">Dokumen baru tersimpan di perangkat ini saja, karena database belum diperbarui.</p>' : ''}
+      ${S.pa.lokal || list.some(x => PA_BARU.includes(t) && String(x.id).startsWith('l')) ? '<p class="small" style="color:var(--warn)">Dokumen baru tersimpan di perangkat ini saja, karena database belum diperbarui.</p>' : ''}
       <div class="row"><button class="btn" onclick="aksiPa.edit('')">+ ${KET[2]}</button><button class="btn sec" onclick="aksiPa.ttd()">NIP dan tanda tangan</button></div></div>
     ${list.map(x => { const d = x.data;
       if (t === 'program') { const h = [paHitung_(d, 1), paHitung_(d, 2)], lebih = h.some(y => y.sisa < 0);
@@ -538,10 +591,13 @@ function paGambar_(){
           <div class="badges"><span class="badge ok">Ganjil ${h[0].jp} JP efektif</span><span class="badge ok">Genap ${h[1].jp} JP efektif</span>${lebih ? '<span class="badge bad">Jam bab melebihi jam efektif</span>' : ''}</div>
           ${['efektif', 'prota', 'promes', 'silabus'].map(k => `<div class="baris"><div class="grow">${PA_DOK[k][0]}</div><button class="btn sec sm" onclick="aksiPa.lihat('${x.id}','${k}')">Lihat</button><button class="btn sm" onclick="aksiPa.unduh('${x.id}','${k}')">Unduh</button></div>`).join('')}
           <div class="row"><button class="btn sec sm" onclick="aksiPa.edit('${x.id}')">Ubah isian</button><button class="btn sec sm" onclick="aksiPa.salin('${x.id}')">Salin</button><button class="btn danger sm" onclick="aksiPa.hapus('${x.id}')">Hapus</button></div></div>`; }
+      if (t === 'atp') return `<div class="card item"><b class="mt-tebal">${esc(d.mapel)} Fase ${d.fase}</b><div class="small muted">Kelas ${PA_FASE[d.fase].join(' dan ')} · ${paTahun_(d.tahun)} · ${d.tp.length} materi</div>
+        <div class="row"><button class="btn sm" onclick="aksiPa.unduh('${x.id}')">Unduh Word</button><button class="btn sec sm" onclick="aksiPa.lihat('${x.id}')">Lihat</button><button class="btn sec sm" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
+          ${PA_FASE[d.fase].filter(k => d.tp.some(q => q.tingkat === k)).map(k => `<button class="btn sec sm" onclick="aksiPa.programDari('${x.id}','${k}')">Buat program kelas ${k}</button>`).join('')}<button class="btn sec sm" onclick="aksiPa.salin('${x.id}')">Salin</button><button class="btn danger sm" onclick="aksiPa.hapus('${x.id}')">Hapus</button></div></div>`;
       return `<div class="card item"><b class="mt-tebal">${esc(d.judul)}</b><div class="small muted">${esc(d.mapel)} kelas ${d.tingkat} · ${PA_SEM[d.sem]} ${paTahun_(d.tahun)} · ${esc(PA_MODEL[d.model].nama)}</div>
         <div class="row"><button class="btn sm" onclick="aksiPa.unduh('${x.id}')">Unduh Word</button><button class="btn sec sm" onclick="aksiPa.lihat('${x.id}')">Lihat</button><button class="btn sec sm" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
           ${t === 'modul' ? `<button class="btn sec sm" onclick="aksiPa.lkpdDari('${x.id}')">Buat LKPD</button>` : ''}<button class="btn sec sm" onclick="aksiPa.salin('${x.id}')">Salin</button><button class="btn danger sm" onclick="aksiPa.hapus('${x.id}')">Hapus</button></div></div>`; }).join('')
-      || `<p class="muted">Belum ada ${t === 'program' ? 'program' : t === 'modul' ? 'modul ajar' : 'LKPD'}.</p>`}`;
+      || `<p class="muted">Belum ada ${t === 'atp' ? 'CP dan ATP' : t === 'program' ? 'program' : t === 'modul' ? 'modul ajar' : 'LKPD'}.</p>`}`;
 }
 /* ---------- Kalender akademik ---------- */
 function paGambarKalender_(){
@@ -593,7 +649,7 @@ function paFormProgram_(){
     <div class="card"><h2>3. Daftar bab</h2><p class="muted small">Tulis satu tujuan pembelajaran per baris. Jam tiap bab boleh dibagi otomatis, lalu diubah.</p><div id="paBab">${paKartuBab_()}</div></div>
     <div class="card"><h2>4. Untuk silabus</h2><div class="form">${paPilih_('paModel', 'Model pembelajaran bawaan', paModelPilih_, p.model)}
       <label>Penilaian<textarea id="paNilai" rows="3" maxlength="1000">${esc(p.penilaian)}</textarea></label><label>Sumber belajar<textarea id="paSumber" rows="3" maxlength="1000">${esc(p.sumber)}</textarea></label>
-      <label>Capaian Pembelajaran (opsional)<textarea id="paCp" rows="4" maxlength="6000" placeholder="Tempel teks CP sesuai fase. Ikut dipakai di modul ajar.">${esc(p.cp)}</textarea></label>
+      <label>Capaian Pembelajaran (opsional)<textarea id="paCp" rows="4" maxlength="6000" placeholder="Kosongkan untuk memakai CP dari menu CP &amp; ATP.">${esc(p.cp)}</textarea></label>
       <label>Tanggal di tanda tangan (kosong = hari mengunduh)<input id="paTtd" type="date" value="${esc(p.ttd)}"></label></div></div>${paBilah_('Simpan program')}</div>`;
 }
 function paKartuMinggu_(){
@@ -614,7 +670,7 @@ function paKartuBab_(){
         <details><summary class="small" style="cursor:pointer">Submateri dan model (opsional)</summary><div class="form" style="margin-top:8px"><label>Submateri, satu baris satu<textarea data-b="materi" rows="3" maxlength="2000">${esc(b.materi)}</textarea></label>
           <label>Model pembelajaran<select data-b="model"><option value="">Ikut bawaan</option>${paModelPilih_.map(m => `<option value="${m[0]}" ${b.model === m[0] ? 'selected' : ''}>${esc(m[1])}</option>`).join('')}</select></label></div></details>
         <div class="row"><button type="button" class="btn sec sm" aria-label="Naikkan bab" onclick="aksiPa.geserBab(${i},-1)">↑</button><button type="button" class="btn sec sm" aria-label="Turunkan bab" onclick="aksiPa.geserBab(${i},1)">↓</button><button type="button" class="btn sec sm" onclick="aksiPa.pindahBab(${i})">Pindah ke ${PA_SEM[3 - s].toLowerCase()}</button><button type="button" class="btn danger sm" onclick="aksiPa.hapusBab(${i})">Hapus</button></div></div>`).join('')}
-        <div class="row"><button type="button" class="btn sec sm" onclick="aksiPa.tambahBab(${s})">+ Tambah bab</button><button type="button" class="btn sec sm" onclick="aksiPa.dariKisi(${s})">Ambil dari Kisi-kisi</button>${h.bab.length ? `<button type="button" class="btn sec sm" onclick="aksiPa.bagi(${s})">Bagi jam otomatis</button>` : ''}</div></div></div>`; }).join('');
+        <div class="row"><button type="button" class="btn sec sm" onclick="aksiPa.tambahBab(${s})">+ Tambah bab</button><button type="button" class="btn sec sm" onclick="aksiPa.dariAtp(${s})">Ambil dari ATP</button><button type="button" class="btn sec sm" onclick="aksiPa.dariKisi(${s})">Ambil dari Kisi-kisi</button>${h.bab.length ? `<button type="button" class="btn sec sm" onclick="aksiPa.bagi(${s})">Bagi jam otomatis</button>` : ''}</div></div></div>`; }).join('');
 }
 const paJumlah_ = h => `${h.terpakai} dari ${h.jp} JP`;
 /** Isian di layar masuk ke S.paEdit.data, tanpa pemeriksaan. */
@@ -626,14 +682,43 @@ function paBacaProgram_(){
 }
 const paGambarBab_ = () => { S.paUbah = true; $('#paBab').innerHTML = paKartuBab_(); };
 
+/* ---------- Isian CP dan ATP ---------- */
+function paFormAtp_(){
+  const d = S.paEdit.data, y = +semesterKini_().slice(0, 4), bio = paBiologi_(d.mapel);
+  paHalaman_(S.paEdit.id ? 'Ubah CP dan ATP' : 'Buat CP dan ATP');
+  main.innerHTML = `<div oninput="S.paUbah=true" onchange="S.paUbah=true"><div class="card"><h2>1. Mapel dan fase</h2><div class="form"><label>Mata pelajaran<input id="atMapel" maxlength="60" list="atMapelList" value="${esc(d.mapel)}" onchange="aksiPa.fase()"></label><datalist id="atMapelList">${[...new Set(S.g.kelas.map(k => k.mapel).filter(Boolean))].map(m => `<option value="${esc(m)}">`).join('')}</datalist>
+      <div class="dua-kol">${paPilih_('atFase', 'Fase', [['E', 'Fase E (kelas X)'], ['F', 'Fase F (kelas XI dan XII)']], d.fase, 'aksiPa.fase()')}${paPilih_('atTahun', 'Tahun ajaran', [...new Set([+d.tahun, y - 1, y, y + 1])].sort().map(t => [t, paTahun_(t)]), d.tahun)}</div></div></div>
+    <div class="card"><h2>2. Capaian Pembelajaran</h2><p class="muted small">${bio ? 'Sudah diisi dengan CP Biologi (Keputusan BSKAP 046/2025) dari salinan di internet. Keterampilan proses baru berisi nama keterampilannya. Cocokkan dan lengkapi dengan naskah resminya.' : `Tempel teks CP ${esc(d.mapel)} Fase ${d.fase} dari naskah resmi, satu isian untuk tiap elemen.`}</p>
+      <div class="form">${d.elemen.map((e, i) => `<div class="pa-bab" data-el="${i}"><label>Nama elemen<input data-e="nama" maxlength="100" value="${esc(e.nama)}"></label><label>Capaian<textarea data-e="isi" rows="${Math.min(10, Math.max(4, e.isi.split('\n').length + 2))}" maxlength="5000">${esc(e.isi)}</textarea></label>${d.elemen.length > 1 ? `<div class="row"><button type="button" class="btn danger sm" onclick="aksiPa.elemen(${i})">Hapus elemen</button></div>` : ''}</div>`).join('')}
+        <div class="row"><button type="button" class="btn sec sm" onclick="aksiPa.elemen()">+ Tambah elemen</button></div></div></div>
+    <div class="card"><h2>3. Alur Tujuan Pembelajaran</h2><p class="muted small">Tentukan materi untuk tiap kelas dan urutannya. Tulis satu tujuan per baris.</p>
+      ${bio && !d.tp.length ? `<button type="button" class="btn sec sm" onclick="aksiPa.usulTp()">Isi dengan usulan materi Biologi Fase ${d.fase}</button>` : ''}
+      ${PA_FASE[d.fase].map(k => [1, 2].map(s => `<div style="margin-top:14px"><h3 style="margin:0">Kelas ${k}, semester ${PA_SEM[s].toLowerCase()}</h3><div class="form" style="margin-top:10px">${d.tp.map((t, i) => t.tingkat !== k || t.sem !== s ? '' : `<div class="pa-bab" data-tp="${i}"><div class="dua-kol"><label>Materi<input data-t="materi" maxlength="150" value="${esc(t.materi)}"></label><label>JP (opsional)<input data-t="jp" type="number" inputmode="numeric" min="0" max="200" value="${t.jp || ''}"></label></div>
+          <label>Tujuan pembelajaran<textarea data-t="tujuan" rows="3" maxlength="3000" placeholder="Murid mampu menjelaskan ...">${esc(t.tujuan)}</textarea></label>
+          ${paPilih_('atPindah' + i, 'Diajarkan di', PA_FASE[d.fase].flatMap(q => [1, 2].map(z => [q + '|' + z, `Kelas ${q}, semester ${PA_SEM[z].toLowerCase()}`])), k + '|' + s, `aksiPa.tp('pindah',${i},this.value)`)}
+          <div class="row"><button type="button" class="btn sec sm" aria-label="Naikkan materi" onclick="aksiPa.tp('geser',${i},-1)">↑</button><button type="button" class="btn sec sm" aria-label="Turunkan materi" onclick="aksiPa.tp('geser',${i},1)">↓</button><button type="button" class="btn danger sm" onclick="aksiPa.tp('hapus',${i})">Hapus</button></div></div>`).join('')}
+          <div class="row"><button type="button" class="btn sec sm" onclick="aksiPa.tp('tambah','${k}',${s})">+ Tambah materi</button></div></div></div>`).join('')).join('')}
+      <div class="form" style="margin-top:14px"><label>Tanggal di tanda tangan (kosong = hari mengunduh)<input id="atTtd" type="date" value="${esc(d.ttd || '')}"></label></div></div>${paBilah_('Simpan CP dan ATP')}</div>`;
+}
+/** Isian di layar masuk ke S.paEdit.data, tanpa pemeriksaan. Mapel dan fase dibaca oleh aksiPa.fase dan simpan. */
+function paBacaAtp_(){
+  const d = S.paEdit.data; d.tahun = $('#atTahun').value; d.ttd = $('#atTtd').value;
+  $$('[data-el]').forEach(el => el.querySelectorAll('[data-e]').forEach(i => { d.elemen[el.dataset.el][i.dataset.e] = i.value.trim(); }));
+  $$('[data-tp]').forEach(el => el.querySelectorAll('[data-t]').forEach(i => { d.tp[el.dataset.tp][i.dataset.t] = i.dataset.t === 'jp' ? Math.max(0, Math.min(200, Math.round(+i.value) || 0)) : i.value.trim(); }));
+  return d;
+}
+/** Menggambar ulang isian tanpa memindahkan posisi layar. */
+const paGambarAtp_ = () => { const y = window.scrollY; paFormAtp_(); window.scrollTo(0, y); S.paUbah = true; };
+
 /* ---------- Isian modul dan LKPD ---------- */
 const paCek_ = (id, isi, pilih) => `<div class="pilih-kelas" id="${id}" style="margin-top:6px">${isi.map(m => `<label class="${pilih.includes(m) ? 'on' : ''}"><input type="checkbox" value="${esc(m)}" ${pilih.includes(m) ? 'checked' : ''} onchange="this.parentNode.classList.toggle('on',this.checked)">${esc(m)}</label>`).join('')}</div>`;
 function paFormIsian_(){
   const d = S.paEdit.data, modul = S.paEdit.jenis === 'modul', lain = (semua, pilih) => pilih.filter(m => !semua.includes(m)).join(', '), metode = PA_METODE.map(m => m[0]);
-  const bab = S.pa.list.filter(x => x.jenis === 'program').flatMap(x => x.data.bab.map((b, i) => [x.id + '|' + i, `${x.data.mapel} ${x.data.tingkat}: ${b.judul}`]));
+  const bab = S.pa.list.filter(x => x.jenis === 'program').flatMap(x => x.data.bab.map((b, i) => [x.id + '|' + i, `${x.data.mapel} ${x.data.tingkat}: ${b.judul}`]))
+    .concat(S.pa.list.filter(x => x.jenis === 'atp').flatMap(x => x.data.tp.map((t, i) => [x.id + '|' + i, `ATP ${x.data.mapel} ${t.tingkat}: ${t.materi}`])));
   paHalaman_((S.paEdit.id ? 'Ubah ' : 'Buat ') + (modul ? 'modul ajar' : 'LKPD'));
   main.innerHTML = `<div oninput="S.paUbah=true" onchange="S.paUbah=true"><div class="card"><div class="form">
-      ${bab.length ? paPilih_('paDari', 'Ambil dari program tahunan (opsional)', [['', 'Pilih bab']].concat(bab), '', 'aksiPa.dariBab(this.value)') : ''}
+      ${bab.length ? paPilih_('paDari', 'Ambil dari program tahunan atau ATP (opsional)', [['', 'Pilih materi']].concat(bab), '', 'aksiPa.dariBab(this.value)') : ''}
       <label>Judul materi<input id="paJudul" maxlength="150" value="${esc(d.judul)}" placeholder="mis. Transpor membran"></label>
       <label>Tujuan pembelajaran, satu baris satu tujuan<textarea id="paTujuan" rows="4" maxlength="3000" placeholder="Murid mampu menjelaskan ...">${esc(d.tujuan)}</textarea></label>
       <label>${modul ? 'Materi, satu baris satu pokok materi' : 'Ringkasan materi untuk siswa'}<textarea id="paMateri" rows="5" maxlength="8000">${esc(d.materi)}</textarea></label>
@@ -655,7 +740,9 @@ function paBacaIsian_(){
   if (modul) Object.assign(d, { dpl: cek('paDpl'), cinta: cek('paCinta') }); else Object.assign(d, { alat: $('#paAlat').value.trim(), soal: $('#paSoal').value.trim(), kerja: $('#paKerja').value });
   return d;
 }
-const paBaru_ = jenis => jenis === 'program'
+const paBaru_ = jenis => jenis === 'atp'
+  ? (a => ({ judul: '', mapel: a.mapel, fase: PA_TINGKAT[a.tingkat], tahun: a.tahun, elemen: paCpBawaan_(a.mapel, PA_TINGKAT[a.tingkat]), tp: [], ttd: '' }))(paAwal_())
+  : jenis === 'program'
   ? (a => Object.assign(a, { jp: paJpJadwal_(a.mapel, a.tingkat), menit: 45, cp: '', model: 'discovery', penilaian: PA_PENILAIAN, sumber: `Buku paket ${a.mapel}\nLKPD\nInternet`, minggu: paKaldik_(a.tahun), bab: [] }))(paAwal_())
   : Object.assign(paAwal_(), { judul: '', tujuan: '', materi: '', model: 'discovery', metode: ['Diskusi kelompok', 'Tanya jawab'], media: ['LKPD', 'Buku paket'], ubah: null }, jenis === 'modul' ? { jp: 2, menit: 45, pertemuan: 1, dpl: ['Penalaran Kritis', 'Kolaborasi', 'Komunikasi'], cinta: ['Cinta Ilmu'] } : { menit: 45, kerja: 'Kelompok', alat: '', soal: '' });
 
@@ -664,7 +751,7 @@ async function paLihat_(x, jenis){
   const k = jenis || x.jenis, dok = await dokumenGuru_(), kosong = [['nip', 'NIP Anda'], ['kepala', 'nama ' + jabatanKepala_().toLowerCase()], ['nipKepala', 'NIP ' + jabatanKepala_().toLowerCase()]].filter(b => !dok[b[0]]).map(b => b[1]);
   paHalaman_(PA_DOK[k][0]);
   main.innerHTML = `<div class="card"><h2>${esc(PA_DOK[k][0])}</h2><p class="small muted">${esc(paNama_(x))}. Geser untuk melihat seluruh halaman.</p>${kosong.length && !dok.gagal ? `<p class="small" style="color:var(--warn)">Belum terisi di tanda tangan: ${esc(rangkai_(kosong))}.</p>` : ''}
-      <div class="row"><button class="btn" onclick="aksiPa.unduh('${x.id}','${k}')">Unduh Word</button>${jenis && jenis !== x.jenis ? '' : `<button class="btn sec" onclick="aksiPa.ubahSusunan('${x.id}')">Ubah ${k === 'modul' ? 'langkah' : 'kegiatan'}</button>`}<button class="btn sec" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
+      <div class="row"><button class="btn" onclick="aksiPa.unduh('${x.id}','${k}')">Unduh Word</button>${(jenis && jenis !== x.jenis) || k === 'atp' ? '' : `<button class="btn sec" onclick="aksiPa.ubahSusunan('${x.id}')">Ubah ${k === 'modul' ? 'langkah' : 'kegiatan'}</button>`}<button class="btn sec" onclick="aksiPa.edit('${x.id}')">Ubah isian</button>
         ${k === 'modul' ? `<button class="btn sec" onclick="aksiPa.lkpdDari('${x.id}')">Buat LKPD dari modul ini</button>` : ''}<button class="btn sec" onclick="aksiPa.ttd('${x.id}','${k}')">NIP dan tanda tangan</button></div></div>
     <div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${paHtml_(PA_DOK[k][1](x.data), dok)}</div>`;
 }
@@ -685,6 +772,7 @@ function paFormSusunan_(x){
   if (!modul) paGambarKegiatan_(x.data.ubah ? x.data.ubah.kegiatan : paSusunLkpd_(x.data));
 }
 
+const paBukaForm_ = jenis => jenis === 'program' ? paFormProgram_() : jenis === 'atp' ? paFormAtp_() : paFormIsian_();
 const paCari_ = id => S.pa.list.find(x => x.id === id);
 const aksiPa = {
   tab: t => { S.pa.tab = t; paGambar_(); },
@@ -692,7 +780,7 @@ const aksiPa = {
   edit: id => pindah_(async () => {
     const x = id ? paCari_(id) : { id: '', jenis: S.pa.tab, data: paBaru_(S.pa.tab) };
     S.paEdit = { id: x.id, jenis: x.jenis, data: JSON.parse(JSON.stringify(x.data)), buka: 0 }; S.paUbah = false;
-    if (x.jenis === 'program') paFormProgram_(); else paFormIsian_();
+    paBukaForm_(x.jenis);
   }),
   lihat: (id, jenis) => jalan(() => paLihat_(paCari_(id), jenis)),
   unduh: (id, jenis) => jalan(async () => {
@@ -710,7 +798,7 @@ const aksiPa = {
   /** Salinan dibuka sebagai isian baru, misalnya untuk tahun ajaran berikutnya. */
   salin: id => jalan(async () => {
     const x = paCari_(id); S.paEdit = { id: '', jenis: x.jenis, data: JSON.parse(JSON.stringify(x.data)), buka: 0 };
-    if (x.jenis === 'program') paFormProgram_(); else paFormIsian_();
+    paBukaForm_(x.jenis);
     S.paUbah = true; toast('Salinan siap diubah');
   }),
   lkpdDari: id => jalan(async () => {
@@ -720,10 +808,53 @@ const aksiPa = {
   }),
   dariBab: v => {
     if (!v) return;
-    const [id, i] = v.split('|'), p = paCari_(id).data, b = p.bab[i], isi = { paJudul: b.judul, paTujuan: b.tujuan, paMateri: b.materi || $('#paMateri').value, paModel: b.model || p.model, paMapel: p.mapel, paTingkat: p.tingkat, paTahun: p.tahun, paSem: b.sem };
+    const [id, i] = v.split('|'), x = paCari_(id), p = x.jenis === 'atp' ? Object.assign({}, x.data, { tingkat: x.data.tp[i].tingkat, model: $('#paModel').value, jp: 3, menit: 45 }) : x.data, b = x.jenis === 'atp' ? paBabDari_(x.data.tp[i]) : p.bab[i], isi = { paJudul: b.judul, paTujuan: b.tujuan, paMateri: b.materi || $('#paMateri').value, paModel: b.model || p.model, paMapel: p.mapel, paTingkat: p.tingkat, paTahun: p.tahun, paSem: b.sem };
     if ($('#paTemu') && b.jp) Object.assign(isi, { paJp: b.jp, paTemu: Math.max(1, Math.ceil(b.jp / Math.min(p.jp, 3))), paMenit: p.menit });
     Object.keys(isi).forEach(k => { $('#' + k).value = isi[k]; }); S.paUbah = true;
   },
+  /* CP dan ATP */
+  fase: () => {
+    const d = paBacaAtp_(), bawaan = JSON.stringify(d.elemen) === JSON.stringify(paCpBawaan_(d.mapel, d.fase)) || !d.elemen.some(e => e.isi), usul = JSON.stringify(d.tp) === JSON.stringify(paUsulTp_(d.fase)), fase = d.fase;
+    d.mapel = $('#atMapel').value.trim(); d.fase = $('#atFase').value;
+    if (bawaan) d.elemen = paCpBawaan_(d.mapel, d.fase);
+    if (d.fase !== fase) { if (usul) d.tp = []; d.tp.forEach(t => { if (!PA_FASE[d.fase].includes(t.tingkat)) t.tingkat = PA_FASE[d.fase][0]; }); }
+    paGambarAtp_();
+    if (d.fase !== fase && !bawaan) toast(`Teks CP masih yang tadi. Sesuaikan dengan Fase ${d.fase}.`);
+  },
+  elemen: i => jalan(async () => {
+    const d = paBacaAtp_();
+    if (i === undefined) d.elemen.push({ nama: '', isi: '' });
+    else { if (d.elemen[i].isi && !await tanya(`Hapus elemen "${d.elemen[i].nama || 'tanpa nama'}"?`)) return; d.elemen.splice(i, 1); }
+    paGambarAtp_();
+  }),
+  usulTp: () => { const d = paBacaAtp_(); d.tp = paUsulTp_(d.fase); paGambarAtp_(); toast('Usulan materi masuk. Silakan sesuaikan.'); },
+  tp: (apa, i, nilai) => jalan(async () => {
+    const d = paBacaAtp_(), a = d.tp;
+    if (apa === 'tambah') a.push({ tingkat: i, sem: nilai, materi: '', tujuan: '', jp: 0 });
+    else if (apa === 'pindah') { const t = a.splice(i, 1)[0], [k, s] = nilai.split('|'); t.tingkat = k; t.sem = +s; a.push(t); }
+    else if (apa === 'geser') { let j = i + nilai; while (a[j] && (a[j].tingkat !== a[i].tingkat || a[j].sem !== a[i].sem)) j += nilai; if (!a[j]) return; [a[i], a[j]] = [a[j], a[i]]; }
+    else { if ((a[i].materi || a[i].tujuan) && !await tanya(`Hapus materi "${a[i].materi || 'tanpa judul'}"?`)) return; a.splice(i, 1); }
+    paGambarAtp_();
+    if (apa === 'tambah') { const el = $(`[data-tp="${a.length - 1}"] input`); if (el) el.focus(); }
+  }),
+  /** Program baru untuk satu kelas, dengan bab dan jam dari ATP. */
+  programDari: (id, tingkat) => jalan(async () => {
+    const a = paCari_(id).data, p = paBaru_('program'), ada = S.pa.list.some(x => x.jenis === 'program' && x.data.mapel === a.mapel && x.data.tingkat === tingkat && String(x.data.tahun) === String(a.tahun));
+    if (ada && !await tanya(`Program ${a.mapel} kelas ${tingkat} ${paTahun_(a.tahun)} sudah ada. Buat satu lagi?`)) return;
+    Object.assign(p, { mapel: a.mapel, tingkat: tingkat, tahun: String(a.tahun), jp: paJpJadwal_(a.mapel, tingkat), minggu: paKaldik_(a.tahun), sumber: `Buku paket ${a.mapel}\nLKPD\nInternet`, bab: a.tp.filter(t => t.tingkat === tingkat).map(paBabDari_) });
+    [1, 2].forEach(s => {
+      if (!p.bab.some(b => b.sem === s && b.jp)) return paBagiJp_(p, s);
+      const kosong = p.bab.filter(b => b.sem === s && !b.jp), sisa = Math.max(0, paHitung_(p, s).sisa); // JP dari ATP tetap, sisanya untuk materi yang belum punya JP
+      kosong.forEach((b, i) => { b.jp = Math.floor(sisa / kosong.length) + (i < sisa % kosong.length ? 1 : 0); });
+    });
+    S.pa.tab = 'program'; S.paEdit = { id: '', jenis: 'program', data: p, buka: 0 }; paFormProgram_(); S.paUbah = true; toast(p.bab.some(b => !b.jp) ? 'Bab terisi dari ATP. Isi JP yang masih kosong, lalu simpan.' : 'Bab dan jam terisi dari ATP. Periksa, lalu simpan.');
+  }),
+  dariAtp: s => jalan(async () => {
+    const p = paBacaProgram_(), a = paAtp_(p); if (!a) throw new Error(`Belum ada CP dan ATP ${p.mapel} untuk kelas ${p.tingkat}. Buat dulu di menu CP & ATP.`);
+    const list = a.tp.filter(t => t.tingkat === p.tingkat && t.sem === s && !p.bab.some(b => b.judul === t.materi));
+    if (!list.length) throw new Error(`Tidak ada materi baru di ATP kelas ${p.tingkat} semester ${PA_SEM[s].toLowerCase()}.`);
+    list.forEach(t => p.bab.push(paBabDari_(t))); paGambarBab_(); toast(`${list.length} materi ditambahkan dari ATP`);
+  }),
   /* kalender akademik */
   acara: (i, tgl) => jalan(async () => {
     const x = paKalender_(S.pa.kalTahun), y = S.pa.kalTahun, awal = tgl || (hariIni() >= `${y}-07-01` && hariIni() <= `${y + 1}-06-30` ? hariIni() : `${y}-07-13`), a = i === undefined ? { nama: '', mulai: awal, selesai: awal, jenis: 'khusus' } : x.data.acara[i], batas = `min="${y}-07-01" max="${y + 1}-07-31"`;
@@ -818,6 +949,12 @@ const aksiPa = {
         a.forEach((k, i) => { wajib(k.judul, `Judul kegiatan ${i + 1}`); if (k.jawab === 'tabel') { const n = k.kolom.split(',').filter(t => t.trim()).length; if (!n || n > 8) throw new Error(`Tabel di kegiatan ${i + 1} perlu 1 sampai 8 judul kolom.`); } });
         e.data.ubah = JSON.stringify(a) === JSON.stringify(paSusunLkpd_(e.data)) ? null : { kegiatan: a };
       }
+    } else if (e.jenis === 'atp') {
+      const d = paBacaAtp_(); d.mapel = $('#atMapel').value.trim(); d.fase = $('#atFase').value; wajib(d.mapel, 'Mata pelajaran');
+      d.elemen = d.elemen.filter(x => x.nama || x.isi); d.elemen.forEach((x, i) => { wajib(x.nama, `Nama elemen ${i + 1}`); });
+      wajib(d.elemen.some(x => x.isi), 'Capaian Pembelajaran');
+      d.tp = d.tp.filter(t => t.materi || t.tujuan || t.jp); d.tp.forEach(t => { wajib(t.materi, `Nama materi di kelas ${t.tingkat} semester ${PA_SEM[t.sem].toLowerCase()}`); });
+      d.judul = `CP dan ATP ${d.mapel} Fase ${d.fase}`;
     } else if (e.jenis === 'program') {
       const jp = paAngka_('paJp', 1, 20, 'JP per minggu'), menitJp = paAngka_('paMenit', 20, 60, 'Menit per JP'), p = paBacaProgram_(); p.jp = jp; p.menit = menitJp;
       wajib(p.mapel, 'Mata pelajaran'); p.bab = p.bab.filter(b => b.judul || b.tujuan || b.materi || b.jp);
