@@ -248,7 +248,8 @@ const uji = {
 
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
-    const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);
+    // ruang Detektif Patogen (pato_*) hanya sementara dan tidak dicadangkan; skornya ada di skor_game
+    const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai') and relname not like 'pato\\_%'")).map(x => x.n);
     const potret = async (tanpaSandi) => { const h = {}; for (const n of TABEL) h[n] = (await q(`select ${n === 'siswa' && tanpaSandi ? "(to_jsonb(x) - 'hash' - 'wajib_ganti')" : 'to_jsonb(x)'}::text t from ${n} x order by 1`)).map(x => x.t); return h; };
     const f = path.join(os.tmpdir(), 'cadangan-uji.xlsx');
 
