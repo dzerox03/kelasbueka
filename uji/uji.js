@@ -112,7 +112,7 @@ const uji = {
     let b = await baris(); assert(/organel/.test(b[0][1]) && /organel/.test(b[0][2]) && /membandingkan sel hewan/.test(b[1][2]), JSON.stringify(b));
     await p.click('#kgKartu tr[data-no="1"]'); await p.fill('#kgNo', '1, 3'); await p.fill('#kgTuj', 'Tujuan suntingan guru.'); await p.selectOption('#kgLv', '5'); await p.click('#mOk'); await tunggu(p, 500);
     const x = await unduh('#kgKartu button:has-text("Unduh kisi-kisi")');
-    for (const t of ['Capaian Pembelajaran', 'Tujuan suntingan guru.', 'B. Pilihan01', 'C5 (Mengevaluasi)', 'C2 (Memahami)', 'C2: 1 soal, C5: 2 soal', 'Mengetahui,', 'Kepala Madrasah', 'Guru Contoh']) assert(x.includes(t), 'kisi-kisi tanpa ' + t);
+    for (const t of ['Capaian Pembelajaran', 'Tujuan suntingan guru.', 'B. Pilihan01', 'C5 Mengevaluasi', 'C2 Memahami', 'C2: 1 soal, C5: 2 soal', 'Mengetahui,', 'Kepala Madrasah', 'Guru Contoh']) assert(x.includes(t), 'kisi-kisi tanpa ' + t);
     p.evaluate(() => { act.bagikanSoal(); }); await p.waitForSelector('#bJudul'); await p.click('#mOk'); await p.waitForSelector('text=soal dibagikan'); await tunggu(p, 500);
 
     await ke(p, 'ajar'); await p.click('.chip:has-text("Asesmen")'); const kartu = '.item:has-text("Struktur dan fungsi sel") ';
@@ -121,6 +121,9 @@ const uji = {
     assert.deepStrictEqual([b[0][2], b[2][2]], ['Tujuan suntingan guru.', 'Tujuan suntingan guru.']);
     assert.deepStrictEqual(await p.evaluate(() => kgBarisan_(S.kg).map(b => b.level)), [5, 2, 5]);
     assert.deepStrictEqual(await p.evaluate(() => ['Bagian sel tempat respirasi disebut', 'Jelaskan fungsi ribosom', 'Jika bergenotipe Bb disilangkan dengan bb, berapa peluang anak bb?', 'Berdasarkan grafik, simpulan yang tepat adalah', 'Setujukah kamu dengan kloning? Berikan alasan', 'Rancanglah percobaan fotosintesis'].map(t => kgLevel_({ jenis: 'pg', pertanyaan: t }))), [1, 2, 3, 4, 5, 6]);
+    // hanya kolom yang diganti yang berlaku untuk nomor lain
+    await p.click('tr[data-no="2"]'); await p.fill('#kgNo', '1-3'); await p.fill('#kgMat', 'Sel'); await p.click('#mOk'); await p.waitForSelector('text=Kisi-kisi tersimpan');
+    assert.deepStrictEqual(await p.evaluate(() => kgBarisan_(S.kg).map(b => [b.materi, b.level])), [['Sel', 5], ['Sel', 2], ['Sel', 5]]);
     // soal campuran tanpa judul materi: tiap soal mencari materinya sendiri, dan yang tidak dikenal ditandai
     const c = await p.evaluate(() => { const k = kgKonteks_({ mapel: 'Biologi', tingkat: 'X', tahun: '2026', sem: 1, materi: '' }), s = t => kgUsul_({ jenis: 'pg', pertanyaan: t, pilihan: [], jawab: [] }, k);
       return [s('Replikasi virus secara litik diakhiri dengan'), s('Contoh keanekaragaman tingkat gen adalah'), s('Hasil dari 2 + 2 adalah'), kgMateri_({ judul: 'Remedial: Ulangan harian 1: Virus' }), kgMateri_({ judul: 'PTS Ganjil Biologi 2026/2027' })]; });

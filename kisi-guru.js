@@ -71,7 +71,7 @@ const KG_LEVEL = [
   [2, /\b(jelaskan(lah)?|menjelaskan|perbedaan|persamaan|membedakan|bedakan(lah)?|fungsi(nya)?|berfungsi|berperan|peran(an)?|contoh(nya)?|ciri|ciri-ciri|proses|tahap(an)?|urutan|urutkan|tujuan|kelompokkan|klasifikasikan|golongkan|maksud|manfaat|dampak|akibat|pengaruh|ditandai|kecuali)\b|perhatikan (gambar|pernyataan)/i],
   [1, /\b(sebutkan(lah)?|disebut|dinamakan|dikenal|istilah|pengertian|definisi|siapa(kah)?|kapan|tuliskan|nama)\b/i]];
 const kgLevel_ = q => { const x = KG_LEVEL.find(l => l[1].test(q.pertanyaan.trim())); return x ? x[0] : q.jenis === 'esai' || q.jenis === 'jodoh' || q.gambar ? 2 : 1; };
-const kgTeksLevel_ = l => `C${l} (${KG_BLOOM[l]})`;
+const kgTeksLevel_ = l => `C${l} ${KG_BLOOM[l]}`;
 /** Usulan untuk satu soal. k: konteks (lihat kgKonteks_). Hasil { materi, cp, tujuan, periksa } */
 function kgUsul_(q, k){
   const topik = q.topik === undefined ? k.materi : kgMateri_({ judul: q.topik }), isi = kgKata_([q.pertanyaan].concat(q.pilihan, q.jenis === 'pg' || q.jenis === 'bs' || q.jenis === 'ganda' ? [] : q.jawab).join(' ')), kTopik = kgKata_(topik);
@@ -131,7 +131,7 @@ function kgSoal_(q){
   }
   return { opsi: [], kunci: q.jenis === 'isian' ? q.jawab.join(' / ') : String(q.jawab[0] || '') || 'Dinilai guru' };
 }
-const KG_KEPALA = ['No', 'Materi', 'Capaian Pembelajaran', 'Tujuan Pembelajaran', 'Soal', 'Level dan Jenis Soal', 'Kunci Jawaban'], KG_LEBAR = [600, 1700, 2300, 2300, 4070, 1650, 1950];
+const KG_KEPALA = ['No', 'Materi', 'Capaian Pembelajaran', 'Tujuan Pembelajaran', 'Soal', 'Level dan Jenis Soal', 'Kunci Jawaban'], KG_LEBAR = [600, 1700, 2300, 2300, 3920, 1800, 1950];
 const kgJumlah_ = soal => URUT_JENIS.map(j => [soal.filter(q => q.jenis === j).length, NAMA_JENIS_(j).toLowerCase()]).filter(x => x[0]).map(x => x.join(' ')).join(', ');
 const kgSebaran_ = baris => [1, 2, 3, 4, 5, 6].map(l => [l, baris.filter(b => b.level === l).length]).filter(x => x[1]).map(x => `C${x[0]}: ${x[1]} soal`).join(', ');
 const kgIdent_ = (k, baris, soal = baris.map(b => b.q)) => [['Satuan pendidikan', KONFIG.NAMA_SEKOLAH || ''], ['Nama guru', S.user.nama], ['Mata pelajaran', k.mapel], ['Kelas / Fase', `${k.kelas || k.tingkat}${PA_TINGKAT[k.tingkat] ? ' / Fase ' + PA_TINGKAT[k.tingkat] : ''}`],
@@ -294,7 +294,7 @@ const aksiKg = {
     unduhBlob_(apa === 'kisi' ? await kgKisiWord_(k, kgBarisan_(k), d) : await kgNaskahWord_(k, soal), `${apa === 'kisi' ? 'Kisi-kisi' : 'Soal'} ${k.t.judul} ${k.tingkat}`.replace(/[\\/:*?"<>|]+/g, ' ').replace(/ +/g, ' ') + '.docx');
     if (apa === 'kisi') pesanUnduh_(d); else toast('Soal diunduh sebagai file Word');
   },
-  /** Mengubah isian kolom beberapa soal sekaligus. Yang dikosongkan tidak berubah. */
+  /** Mengubah isian kolom beberapa soal sekaligus. Hanya kolom yang diganti guru yang diterapkan; bila tidak ada yang diganti, seluruh isian baris ini disalin ke nomor-nomor itu. */
   ubah: no => jalan(async () => {
     const k = S.kg; if (k.editor) bacaSoalEditor();
     const baris = kgBarisan_(k), pilih = no ? baris.filter(b => b.no === no) : baris, sama = f => pilih.every(b => b[f] === pilih[0][f]) ? pilih[0][f] : '', usul = k.calon.filter((c, i, a) => a.findIndex(x => x.tujuan === c.tujuan) === i);
@@ -304,6 +304,7 @@ const aksiKg = {
       ${kolom('kgMat', 'Materi', 'materi', 2)}${kolom('kgCp', 'Capaian Pembelajaran', 'cp', 4)}${kolom('kgTuj', 'Tujuan Pembelajaran', 'tujuan', 4)}
       ${paPilih_('kgLv', 'Level taksonomi Bloom', (sama('level') ? [] : [['', 'Berbeda-beda, tidak diubah']]).concat([1, 2, 3, 4, 5, 6].map(l => [l, kgTeksLevel_(l)])), sama('level'))}</div>`, async () => {
       const nomor = kgNomor_($('#kgNo').value, baris.length), isi = { materi: $('#kgMat').value.trim(), cp: $('#kgCp').value.trim(), tujuan: $('#kgTuj').value.trim(), level: +$('#kgLv').value };
+      if (Object.keys(isi).some(f => isi[f] !== (sama(f) || (f === 'level' ? 0 : '')))) Object.keys(isi).forEach(f => { if (isi[f] === sama(f)) isi[f] = ''; });
       const lama = nomor.map(n => baris[n - 1].q.kg);
       nomor.forEach(n => { const b = baris[n - 1]; b.q.kg = { materi: isi.materi || b.materi, cp: isi.cp || b.cp, tujuan: isi.tujuan || b.tujuan, level: isi.level || b.level }; });
       if (!k.editor) { try { await kgSimpan_(k); } catch(e){ nomor.forEach((n, i) => { if (lama[i]) baris[n - 1].q.kg = lama[i]; else delete baris[n - 1].q.kg; }); throw e; } }
