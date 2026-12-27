@@ -165,6 +165,10 @@ body.menu-tutup .isi{margin-left:0}
 .soal-ed .jodoh-ed{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr) auto;gap:8px;align-items:center;margin-top:8px}
 .gbr-soal{display:block;max-width:100%;max-height:340px;margin:10px 0;border-radius:12px;border:1px solid var(--line);background:#fff;min-height:40px;cursor:zoom-in}
 .gbr-soal.kecil{max-height:130px}
+.gbr-soal.ukur{max-height:none}
+.soal-ed .gbr-alat{margin:0 0 4px}.gbr-alat .mt-ukur{margin:0;flex:1 1 220px;color:var(--ink)}
+.bso-unggah{display:flex;gap:12px;align-items:center;flex-wrap:wrap}.bso-unggah .grow{flex:1 1 200px}
+.bso-cara{padding:12px 0;border-top:1px solid var(--line)}
 .soal-kuis{margin-bottom:12px}
 .isian1{font-size:17px!important;min-height:54px}
 .jodoh-isi{display:grid;gap:6px;padding:12px;border:2px solid var(--line);border-radius:16px;margin-bottom:10px}
@@ -5901,7 +5905,7 @@ async function gTugas(){
     </div>
     ${d.kelas.length > 1 ? `<div class="chips kelas-bar"><button class="chip ${f ? '' : 'on'}" onclick="S.tugasFilter='';gTugas()">Semua kelas</button>${d.kelas.map(k => `<button class="chip ${k.id === f ? 'on' : ''}" onclick="S.tugasFilter='${k.id}';gTugas()">${esc(k.nama)}</button>`).join('')}</div>` : ''}
     ${d.kelas.length ? `<button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;display:block" onclick="pindah_(() => act.buatSoal())"><div class="tng"><span class="ik" style="background:#fde4f0;color:#9c1f62">${ikon('tugas', 22)}</span>
-      <div class="grow"><b>Buat soal</b><div class="small muted">Tentukan jumlah tiap jenis soal, lalu isi templatenya. Untuk kuis, latihan, ulangan, PTS, dan PAS</div></div><span class="muted" aria-hidden="true">›</span></div></button>` : ''}
+      <div class="grow"><b>Buat soal</b><div class="small muted">Tentukan jumlah tiap jenis soal, lalu ketik di aplikasi atau isi template Word dan Excel. Untuk kuis, latihan, ulangan, PTS, dan PAS</div></div><span class="muted" aria-hidden="true">›</span></div></button>` : ''}
     <button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;display:block" onclick="pindah_(() => act.bukaBank())"><div class="tng"><span class="ik" style="background:#ede9fe;color:#6d28d9">${ikon('materi', 22)}</span>
       <div class="grow"><b>Bank soal</b><div class="small muted">Semua soal kuis dan latihan Anda, siap dipakai lagi</div></div><span class="muted" aria-hidden="true">›</span></div></button>
     ${d.kelas.length ? `<button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;display:block" onclick="pindah_(() => act.bukaAnalisis())"><div class="tng"><span class="ik" style="background:#dbeafe;color:#1d4ed8">${ikon('nilai', 22)}</span>
@@ -9286,7 +9290,7 @@ function renderPantauKuis(scroll){
 }
 /* ---------- Gambar soal: dimuat terpisah menurut nama, lalu disimpan di perangkat ---------- */
 const GBR_SOAL = {};
-const gambarSoal_ = (q, kecil) => q.gambar ? `<img class="gbr-soal ${kecil ? 'kecil' : ''}" data-gbr="${esc(q.gambar)}" alt="Gambar soal" onclick="event.preventDefault();perbesarGambar_(this)">` : '';
+const gambarSoal_ = (q, kecil) => q.gambar ? `<img class="gbr-soal ${kecil ? 'kecil' : ''}" ${q.lebar ? `data-lebar="${+q.lebar}"` : ''} data-gbr="${esc(q.gambar)}" alt="Gambar soal" onclick="event.preventDefault();perbesarGambar_(this)">` : '';
 function perbesarGambar_(img, judul = 'Gambar soal'){ if (img.src && $('#dlg').hidden) modal(judul, `<div style="overflow:auto"><img src="${img.src}" alt="${judul}" style="width:100%;border-radius:10px;background:#fff"></div>`, 'Tutup', ''); }
 /** fn = fungsi pengambilnya; tiap = dipanggil setiap sebagian gambar sampai */
 async function muatGambar_(ids, fn = 'ambilGambar', tiap = () => {}){
@@ -9301,9 +9305,47 @@ async function muatGambar_(ids, fn = 'ambilGambar', tiap = () => {}){
     tiap();
   }
 }
+/* Ukuran tampil gambar soal (persen lebar) dititipkan sebagai komentar di dalam file JPEG-nya, jadi ikut ke mana pun gambarnya dipakai
+   (kuis, bank soal, remedial, cadangan) tanpa kolom baru di database. Gambar tanpa tanda ini tampil seperti biasa. */
+function lebarGambar_(d){
+  if (!d || d.indexOf('data:image/jpeg') !== 0) return 0;
+  const m = atob(d.slice(23, 23 + 400)).match(/KBE:lebar=(\d{2,3})/); return m ? +m[1] : 0;
+}
+async function denganLebar_(d, lebar){
+  if (d.indexOf('data:image/jpeg') !== 0) { // WebP diubah dulu menjadi JPEG
+    const img = new Image(); img.src = d; await img.decode();
+    for (let sisi = 1, i = 0; i < 12; i++, sisi *= .85) {
+      const c = document.createElement('canvas'); c.width = Math.max(1, Math.round(img.naturalWidth * sisi)); c.height = Math.max(1, Math.round(img.naturalHeight * sisi));
+      const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height);
+      const h = [.86, .74].map(q => c.toDataURL('image/jpeg', q)).find(y => y.length <= 190000); if (h) { d = h; break; }
+    }
+    if (d.indexOf('data:image/jpeg') !== 0) throw new Error('Gambar terlalu besar. Potong dulu gambarnya, lalu coba lagi.');
+  }
+  let b = atob(d.slice(23)); const tanda = 'KBE:lebar=' + String(lebar).padStart(3, '0'), ada = b.slice(0, 300).search(/KBE:lebar=\d{3}/);
+  if (ada >= 0) b = b.slice(0, ada) + tanda + b.slice(ada + tanda.length);
+  else { const p = b.charCodeAt(2) === 255 && b.charCodeAt(3) === 224 ? 4 + b.charCodeAt(4) * 256 + b.charCodeAt(5) : 2; b = b.slice(0, p) + '\xff\xfe\x00' + String.fromCharCode(tanda.length + 2) + tanda + b.slice(p); }
+  return 'data:image/jpeg;base64,' + btoa(b);
+}
+/** Lebar dalam persen, dihitung dari kolom paling lebar 640 piksel supaya tidak berlebihan di layar besar. */
+function pasangLebar_(img, lebar){ img.classList.toggle('ukur', !!lebar); img.style.width = lebar ? `min(${lebar}%, ${lebar * 6.4}px)` : ''; }
+/** Mengunggah gambar soal dan menyimpan salinannya di perangkat. */
+async function unggahGambarSoal_(d){
+  const id = await call('simpanGambar', S.user.token, d); GBR_SOAL[id] = d;
+  if (!DEMO && 'caches' in window) caches.open('kbe-gambar').then(c => c.put('./__soal/' + id, new Response(d))).catch(() => {});
+  return id;
+}
+/** Ukuran yang diubah guru dimasukkan ke gambarnya sebelum soal disimpan. */
+async function simpanLebar_(){
+  for (const q of S.soalEdit) if (q.gambar && q.lebar) {
+    await muatGambar_([q.gambar]);
+    const d = GBR_SOAL[q.gambar]; if (!d) throw new Error('Ada gambar soal yang belum bisa dimuat. Periksa sinyal, lalu coba lagi.');
+    if (lebarGambar_(d) !== q.lebar) q.gambar = await unggahGambarSoal_(await denganLebar_(d, q.lebar));
+    delete q.lebar;
+  }
+}
 function pasangGambar_(){
   const img = $$('img[data-gbr]:not([src])');
-  const isi = () => img.forEach(x => { const d = GBR_SOAL[x.dataset.gbr]; if (d) x.src = d; });
+  const isi = () => img.forEach(x => { const d = GBR_SOAL[x.dataset.gbr]; if (!d) return; x.src = d; if (!x.classList.contains('kecil')) pasangLebar_(x, +x.dataset.lebar || lebarGambar_(d)); });
   isi();
   const kurang = img.filter(x => !x.getAttribute('src'));
   if (kurang.length) muatGambar_(kurang.map(x => x.dataset.gbr)).catch(() => {}).then(() => { isi(); kurang.forEach(x => { if (!x.getAttribute('src')) x.alt = 'Gambar belum bisa dimuat. Periksa sinyal, lalu buka lagi soal ini.'; }); });
@@ -9340,6 +9382,12 @@ function isiSoalEd_(q, i){
     + (q.jenis !== 'bs' && pil.length < 6 ? `<button class="link" style="padding:8px 0 0" onclick="act.opsiTambah(${i})">+ Pilihan</button>` : '')
     + (ganda ? '<div class="small muted" style="margin-top:4px">Centang semua jawaban yang benar. Pilihan yang salah mengurangi nilai soal ini.</div>' : '');
 }
+/** Penggeser ukuran mengikuti ukuran gambar yang sedang tampil. */
+function ukurAwal_(img){
+  const el = img.closest('.soal-ed') && img.closest('.soal-ed').querySelector('[data-ukur]'); if (!el) return;
+  const l = +img.dataset.lebar || lebarGambar_(GBR_SOAL[img.dataset.gbr]) || Math.round(img.clientWidth / Math.min(640, img.parentNode.clientWidth - 28) * 20) * 5;
+  el.value = l; el.nextElementSibling.textContent = el.value + '%';
+}
 function renderSoalEditor(scroll){
   const t = S.soalTugas, list = S.soalEdit, baru = adaBaru_();
   main.innerHTML = `
@@ -9348,20 +9396,21 @@ function renderSoalEditor(scroll){
       <p class="small muted" style="margin:8px 0 0">Tersimpan otomatis di perangkat ini, jadi bisa dilanjutkan nanti.</p></div>` : ''}
     <div class="card" id="edSoal"><h2>Soal: ${esc(t.judul)}</h2>
       <p class="muted small">${list.length} soal. Tandai <b>jawaban benar</b> di setiap soal. Urutan soal diacak untuk setiap siswa.${S.mon && S.mon.siswa.some(s => s.jawaban) ? ' <b style="color:var(--warn)">Sudah ada siswa yang mengerjakan: nilai mereka akan dihitung ulang setelah soal disimpan.</b>' : ''}</p>
-      <div class="row"><button class="btn sec sm" onclick="act.soalTambah()">+ Tambah soal</button><button class="btn sec sm" onclick="act.soalDariBank()">Ambil dari bank soal</button><button class="btn sec sm" onclick="act.soalTempel()">Tempel dari teks / Word</button></div></div>
+      <div class="row"><button class="btn sec sm" onclick="act.soalTambah()">+ Tambah soal</button><button class="btn sec sm" onclick="act.soalDariBank()">Ambil dari bank soal</button><button class="btn sec sm" onclick="act.soalTempel()">Tempel dari teks / Word</button>${baru ? `<button class="btn sec sm" onclick="act.pilihTemplate()">Unggah template Word / Excel</button>` : ''}</div>
+      <div class="small" id="edPesan" style="margin-top:10px" hidden></div></div>
     ${list.map((q, i) => `<div class="soal-ed">
       <div class="item-head"><b>Soal ${i + 1}${t.draf ? ' · ' + esc(NAMA_JENIS_(q.jenis)) : ''}</b><div class="row" style="margin:0">${i ? `<button class="btn sec sm" onclick="act.soalNaik(${i})" aria-label="Naikkan">↑</button>` : ''}<button class="btn danger sm" onclick="act.soalHapus(${i})">Hapus</button></div></div>
       ${baru ? `<select aria-label="Jenis soal ${i + 1}" style="margin-top:8px" onchange="act.soalJenis(${i}, this.value)">${jenisAda_().map(k => `<option value="${k}" ${q.jenis === k ? 'selected' : ''}>${JENIS_SOAL[k]}</option>`).join('')}</select>` : ''}
       ${q.kisi ? `<div class="bso-kisi"><b>Kisi-kisi:</b> ${esc(q.kisi)}</div>` : ''}
       <textarea id="sq_${i}" rows="2" placeholder="${q.jenis === 'bs' ? 'Tulis pernyataan yang benar atau salah' : q.jenis === 'jodoh' ? 'Petunjuk, mis. Pasangkan organel dengan fungsinya' : 'Tulis pertanyaan'}" style="margin-top:8px">${esc(q.pertanyaan)}</textarea>
-      ${gambarSoal_(q, true)}
-      ${baru ? `<div class="row" style="margin-top:8px"><label class="btn sec sm" style="margin:0;cursor:pointer">${q.gambar ? 'Ganti gambar' : '+ Gambar'}<input type="file" accept="image/*" hidden onchange="act.soalGambar(${i}, this)"></label>${q.gambar ? `<button class="btn danger sm" onclick="act.soalGambarHapus(${i})">Hapus gambar</button>` : ''}</div>` : ''}
+      ${gambarSoal_(q, !baru)}
+      ${baru ? `<div class="row gbr-alat" style="margin-top:8px">${q.gambar ? `<label class="mt-ukur">Ukuran<input type="range" min="20" max="100" step="5" value="100" data-ukur="${i}" aria-label="Ukuran gambar soal ${i + 1}" oninput="act.soalUkur(${i}, this)"><b></b></label><button class="btn sec sm" onclick="act.soalPotong(${i})">Potong</button>` : ''}<label class="btn sec sm" style="margin:0;cursor:pointer">${q.gambar ? 'Ganti gambar' : '+ Gambar'}<input type="file" accept="image/*" hidden onchange="act.soalGambar(${i}, this)"></label>${q.gambar ? `<button class="btn danger sm" onclick="act.soalGambarHapus(${i})">Hapus gambar</button>` : ''}</div>` : ''}
       ${isiSoalEd_(q, i)}
     </div>`).join('') || '<div class="card"><p class="muted">Belum ada soal. Tambahkan satu per satu, ambil dari bank soal, atau tempel dari teks.</p></div>'}
     ${t.draf ? `<div class="savebar"><span class="small muted" id="bsoTerisi"></span><button class="btn" onclick="act.bagikanSoal()">Lanjut bagikan</button></div>`
       : `<div class="savebar"><span class="small muted">${list.length} soal</span><button class="btn" onclick="act.simpanSoal()">Simpan soal</button></div>`}`;
   if (t.draf) simpanDraf_();
-  pasangGambar_();
+  pasangGambar_(); pesanTemplate_(); $$('.soal-ed img[data-gbr]').forEach(img => { img.complete && img.src ? ukurAwal_(img) : img.addEventListener('load', () => ukurAwal_(img), { once: true }); });
   if (scroll != null) window.scrollTo(0, scroll);
 }
 /** Mengurai soal dari teks, contoh:
@@ -9744,6 +9793,7 @@ function renderBuatSoal_(){
   main.innerHTML = `<div id="buatSoal">
     ${d && d.soal ? `<div class="card" style="background:var(--pri-soft)"><b>Ada soal yang belum selesai</b><div class="small">${esc(UNTUK_SOAL[d.form.untuk][0])}: ${esc(d.form.materi)} · ${d.soal.length} soal</div>
       <div class="row"><button class="btn sm" onclick="act.lanjutDraf()">Lanjutkan</button><button class="btn danger sm" onclick="act.hapusDraf()">Hapus</button></div></div>` : ''}
+    <div class="card bso-unggah"><div class="grow"><b>Sudah mengisi template Word atau Excel?</b><div class="small muted">Unggah filenya, soalnya langsung muncul di sini.</div></div><button class="btn sm" onclick="act.pilihTemplate()">Unggah template</button></div>
     <div class="card">${bagian(1, 'Soal ini untuk apa?')}
       <div class="chips" role="radiogroup" aria-label="Peruntukan">${Object.keys(UNTUK_SOAL).map(k => `<button class="chip ${f.untuk === k ? 'on' : ''}" role="radio" aria-checked="${f.untuk === k}" onclick="act.bsUntuk('${k}')">${UNTUK_SOAL[k][0]}</button>`).join('')}</div>
       <p class="small muted" style="margin:10px 0 0">${f.untuk === 'latihan' ? 'Latihan tidak masuk nilai dan bisa dikerjakan berulang kali.' : `Hasilnya otomatis masuk ke kategori <b>${esc(katLabel(UNTUK_SOAL[f.untuk][1]))}</b> di menu Nilai.`}</p>
@@ -9760,9 +9810,40 @@ function renderBuatSoal_(){
         <label>Materi<input id="bsMateri" maxlength="100" value="${esc(f.materi)}" placeholder="mis. Virus"></label>
         <label>Kisi-kisi, satu per baris (opsional)<textarea id="bsKisi" rows="5" maxlength="4000" placeholder="Menjelaskan struktur tubuh virus&#10;Membedakan daur litik dan lisogenik">${esc(f.kisi)}</textarea></label>
         <p class="small muted" style="margin:0">Kisi-kisi dibagi rata dan ditampilkan di atas tiap soal sebagai pengingat saat Anda menulis.</p></div></div>
-    <div class="savebar"><span class="small muted" id="bsInfo"></span><button class="btn" onclick="act.buatTemplate()">Buat template</button></div></div>`;
+    <div class="card">${bagian(4, 'Isi soalnya di mana?')}
+      <div class="bso-cara"><b>Di Word atau Excel</b><div class="small muted">Template dibuat sesuai jenis dan jumlah soal di atas. Isi, lalu unggah lagi ke halaman ini. Untuk soal bergambar, pakai Word.</div>
+        <div class="row"><button class="btn sm" onclick="act.unduhTemplate('word')">Unduh template Word</button><button class="btn sec sm" onclick="act.unduhTemplate('excel')">Unduh template Excel</button></div></div>
+      <div class="bso-cara" style="padding-bottom:0"><b>Langsung di aplikasi</b><div class="small muted">Tekan Ketik di aplikasi, lalu isi soalnya satu per satu.</div></div></div>
+    <div class="savebar"><span class="small muted" id="bsInfo"></span><button class="btn" onclick="act.buatTemplate()">Ketik di aplikasi</button></div></div>`;
   act.bsTotal();
 }
+const BERKAS_TEMPLATE = 'template-soal.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const muatTemplate_ = () => muatSkrip_(BERKAS_TEMPLATE, 'Template belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
+const daftarKisi_ = f => f.kisi.split('\n').map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean);
+/** Soal kosong sesuai jenis dan jumlah yang dipilih di halaman Buat soal. */
+function susunTemplate_(f){
+  const n = totalSoal_(f), kisi = daftarKisi_(f), soal = [];
+  if (!n) throw new Error('Tentukan jumlah soalnya dulu.');
+  if (n > MAKS_SOAL) throw new Error('Paling banyak ' + MAKS_SOAL + ' soal sekali buat.');
+  if (!f.materi) throw new Error('Isi materinya dulu.');
+  URUT_JENIS.forEach(j => { for (let i = 0; i < f.jumlah[j]; i++) soal.push(Object.assign(soalBaru_(), { jenis: j,
+    pilihan: Array(j === 'pg' || j === 'ganda' ? f.opsi : j === 'jodoh' ? f.pasang : 0).fill(''), kisi: kisi.length ? kisi[soal.length % kisi.length] : '' })); });
+  return soal;
+}
+const drafTerisi_ = () => { const d = load(kunciDraf_()); return !!d && d.soal.some(q => !soalKosong_(q)); };
+/** Ringkasan sesudah template diunggah, di atas daftar soal. S.soalTugas.unggahan = { jumlah, kosong, catatan: [[soal, pesan]] } */
+function pesanTemplate_(){
+  const u = S.soalTugas.unggahan, el = $('#edPesan'), kurang = []; if (!u || !el) return;
+  S.soalEdit.forEach((q, i) => {
+    const m = salahSoal_(rapikanSoal_(q), i + 1); if (m) kurang.push([i, m]);
+    u.catatan.forEach(x => { if (x[0] === q && !(q.gambar && /tombol \+ Gambar/.test(x[1]))) kurang.push([i, `Soal nomor ${i + 1}: ${x[1]}.`]); });
+  });
+  el.hidden = false;
+  el.innerHTML = `<b>${u.jumlah} soal masuk dari template.</b>${u.kosong ? ` ${u.kosong} soal kosong dilewati.` : ''} ${kurang.length ? 'Yang perlu dilengkapi:' : 'Semuanya lengkap. Periksa sebentar sebelum disimpan atau dibagikan.'}` +
+    kurang.map(x => `<div><button class="link" style="padding:6px 0;text-align:left" onclick="$('#sq_${x[0]}').scrollIntoView({ block: 'center' })">${esc(x[1])}</button></div>`).join('');
+}
+/** Kabar kemajuan tanpa bunyi. */
+function kabar_(teks){ const t = $('#toast'); t.textContent = teks; t.className = 'show'; clearTimeout(toastT); toastT = setTimeout(() => t.className = '', 8000); }
 function bukaDraf_(form, soal){
   const u = UNTUK_SOAL[form.untuk];
   S.soalTugas = { id: '', draf: true, form: form, untuk: form.untuk, materi: form.materi, judul: (form.untuk === 'latihan' ? '' : u[0] + ': ') + form.materi, jenis: form.untuk === 'latihan' ? 'latihan' : 'kuis' };
@@ -13053,12 +13134,24 @@ const act = {
   soalGambar: (i, inp) => jalan(async () => {
     const f = inp.files[0]; if (!f) return;
     if (!/^image\//.test(f.type)) throw new Error('Pilih file gambar.');
-    const q = S.soalEdit[i], d = await kecilkanGambar_(f), id = await call('simpanGambar', S.user.token, d);
-    GBR_SOAL[id] = d;
+    const q = S.soalEdit[i], id = await unggahGambarSoal_(await kecilkanGambar_(f));
     if (!$('#edSoal')) return;
     bacaSoalEditor(); q.gambar = id; renderSoalEditor(window.scrollY);
   }),
-  soalGambarHapus(i){ bacaSoalEditor(); S.soalEdit[i].gambar = ''; renderSoalEditor(window.scrollY); },
+  soalUkur(i, el){
+    const v = +el.value, img = el.closest('.soal-ed').querySelector('img[data-gbr]');
+    S.soalEdit[i].lebar = v; el.nextElementSibling.textContent = v + '%'; img.dataset.lebar = v; pasangLebar_(img, v);
+  },
+  soalPotong: i => jalan(async () => {
+    const q = S.soalEdit[i], src = GBR_SOAL[q.gambar];
+    if (!src) throw new Error('Gambarnya belum selesai dimuat. Tunggu sebentar, lalu coba lagi.');
+    const lebar = q.lebar || lebarGambar_(src), d = await potongGambar_(src);
+    if (!d) return;
+    const id = await unggahGambarSoal_(d);
+    if (!$('#edSoal') || S.soalEdit.indexOf(q) < 0) return;
+    bacaSoalEditor(); q.gambar = id; if (lebar) q.lebar = lebar; renderSoalEditor(window.scrollY);
+  }),
+  soalGambarHapus(i){ bacaSoalEditor(); S.soalEdit[i].gambar = ''; delete S.soalEdit[i].lebar; renderSoalEditor(window.scrollY); },
   opsiTambah(i){ bacaSoalEditor(); S.soalEdit[i].pilihan.push(''); renderSoalEditor(window.scrollY); },
   opsiHapus(i, j){
     bacaSoalEditor(); const q = S.soalEdit[i];
@@ -13086,8 +13179,9 @@ const act = {
   }),
   simpanSoal: () => jalan(async () => {
     bacaSoalEditor();
+    S.soalEdit.filter(q => !soalKosong_(q)).map(rapikanSoal_).forEach((q, i) => { const m = salahSoal_(q, i + 1); if (m) throw new Error(m); });
+    await simpanLebar_();
     const list = S.soalEdit.filter(q => !soalKosong_(q)).map(rapikanSoal_);
-    list.forEach((q, i) => { const m = salahSoal_(q, i + 1); if (m) throw new Error(m); });
     const n = await call('simpanSoal', S.user.token, S.soalTugas.id, list);
     toast(n + ' soal tersimpan');
     S.g = null; S.soalAwal = JSON.stringify(S.soalEdit);
@@ -13102,7 +13196,7 @@ const act = {
     S.bso.daftarKisi = await call('dataKisi', S.user.token).catch(() => []);
     setCrumb('Tugas / Buat soal'); window.scrollTo(0, 0); renderBuatSoal_();
   }),
-  bsUntuk(k){ bacaBuatSoal_(); S.bso.untuk = k; const y = window.scrollY; renderBuatSoal_(); window.scrollTo(0, y); },
+  bsUntuk(k){ bacaBuatSoal_(); S.bso.untuk = k; S.bso.pilihUntuk = true; const y = window.scrollY; renderBuatSoal_(); window.scrollTo(0, y); },
   bsJumlah(j, n){ const el = $('#bsn_' + j); el.value = Math.max(0, Math.min(MAKS_SOAL, (+el.value || 0) + n)); act.bsTotal(); },
   bsTotal(){ bacaBuatSoal_(); const n = totalSoal_(S.bso); $('#bsTotal').textContent = n; $('#bsInfo').textContent = n + ' soal'; },
   bsKisi(id){
@@ -13111,17 +13205,52 @@ const act = {
   },
   buatTemplate: () => jalan(async () => {
     bacaBuatSoal_();
-    const f = S.bso, n = totalSoal_(f), d = load(kunciDraf_());
+    const f = S.bso;
     if (!f.kelas.length) throw new Error('Pilih minimal satu kelas.');
-    if (!n) throw new Error('Tentukan jumlah soalnya dulu.');
-    if (n > MAKS_SOAL) throw new Error('Paling banyak ' + MAKS_SOAL + ' soal sekali buat.');
-    if (!f.materi) throw new Error('Isi materinya dulu.');
-    if (d && d.soal.some(q => !soalKosong_(q)) && !await tanya('Soal yang belum selesai akan diganti dengan template baru. Lanjutkan?')) return;
-    const kisi = f.kisi.split('\n').map(x => x.replace(/^\s*(?:[-•*]|\d+[.)])\s*/, '').trim()).filter(Boolean), soal = [];
-    URUT_JENIS.forEach(j => { for (let i = 0; i < f.jumlah[j]; i++) soal.push(Object.assign(soalBaru_(), { jenis: j,
-      pilihan: Array(j === 'pg' || j === 'ganda' ? f.opsi : j === 'jodoh' ? f.pasang : 0).fill(''), kisi: kisi.length ? kisi[soal.length % kisi.length] : '' })); });
-    bukaDraf_({ untuk: f.untuk, kelas: f.kelas, materi: f.materi, kisi: kisi }, soal);
-    toast('Template ' + n + ' soal siap diisi');
+    const soal = susunTemplate_(f);
+    if (drafTerisi_() && !await tanya('Soal yang belum selesai akan diganti dengan soal baru. Lanjutkan?')) return;
+    bukaDraf_({ untuk: f.untuk, kelas: f.kelas, materi: f.materi, kisi: daftarKisi_(f) }, soal);
+    toast(soal.length + ' soal siap diisi');
+  }),
+  /* --- template soal Word dan Excel --- */
+  unduhTemplate: jenis => jalan(async () => {
+    bacaBuatSoal_();
+    const f = S.bso, d = { untuk: f.untuk, materi: f.materi }, soal = susunTemplate_(f), nama = `Template Soal ${f.materi} (${soal.length} soal)`;
+    await muatTemplate_();
+    if (jenis === 'word') unduhBlob_(templateWord_(d, soal), nama + '.docx'); else unduhBlob_(await templateExcel_(d, soal), nama + '.xlsx');
+    toast('Template ' + soal.length + ' soal diunduh. Isi, lalu tekan Unggah template.');
+  }),
+  pilihTemplate(){
+    const i = document.createElement('input'); i.type = 'file'; i.accept = '.docx,.xlsx,.xls,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+    i.hidden = true; i.id = 'fileTemplate'; const lama = $('#fileTemplate'); if (lama) lama.remove();
+    i.onchange = () => { const f = i.files[0]; i.remove(); if (f) act.unggahTemplate(f); };
+    document.body.append(i); i.click();
+  },
+  unggahTemplate: file => jalan(async () => {
+    const editor = !!$('#edSoal'), ini = S.soalTugas;
+    if (editor) bacaSoalEditor(); else bacaBuatSoal_();
+    let h;
+    busy(true);
+    try { kabar_('Membaca template'); await muatTemplate_(); h = await bacaTemplate_(file, kabar_); } finally { busy(false); }
+    if (!h.soal.length) throw new Error('Semua soal di file ini masih kosong. Isi dulu templatenya, lalu unggah lagi.');
+    if (h.soal.length > MAKS_SOAL) throw new Error('Paling banyak ' + MAKS_SOAL + ' soal dalam satu file.');
+    if (!editor && drafTerisi_() && !await tanya('Soal yang belum selesai akan diganti dengan soal dari file ini. Lanjutkan?')) return;
+    const bergambar = h.soal.filter(q => q.gambarBaru);
+    for (let i = 0; i < bergambar.length; i++) {
+      kabar_(`Mengunggah gambar ${i + 1} dari ${bergambar.length}`);
+      const q = bergambar[i]; q.gambar = await unggahGambarSoal_(q.gambarBaru); delete q.gambarBaru;
+    }
+    if (editor ? !$('#edSoal') || S.soalTugas !== ini : !$('#buatSoal')) return toast('Halaman soal sudah ditutup. Buka lagi, lalu unggah ulang templatenya.', true);
+    if (editor) {
+      bacaSoalEditor(); S.soalEdit = S.soalEdit.filter(q => !soalKosong_(q));
+      S.soalEdit = S.soalEdit.concat(h.soal); renderSoalEditor(0);
+    } else {
+      bacaBuatSoal_(); const f = S.bso;
+      bukaDraf_({ untuk: !f.pilihUntuk && h.untuk || f.untuk, kelas: f.kelas, materi: h.materi || f.materi || file.name.replace(/\.\w+$/, '').slice(0, 100), kisi: [...new Set(h.soal.map(q => q.kisi).filter(Boolean))] }, h.soal);
+    }
+    S.soalTugas.unggahan = { jumlah: h.soal.length, kosong: h.kosong, catatan: h.pesan.map(x => [h.soal[x[0]], x[1]]) };
+    pesanTemplate_();
+    toast(h.soal.length + ' soal masuk dari template');
   }),
   lanjutDraf(){ const d = load(kunciDraf_()); if (d) bukaDraf_(d.form, d.soal); },
   hapusDraf: () => jalan(async () => { if (!await tanya('Hapus soal yang belum selesai ini?')) return; bacaBuatSoal_(); store(kunciDraf_()); renderBuatSoal_(); }),
@@ -13131,6 +13260,7 @@ const act = {
     if (!isi.length) throw new Error('Belum ada soal yang diisi.');
     S.soalEdit.forEach((q, i) => { const m = !soalKosong_(q) && salahSoal_(rapikanSoal_(q), i + 1); if (m) { const el = $('#sq_' + i); if (el) el.scrollIntoView({ block: 'center' }); throw new Error(m); } });
     if (kosong && !await tanya(`${kosong} soal masih kosong dan tidak ikut dibagikan. Lanjutkan dengan ${isi.length} soal?`)) return;
+    await simpanLebar_(); simpanDraf_();
     await pastikanGuru();
     const lat = t.jenis === 'latihan', besar = ['uh', 'pts', 'pas'].indexOf(f.untuk) >= 0;
     let n = 0, sem = '';
@@ -13143,8 +13273,14 @@ const act = {
       ${f.kisi.length ? '<label style="display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:500"><input type="checkbox" id="bKisi" checked style="margin-top:3px"><span>Tampilkan kisi-kisi ke siswa di keterangan tugas</span></label>' : ''}</div>`, async () => {
       const v = lat ? localDT(new Date()) : $('#bTenggat').value;
       sem = v ? semesterDari_(v) : '';
-      n = await call('buatKuis', S.user.token, { idKelasList: $$('#bKelas input:checked').map(i => i.value), jenis: t.jenis, kategori: lat ? 'Tugas' : $('#bKat').value, judul: $('#bJudul').value,
+      const kirim = () => call('buatKuis', S.user.token, { idKelasList: $$('#bKelas input:checked').map(i => i.value), jenis: t.jenis, kategori: lat ? 'Tugas' : $('#bKat').value, judul: $('#bJudul').value,
         deskripsi: 'Materi: ' + f.materi + (f.kisi.length && $('#bKisi').checked ? '\n\nKisi-kisi:\n' + f.kisi.map(x => '• ' + x).join('\n') : ''), tautan: '', tenggat: v ? new Date(v).toISOString() : '', ...(lat ? {} : bacaUjian_('b')) }, isi.map(rapikanSoal_));
+      try { n = await kirim(); }
+      catch(e){ // gambar draf yang lama tidak dipakai dihapus server; salinannya di perangkat dikirim lagi
+        if (!/belum terunggah/.test(e.message)) throw e;
+        for (const q of isi) if (GBR_SOAL[q.gambar]) q.gambar = await unggahGambarSoal_(GBR_SOAL[q.gambar]);
+        n = await kirim();
+      }
     }, 'Bagikan');
     if (!ok) return;
     clearTimeout(jamDraf_); store(kunciDraf_()); S.soalTugas = null; S.soalEdit = []; S.bso = null; S.g = null; main.innerHTML = '';
