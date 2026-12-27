@@ -1257,10 +1257,11 @@ body[data-tema=terarium] .pg-guru,.tr-kaca{z-index:1}
 .tr-gali .uret{animation:tr-uret 1.8s infinite ease-in-out}@keyframes tr-uret{50%{transform:rotate(-7deg) scaleX(.93)}}
 @media(min-width:700px){.tr-gali{animation-duration:calc(var(--lama)*1.7)}.tr-gali>div{zoom:1.2}}
 
+/* HP, beranda guru: Bu Eka berdiri sampai ke tepi kartu angka, tanpa celah di bawahnya */
+@media(max-width:699px){.guru .panggung .pg-guru{bottom:5px}}
 /* Lab Genetika: di beranda guru mejanya turun supaya buku Bu Eka terlihat, tabungnya ikut turun */
 .guru[data-tema=lab] .panggung .meja-lab{transform:translateY(31px)}.guru[data-tema=lab] .panggung .pg-taman{bottom:15px}
-.guru[data-tema=lab] .panggung .pg-guru{bottom:28px}
-@media(min-width:700px){.guru[data-tema=lab] .panggung .pg-guru{bottom:19px}}
+.guru[data-tema=lab] .panggung .pg-guru{bottom:19px}
 /* enzim yang lewat di sekitar DNA, di belakang tabung dan Bu Eka */
 .lb-enzim{left:0;width:100%;transform:translateX(var(--diam));animation:lb-lewat var(--lama) var(--mulai) infinite linear}
 .lb-enzim.balik{animation-name:lb-lewat-balik}
