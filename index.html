@@ -1208,6 +1208,8 @@ body[data-tema=sel] .pg-guru{z-index:1}
 .talawang{right:5px;bottom:40px;width:32px}
 /* HP: talawang di kiri, kantong semar bergeser supaya tidak tertutup */
 @media(max-width:699px){.panggung .talawang{left:12px;right:auto}[data-tema=hutan] .panggung .pg-taman{left:48px}.login .talawang{bottom:12vh}}
+/* beranda guru: angka ringkasan hanya menyentuh tepi panggung, jadi tanaman bisa berdiri lebih dekat ke bawah (siswa tetap 46px, tertutup kartu progres) */
+body.guru:not([data-tema]) .panggung .pg-taman,body.guru[data-tema=hutan] .panggung .pg-taman{bottom:22px}
 @media(min-width:700px){.mito1{top:63%!important}.enggang{width:112px;right:-4px;top:4px}
   .enggang-terbang{top:54%;width:112px}
   .kupu{left:auto;right:262px;top:14%;width:20px}
