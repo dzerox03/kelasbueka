@@ -100,6 +100,40 @@ const uji = {
     assert.deepStrictEqual(galat, []); await tutup();
   },
 
+  async 'kisi-kisi dari soal'() {
+    const { p, galat, tutup } = await buka(...GURU), baris = () => p.evaluate(() => kgBarisan_(S.kg).map(b => [b.materi, b.cp, b.tujuan, !!b.periksa]));
+    const unduh = async tombol => { const [d] = await Promise.all([p.waitForEvent('download'), p.click(tombol)]); return fs.readFileSync(await d.path()).toString('utf8'); };
+    await ke(p, 'tugas'); await p.evaluate(() => act.buatSoal()); await p.waitForSelector('#buatSoal');
+    await p.evaluate(() => act.bsUntuk('uh')); await p.fill('#bsMateri', 'Struktur dan fungsi sel'); await p.fill('#bsn_pg', '2'); await p.fill('#bsn_esai', '1');
+    await p.evaluate(() => act.buatTemplate()); await p.waitForSelector('#kgKartu >> text=muncul di sini');
+    await p.fill('#sq_0', 'Organel tempat respirasi sel adalah'); await p.fill('#sq_1', 'Perbedaan sel hewan dan sel tumbuhan adalah'); await p.fill('#sq_2', 'Jelaskan fungsi ribosom');
+    for (const i of [0, 1]) { for (let j = 0; j < 5; j++) await p.fill(`#sp_${i}_${j}`, `Pilihan${i}${j}`); await p.check(`input[name=kunci_${i}][value="1"]`); }
+    await p.waitForSelector('#kgKartu tr[data-no="3"]'); await p.waitForFunction(() => /Pilihan11/.test(document.querySelector('#kgKartu tr[data-no="2"] td:last-child').textContent));
+    let b = await baris(); assert(/organel/.test(b[0][1]) && /organel/.test(b[0][2]) && /membandingkan sel hewan/.test(b[1][2]), JSON.stringify(b));
+    await p.click('#kgKartu tr[data-no="1"]'); await p.fill('#kgNo', '1, 3'); await p.fill('#kgTuj', 'Tujuan suntingan guru.'); await p.click('#mOk'); await tunggu(p, 500);
+    const x = await unduh('#kgKartu button:has-text("Unduh kisi-kisi")');
+    for (const t of ['Capaian Pembelajaran', 'Tujuan suntingan guru.', 'B. Pilihan01', 'Mengetahui,', 'Kepala Madrasah', 'Guru Contoh']) assert(x.includes(t), 'kisi-kisi tanpa ' + t);
+    p.evaluate(() => { act.bagikanSoal(); }); await p.waitForSelector('#bJudul'); await p.click('#mOk'); await p.waitForSelector('text=soal dibagikan'); await tunggu(p, 500);
+
+    await ke(p, 'ajar'); await p.click('.chip:has-text("Asesmen")'); const kartu = '.item:has-text("Struktur dan fungsi sel") ';
+    const naskah = await unduh(kartu + 'button:has-text("Unduh soal")'); assert(/Pilihan10/.test(naskah) && !/Tujuan|Kunci/.test(naskah), 'naskah soal memuat kunci');
+    await p.click(kartu + 'button:has-text("Lihat")'); await p.waitForSelector('#kgLihat'); b = await baris();
+    assert.deepStrictEqual([b[0][2], b[2][2]], ['Tujuan suntingan guru.', 'Tujuan suntingan guru.']);
+    // soal campuran tanpa judul materi: tiap soal mencari materinya sendiri, dan yang tidak dikenal ditandai
+    const c = await p.evaluate(() => { const k = kgKonteks_({ mapel: 'Biologi', tingkat: 'X', tahun: '2026', sem: 1, materi: '' }), s = t => kgUsul_({ jenis: 'pg', pertanyaan: t, pilihan: [], jawab: [] }, k);
+      return [s('Replikasi virus secara litik diakhiri dengan'), s('Contoh keanekaragaman tingkat gen adalah'), s('Hasil dari 2 + 2 adalah'), kgMateri_({ judul: 'Remedial: Ulangan harian 1: Virus' }), kgMateri_({ judul: 'PTS Ganjil Biologi 2026/2027' })]; });
+    assert(/^Virus/.test(c[0].materi) && /hayati/.test(c[1].materi) && c[2].periksa && c[3] === 'Virus' && c[4] === '', JSON.stringify(c));
+    // dari bank soal
+    await p.evaluate(() => act.bukaBank()); await p.fill('#bkCari', 'Pilihan'); await p.click('button:has-text("Pilih semua")');
+    assert(await p.evaluate(() => [...document.querySelectorAll('.savebar .btn')].every(x => { const r = x.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && x.scrollWidth <= x.clientWidth; })), 'tombol bank soal terpotong');
+    if (process.env.SIMPAN_BANK) await p.screenshot({ path: process.env.SIMPAN_BANK });
+    await p.click('button[aria-label="Jadikan asesmen"]'); await p.fill('#kbJudul', 'PTS dari bank'); await p.click('#mOk'); await p.waitForSelector('.item:has-text("PTS dari bank")');
+    assert(/Pilihan01/.test(await unduh('.item:has-text("PTS dari bank") button:has-text("Unduh kisi-kisi")')));
+    // siswa tidak bisa membaca kisi-kisi guru
+    const s = await rpc('login', { p_peran: 'siswa', p_user: SISWA[1], p_sandi: SISWA[2] }); await assert.rejects(rpc('data_ajar', { p_token: s.token }));
+    assert.deepStrictEqual(galat, []); await tutup();
+  },
+
   async 'cadangan dan pemulihan'() {
     // isi database tanpa urutan, untuk dibandingkan
     const TABEL = (await q("select relname n from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and relname not in ('sesi', 'gagal_login', 'perangkat', 'aktif_siswa', 'kuis_mulai')")).map(x => x.n);
