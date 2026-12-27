@@ -94,20 +94,20 @@ function pkTitikGaris_(p, n){
   const L = [0]; for (let i = 1; i < p.length; i++) L.push(L[i - 1] + Math.hypot(p[i][0] - p[i - 1][0], p[i][1] - p[i - 1][1]));
   return Array.from({ length: n }, (_, q) => { const d = L[L.length - 1] * q / (n - 1); let i = 1; while (i < p.length - 1 && L[i] < d) i++; const t = (d - L[i - 1]) / (L[i] - L[i - 1]); return [p[i - 1][0] + (p[i][0] - p[i - 1][0]) * t, p[i - 1][1] + (p[i][1] - p[i - 1][1]) * t]; });
 }
-/** Organ yang paling dekat dengan titik ketukan (jarak 0 bila di dalamnya); organ kecil diberi kelonggaran. */
+/** Organ di titik ketukan. Bila garis tepi bertumpuk, dipilih yang luasnya paling kecil; di luar semuanya, yang terdekat dalam batas. */
 function pkOrganDi_(letak, x, y, batas){
-  let hasil = null, dekat = batas;
+  let hasil = null, dekat = batas, isi = null, sempit = 1e9;
   for (const o in letak) for (const p of letak[o]) {
-    let dalam = false, jarak = 1e9;
+    let dalam = false, jarak = 1e9, luas = 0;
     for (let i = 0, j = p.length - 2; i < p.length; j = i, i += 2) {
       const ax = p[j], ay = p[j + 1], bx = p[i], by = p[i + 1], m = (bx - ax) ** 2 + (by - ay) ** 2 || 1, t = Math.max(0, Math.min(1, ((x - ax) * (bx - ax) + (y - ay) * (by - ay)) / m));
       if ((ay > y) !== (by > y) && x < (bx - ax) * (y - ay) / (by - ay) + ax) dalam = !dalam;
-      jarak = Math.min(jarak, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
+      luas += ax * by - bx * ay; jarak = Math.min(jarak, Math.hypot(x - ax - t * (bx - ax), y - ay - t * (by - ay)));
     }
-    if (dalam) return o;
+    if (dalam && Math.abs(luas) < sempit) { sempit = Math.abs(luas); isi = o; }
     if (jarak < dekat) { dekat = jarak; hasil = o; }
   }
-  return hasil;
+  return isi || hasil;
 }
 const pkTengah_ = p => { let a = 1e9, b = 0, c = 1e9, d = 0; for (let i = 0; i < p.length; i += 2) { a = Math.min(a, p[i]); b = Math.max(b, p[i]); c = Math.min(c, p[i + 1]); d = Math.max(d, p[i + 1]); } return [(a + b) / 2, (c + d) / 2]; };
 function pkCobaBedah_(L, el){
