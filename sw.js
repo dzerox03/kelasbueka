@@ -1,6 +1,6 @@
 /* Service worker Kelas Bu Eka: aplikasi bisa dipasang, dibuka saat sinyal lemah,
    dan memeriksa tugas/nilai baru secara berkala (jika browser mengizinkan). */
-const VERSI = 'kbe-v52';
+const VERSI = 'kbe-v53';
 const INTI = ['./', './index.html', './lab.js?v=5', './lab-sma.js?v=2', './tts-soal.js?v=2', './lari-soal.js?v=2', './kisi-soal.js?v=1', './template-soal.js?v=1', './perangkat.js?v=6', './kisi-guru.js?v=1', './catatan.js?v=1', './pulih.js?v=2', './rantai-soal.js?v=1', './imun-soal.js?v=1', './imun.js?v=4', './ikan-soal.js?v=2', './ikan.js?v=4', './grafis.js?v=2', './suara.js?v=3', './kebun-soal.js?v=1', './organ.js?v=4', './logo-bu-eka.jpg', './ikon-bu-eka.png', './bu-eka.webp', './bu-eka-stiker.webp', './ikon-192.png', './manifest.webmanifest'];
 const CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const CDN_INTI = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js']; // sama dengan di index.html
@@ -87,7 +87,7 @@ async function tulisCfg(k, v) {
   await c.put('./__' + k, new Response(JSON.stringify(v), { headers: { 'Content-Type': 'application/json' } }));
 }
 
-// Sama dengan itemNotif_() di aplikasi: tugas baru, tenggat < 24 jam, nilai baru, pengumuman baru, jawaban Bu Eka
+// Sama dengan itemNotif_() di aplikasi: tugas baru, kuis dibuka, tenggat < 24 jam, nilai baru, pengumuman baru, jawaban Bu Eka
 function hitung(d) {
   const kumpul = {}; (d.Kumpul || []).forEach(k => { kumpul[k.idTugas] = k; });
   const out = [], kini = Date.now();
@@ -95,7 +95,9 @@ function hitung(d) {
     if (t.jenis === 'latihan') { out.push({ key: 'lb:' + t.id, judul: 'Latihan baru', isi: t.judul, tab: 'materi' }); return; }
     out.push({ key: 'tb:' + t.id, judul: 'Tugas baru', isi: t.judul, tab: 'tugas' });
     const k = kumpul[t.id], sisa = new Date(t.tenggat) - kini;
-    if (t.jenis !== 'kelas' && !k && sisa > 0 && sisa < 864e5)
+    const buka = !t.buka || new Date(t.buka) <= kini;
+    if (t.jenis === 'kuis' && t.buka && buka && !k && sisa > 0) out.push({ key: 'bk:' + t.id + ':' + t.buka, judul: 'Kuis sudah dibuka', isi: t.judul, tab: 'tugas' });
+    if (t.jenis !== 'kelas' && buka && !k && sisa > 0 && sisa < 864e5)
       out.push({ key: 'tg:' + t.id, judul: 'Tenggat kurang dari 24 jam', isi: t.judul, tab: 'tugas' });
     if (k && (k.nilai !== '' && k.nilai != null)) out.push({ key: 'nl:' + t.id + ':' + k.nilai, judul: 'Nilai keluar: ' + k.nilai, isi: t.judul, tab: 'nilai' });
   });

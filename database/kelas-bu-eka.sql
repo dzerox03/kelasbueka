@@ -363,6 +363,13 @@ alter table public.tugas add constraint tugas_jenis_check check (jenis in ('ungg
 -- mode ujian: durasi = batas waktu pengerjaan dalam menit (0 = tanpa batas), pantau = catat siswa yang keluar dari halaman kuis
 alter table public.tugas add column if not exists durasi int not null default 0;
 alter table public.tugas add column if not exists pantau boolean not null default false;
+-- pengaturan kuis dan latihan: aktif = false berarti disimpan dulu dan siswa tidak melihatnya, buka = mulai bisa dikerjakan (kosong = langsung),
+-- tutup = hanya latihan, kosong = selalu terbuka (kuis ditutup pada tenggatnya), acak = urutan soal beda tiap siswa, token = kosong bila tanpa token
+alter table public.tugas add column if not exists aktif boolean not null default true;
+alter table public.tugas add column if not exists buka timestamptz;
+alter table public.tugas add column if not exists tutup timestamptz;
+alter table public.tugas add column if not exists acak boolean not null default true;
+alter table public.tugas add column if not exists token text not null default '';
 -- kuis remedial: hanya untuk siswa yang nilainya di bawah KKM pada tugas asal
 alter table public.tugas add column if not exists remedial_dari uuid references public.tugas(id) on delete cascade;
 create index if not exists tugas_remedial_idx on public.tugas(remedial_dari) where remedial_dari is not null;
@@ -650,6 +657,7 @@ begin
               'deskripsi', t.deskripsi, 'tenggat', public._iso(t.tenggat), 'dibuat', public._iso(t.dibuat),
               'jenis', t.jenis, 'kategori', t.kategori, 'lampiranId', t.lampiran_path,
               'lampiranNama', t.lampiran_nama, 'tautan', t.tautan, 'durasi', t.durasi::text, 'pantau', t.pantau::text, 'batasKeluar', t.batas_keluar::text,
+              'aktif', t.aktif::text, 'buka', coalesce(public._iso(t.buka), ''), 'tutup', coalesce(public._iso(t.tutup), ''), 'acak', t.acak::text, 'token', t.token,
               'remedialDari', coalesce(t.remedial_dari::text, ''), 'kelompok', coalesce(t.kelompok::text, ''), 'rubrik', coalesce(t.rubrik::text, ''))), '[]'::jsonb)
              from public.tugas t join public.kelas k on k.id = t.id_kelas where k.id_guru = p_guru and t.tenggat between v_a and v_b),
     'Kumpul', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'idTugas', c.id_tugas, 'idSiswa', c.id_siswa,
@@ -684,6 +692,7 @@ begin
              from public.kirim_ulang r join public.tugas t on t.id = r.id_tugas join public.kelas k on k.id = t.id_kelas
              where k.id_guru = p_guru and t.tenggat between v_a and v_b),
     'Akhiri', true, -- guru bisa mengakhiri kuis siswa
+    'Atur', true, -- soal bisa dijadwalkan, disimpan dulu, dan diberi token
     'Versi', 5, -- kemampuan database, dibaca aplikasi
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
@@ -749,12 +758,13 @@ begin
               'deskripsi', t.deskripsi, 'tenggat', public._iso(t.tenggat), 'dibuat', public._iso(t.dibuat),
               'jenis', t.jenis, 'kategori', t.kategori, 'lampiranId', t.lampiran_path,
               'lampiranNama', t.lampiran_nama, 'tautan', t.tautan, 'durasi', t.durasi::text, 'pantau', t.pantau::text, 'batasKeluar', t.batas_keluar::text,
+              'buka', coalesce(public._iso(t.buka), ''), 'tutup', coalesce(public._iso(t.tutup), ''), 'acak', t.acak::text, 'pakaiToken', (t.token <> '')::text,
               'remedialDari', coalesce(t.remedial_dari::text, ''), 'rubrik', coalesce(t.rubrik::text, ''),
               -- hanya kelompoknya sendiri, dengan nama anggota
               'kelompok', coalesce((select jsonb_build_object('nama', e->>'nama', 'anggota', (select jsonb_agg(x.nama order by x.nama) from public.siswa x where e->'anggota' ? x.id::text))::text
                 from jsonb_array_elements(t.kelompok) e where e->'anggota' ? s.id_user::text limit 1), ''),
               'jumlahSoal', (select count(*) from public.soal q where q.id_tugas = t.id)::text)), '[]'::jsonb)
-             from public.tugas t where (t.jenis = 'latihan' and t.id_kelas = any(v_grup) or case when v_pindah then t.id_kelas = any(v_semua) and public._induk(t.id_kelas) = public._kelas_pada(s.id_user, public._semester_dari((t.tenggat at time zone 'Asia/Jakarta')::date)) else t.id_kelas = any(v_grup) end)
+             from public.tugas t where t.aktif and (t.jenis = 'latihan' and t.id_kelas = any(v_grup) or case when v_pindah then t.id_kelas = any(v_semua) and public._induk(t.id_kelas) = public._kelas_pada(s.id_user, public._semester_dari((t.tenggat at time zone 'Asia/Jakarta')::date)) else t.id_kelas = any(v_grup) end)
                and (t.remedial_dari is null or exists (select 1 from public.kumpul c where c.id_tugas = t.id and c.id_siswa = s.id_user and c.jawaban is not null)
                     or public._ikut_remedial(s.id_user, t))),
     'Kumpul', (select coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'idTugas', c.id_tugas, 'idSiswa', c.id_siswa,
@@ -774,7 +784,7 @@ begin
               'isi', p.isi, 'dibuat', public._iso(p.dibuat), 'sematkan', p.sematkan::text)), '[]'::jsonb)
              from public.pengumuman p where case when v_pindah then p.id_kelas = any(v_semua) and public._induk(p.id_kelas) = public._kelas_pada(s.id_user, public._semester_dari((p.dibuat at time zone 'Asia/Jakarta')::date)) else p.id_kelas = any(v_grup) end),
     -- kunci jawaban baru terlihat setelah siswa mengerjakan, tenggat lewat, DAN tidak ada kuis remedial yang masih harus ia kerjakan.
-    -- soal mode ujian baru dikirim setelah siswa menekan Mulai.
+    -- soal mode ujian baru dikirim setelah siswa menekan Mulai, dan soal terjadwal setelah waktunya dibuka.
     'Soal', (select coalesce(jsonb_agg(jsonb_build_object('id', q.id, 'idTugas', q.id_tugas, 'nomor', q.nomor::text,
               'pertanyaan', q.pertanyaan, 'pilihan', q.pilihan::text, 'jenis', q.jenis, 'gambar', q.gambar,
               'pasangan', case when q.jenis = 'jodoh' then (select jsonb_agg(z.p order by md5(q.id || z.p)) from (select distinct p from jsonb_array_elements_text(q.jawab) p) z)::text else '' end,
@@ -786,10 +796,13 @@ begin
                         and public._ikut_remedial(s.id_user, r)
                         and not exists (select 1 from public.kumpul c where c.id_tugas = r.id and c.id_siswa = s.id_user and c.jawaban is not null)) as buka
                      from public.tugas t
-                    where (t.jenis = 'latihan' and t.id_kelas = any(v_grup) or case when v_pindah then t.id_kelas = any(v_semua) and public._induk(t.id_kelas) = public._kelas_pada(s.id_user, public._semester_dari((t.tenggat at time zone 'Asia/Jakarta')::date)) else t.id_kelas = any(v_grup) end)
+                    where t.aktif and (t.jenis = 'latihan' and t.id_kelas = any(v_grup) or case when v_pindah then t.id_kelas = any(v_semua) and public._induk(t.id_kelas) = public._kelas_pada(s.id_user, public._semester_dari((t.tenggat at time zone 'Asia/Jakarta')::date)) else t.id_kelas = any(v_grup) end)
                       and (t.remedial_dari is null or exists (select 1 from public.kumpul c where c.id_tugas = t.id and c.id_siswa = s.id_user and c.jawaban is not null)
                            or public._ikut_remedial(s.id_user, t))
-                      and (t.jenis <> 'kuis' or not (t.durasi > 0 or t.pantau) or exists (select 1 from public.kuis_mulai m where m.id_tugas = t.id and m.id_siswa = s.id_user)
+                      and (t.jenis not in ('kuis', 'latihan')
+                           or (t.buka is null or now() >= t.buka) and (t.jenis = 'kuis' or t.tutup is null or now() <= t.tutup) and not public._ujian(t) and (t.jenis = 'kuis' or t.token = '')
+                           or (t.jenis = 'kuis' or (t.buka is null or now() >= t.buka) and (t.tutup is null or now() <= t.tutup))
+                              and exists (select 1 from public.kuis_mulai m where m.id_tugas = t.id and m.id_siswa = s.id_user)
                            or exists (select 1 from public.kumpul c where c.id_tugas = t.id and c.id_siswa = s.id_user and c.jawaban is not null))
                    offset 0) b join public.soal q on q.id_tugas = b.id),
     'Ujian', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id_tugas || '|' || m.id_siswa, 'idTugas', m.id_tugas, 'idSiswa', m.id_siswa,
@@ -800,6 +813,8 @@ begin
               'dijawab', coalesce(public._iso(r.dijawab), ''), 'dikirim', coalesce(public._iso(r.dikirim), ''))), '[]'::jsonb)
              from public.kirim_ulang r where r.id_siswa = s.id_user),
     'Akhiri', true,
+    'Atur', true,
+    'Jam', public._iso(now()), -- supaya jam HP siswa yang salah tidak menggeser waktu buka
     'Versi', 5,
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
@@ -1033,6 +1048,36 @@ returns int language sql immutable as $$
   select case when coalesce((p_data->>'pantau')::boolean, false) and coalesce(p_data->>'batasKeluar', '') ~ '^[0-9]$' then (p_data->>'batasKeluar')::int else 0 end
 $$;
 
+-- Pengaturan soal dari formulir guru: aktif, buka, tutup, acak, token. Yang tidak dikirim (aplikasi versi lama) tidak berubah.
+create or replace function public._atur_soal(t public.tugas, p_data jsonb)
+returns public.tugas language plpgsql stable security definer set search_path = public as $$
+begin
+  if t.jenis not in ('kuis', 'latihan') then
+    t.aktif := true; t.buka := null; t.tutup := null; t.acak := true; t.token := '';
+    return t;
+  end if;
+  begin
+    if p_data ? 'buka' then t.buka := nullif(p_data->>'buka', '')::timestamptz; end if;
+    if p_data ? 'tutup' then t.tutup := nullif(p_data->>'tutup', '')::timestamptz; end if;
+  exception when others then raise exception 'Waktu dibuka atau ditutup tidak valid.'; end;
+  if t.jenis = 'kuis' then t.tutup := null; end if;
+  if p_data ? 'acak' then t.acak := coalesce((p_data->>'acak')::boolean, true); end if;
+  if p_data ? 'aktif' then t.aktif := coalesce((p_data->>'aktif')::boolean, true); end if;
+  if p_data ? 'token' then
+    t.token := upper(trim(coalesce(p_data->>'token', '')));
+    if t.token !~ '^([A-Z0-9]{4,12})?$' then raise exception 'Token harus 4 sampai 12 huruf atau angka, tanpa spasi.'; end if;
+  end if;
+  if not t.aktif then
+    t.buka := null; t.tutup := null;
+    if t.jenis = 'kuis' and (exists (select 1 from public.kumpul where id_tugas = t.id) or exists (select 1 from public.kuis_mulai where id_tugas = t.id)) then
+      raise exception 'Sudah ada siswa yang mengerjakan atau sudah dinilai, jadi soal ini tidak bisa dinonaktifkan. Pakai Akhiri di halaman Pantau.';
+    end if;
+  elsif t.buka >= (case when t.jenis = 'kuis' then t.tenggat else t.tutup end) then
+    raise exception 'Waktu ditutup harus sesudah waktu dibuka.';
+  end if;
+  return t;
+end $$;
+
 -- hasil: id tugas yang dibuat, satu per kelas
 create or replace function public._buat_tugas(p_token text, p_data jsonb)
 returns uuid[] language plpgsql security definer set search_path = public, extensions as $$
@@ -1040,7 +1085,7 @@ declare s public.sesi := public._sesi(p_token, 'guru');
         v_judul text := trim(coalesce(p_data->>'judul', ''));
         v_tautan text := trim(coalesce(p_data->>'tautan', ''));
         v_lamp text := coalesce(p_data->>'lampiranPath', '');
-        v_tenggat timestamptz; v_ids uuid[]; i uuid;
+        v_tenggat timestamptz; v_ids uuid[]; i uuid; a public.tugas;
 begin
   if v_judul = '' then raise exception 'Judul tugas wajib diisi.'; end if;
   begin v_tenggat := nullif(p_data->>'tenggat', '')::timestamptz;
@@ -1054,14 +1099,16 @@ begin
   if v_lamp <> '' and v_lamp not like s.id_user::text || '/%' and v_lamp !~ '^drive:[A-Za-z0-9_-]{10,}$' then
     raise exception 'Lampiran tidak valid.';
   end if;
-  with x as (insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, lampiran_path, lampiran_nama, tautan, durasi, pantau, batas_keluar)
-  select k, v_judul, trim(coalesce(p_data->>'deskripsi', '')), v_tenggat,
-         case when p_data->>'jenis' in ('kelas', 'kuis', 'latihan') then p_data->>'jenis' else 'unggah' end,
+  a.jenis := case when p_data->>'jenis' in ('kelas', 'kuis', 'latihan') then p_data->>'jenis' else 'unggah' end;
+  a.tenggat := v_tenggat; a.aktif := true; a.acak := true; a.token := '';
+  a := public._atur_soal(a, p_data);
+  with x as (insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, lampiran_path, lampiran_nama, tautan, durasi, pantau, batas_keluar, aktif, buka, tutup, acak, token)
+  select k, v_judul, trim(coalesce(p_data->>'deskripsi', '')), v_tenggat, a.jenis,
          case when p_data->>'kategori' in ('Harian', 'Tugas', 'Kuis', 'UH', 'PTS', 'PAS') then p_data->>'kategori' else 'Tugas' end,
          v_lamp, case when v_lamp = '' then '' else left(coalesce(nullif(p_data->>'lampiranNama', ''), 'lampiran'), 120) end,
-         v_tautan, case when p_data->>'jenis' = 'kuis' then public._durasi(p_data) else 0 end,
+         v_tautan, case when a.jenis in ('kuis', 'latihan') then public._durasi(p_data) else 0 end,
          coalesce(p_data->>'jenis' = 'kuis' and (p_data->>'pantau')::boolean, false),
-         case when p_data->>'jenis' = 'kuis' then public._batas_keluar(p_data) else 0 end
+         case when p_data->>'jenis' = 'kuis' then public._batas_keluar(p_data) else 0 end, a.aktif, a.buka, a.tutup, a.acak, a.token
     from unnest(v_ids) k returning id)
   select array_agg(id) into v_ids from x;
   return v_ids;
@@ -1083,8 +1130,8 @@ begin
   if cardinality(v_ids) = 0 then raise exception 'Pilih minimal satu kelas tujuan.'; end if;
   foreach i in array v_ids loop perform public._cek_kelas(s.id_user, i); end loop;
   foreach i in array v_ids loop
-    insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, lampiran_path, lampiran_nama, tautan, durasi, pantau, batas_keluar, rubrik)
-    values (i, t.judul, t.deskripsi, t.tenggat, t.jenis, t.kategori, t.lampiran_path, t.lampiran_nama, t.tautan, t.durasi, t.pantau, t.batas_keluar, t.rubrik)
+    insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, lampiran_path, lampiran_nama, tautan, durasi, pantau, batas_keluar, rubrik, aktif, buka, tutup, acak, token)
+    values (i, t.judul, t.deskripsi, t.tenggat, t.jenis, t.kategori, t.lampiran_path, t.lampiran_nama, t.tautan, t.durasi, t.pantau, t.batas_keluar, t.rubrik, t.aktif, t.buka, t.tutup, t.acak, t.token)
     returning id into v_baru;
     insert into public.soal (id_tugas, nomor, pertanyaan, pilihan, kunci, jenis, gambar, jawab)
     select v_baru, nomor, pertanyaan, pilihan, kunci, jenis, gambar, jawab from public.soal where id_tugas = t.id;
@@ -1098,7 +1145,7 @@ declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas;
         v_judul text := trim(coalesce(p_data->>'judul', ''));
         v_tautan text := trim(coalesce(p_data->>'tautan', ''));
         v_jenis text := case when p_data->>'jenis' in ('kelas', 'kuis', 'latihan') then p_data->>'jenis' else 'unggah' end;
-        v_lamp text; v_lamp_nama text; v_tenggat timestamptz;
+        v_lamp text; v_lamp_nama text; v_tenggat timestamptz; a public.tugas;
 begin
   t := public._cek_tugas(s.id_user, p_tugas);
   if v_judul = '' then raise exception 'Judul tugas wajib diisi.'; end if;
@@ -1117,6 +1164,9 @@ begin
      and exists (select 1 from public.tugas where remedial_dari = p_tugas) then
     raise exception 'Tugas ini punya kuis remedial, jadi tenggatnya harus tetap di semester yang sama.';
   end if;
+  a := t; a.jenis := v_jenis; a.tenggat := v_tenggat; a := public._atur_soal(a, p_data);
+  -- token latihan diganti: siswa yang sudah pernah membukanya harus memasukkan token baru
+  if v_jenis = 'latihan' and a.token <> t.token then delete from public.kuis_mulai where id_tugas = p_tugas; end if;
   v_lamp := t.lampiran_path; v_lamp_nama := t.lampiran_nama;
   if coalesce((p_data->>'hapusLampiran')::boolean, false) then v_lamp := ''; v_lamp_nama := ''; end if;
   if coalesce(p_data->>'lampiranPath', '') <> '' then
@@ -1130,7 +1180,8 @@ begin
      set judul = v_judul, deskripsi = trim(coalesce(p_data->>'deskripsi', '')), tenggat = v_tenggat, jenis = v_jenis,
          kategori = case when p_data->>'kategori' in ('Harian', 'Tugas', 'Kuis', 'UH', 'PTS', 'PAS') then p_data->>'kategori' else t.kategori end,
          tautan = v_tautan, lampiran_path = v_lamp, lampiran_nama = v_lamp_nama,
-         durasi = case when v_jenis <> 'kuis' then 0 when p_data ? 'durasi' then public._durasi(p_data) else t.durasi end,
+         aktif = a.aktif, buka = a.buka, tutup = a.tutup, acak = a.acak, token = a.token,
+         durasi = case when v_jenis not in ('kuis', 'latihan') then 0 when p_data ? 'durasi' then public._durasi(p_data) else t.durasi end,
          pantau = case when v_jenis <> 'kuis' then false when p_data ? 'pantau' then coalesce((p_data->>'pantau')::boolean, false) else t.pantau end,
          batas_keluar = case when v_jenis <> 'kuis' then 0 when p_data ? 'batasKeluar' then public._batas_keluar(p_data) when p_data ? 'pantau' and not coalesce((p_data->>'pantau')::boolean, false) then 0 else t.batas_keluar end
    where id = p_tugas;
@@ -1649,7 +1700,7 @@ create trigger sinkron_remedial after insert or delete or update of nilai on pub
 -- p_data: judul, tenggat, durasi, pantau, salin (true = mulai dari soal kuis asal). Hasil: id kuis remedial
 create or replace function public.buat_remedial(p_token text, p_tugas uuid, p_data jsonb)
 returns uuid language plpgsql security definer set search_path = public, extensions as $$
-declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas; v_tenggat timestamptz; v_id uuid;
+declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas; v_tenggat timestamptz; v_id uuid; a public.tugas;
 begin
   t := public._cek_tugas(s.id_user, p_tugas);
   if t.jenis = 'latihan' or t.remedial_dari is not null then raise exception 'Tugas ini tidak bisa diberi remedial.'; end if;
@@ -1658,8 +1709,10 @@ begin
   exception when others then v_tenggat := null; end;
   if v_tenggat is null then raise exception 'Tanggal/tenggat belum diisi.'; end if;
   perform public._cek_semester_remedial(p_tugas, v_tenggat);
-  insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, durasi, pantau, batas_keluar, remedial_dari)
-  values (t.id_kelas, trim(p_data->>'judul'), 'Kerjakan untuk memperbaiki nilai ' || t.judul || '.', v_tenggat, 'kuis', t.kategori, public._durasi(p_data), coalesce((p_data->>'pantau')::boolean, false), public._batas_keluar(p_data), t.id)
+  a.jenis := 'kuis'; a.tenggat := v_tenggat; a.aktif := true; a.acak := true; a.token := '';
+  a := public._atur_soal(a, p_data);
+  insert into public.tugas (id_kelas, judul, deskripsi, tenggat, jenis, kategori, durasi, pantau, batas_keluar, remedial_dari, aktif, buka, acak, token)
+  values (t.id_kelas, trim(p_data->>'judul'), 'Kerjakan untuk memperbaiki nilai ' || t.judul || '.', v_tenggat, 'kuis', t.kategori, public._durasi(p_data), coalesce((p_data->>'pantau')::boolean, false), public._batas_keluar(p_data), t.id, a.aktif, a.buka, a.acak, a.token)
   returning id into v_id;
   if coalesce((p_data->>'salin')::boolean, false) then
     insert into public.soal (id_tugas, nomor, pertanyaan, pilihan, kunci, jenis, gambar, jawab)
@@ -1679,6 +1732,20 @@ begin
   if t.jenis <> 'kuis' then raise exception 'Tugas ini bukan kuis.'; end if;
   if not exists (select 1 from public.soal where id_tugas = p_tugas) then raise exception 'Soal kuis belum tersedia.'; end if;
   return t;
+end $$;
+
+-- kuis yang harus dimulai dari tombol Mulai
+create or replace function public._ujian(t public.tugas)
+returns boolean language sql immutable as $$ select t.jenis = 'kuis' and (t.durasi > 0 or t.pantau or t.token <> '') $$;
+
+-- boleh mulai sekarang? Batas akhir kuis diperiksa terpisah karena ada izin susulan
+create or replace function public._cek_mulai(t public.tugas, p_kode text)
+returns void language plpgsql stable set search_path = public as $$
+begin
+  if not t.aktif then raise exception 'Soal ini belum diaktifkan gurumu.'; end if;
+  if now() < t.buka then raise exception 'Soal baru dibuka tanggal % WIB.', to_char(t.buka at time zone 'Asia/Jakarta', 'DD-MM-YYYY, HH24.MI'); end if;
+  if t.jenis = 'latihan' and now() > t.tutup then raise exception 'Waktu latihan ini sudah lewat.'; end if;
+  if t.token <> '' and upper(trim(coalesce(p_kode, ''))) <> t.token then raise exception 'Tokennya belum benar. Minta token ke gurumu.'; end if;
 end $$;
 
 -- akhir waktu ujian seorang siswa: yang lebih dulu antara batas pengerjaan dan penutupan kuis
@@ -1728,7 +1795,8 @@ begin
 end $$;
 
 -- hasil: sisa waktu dalam detik, supaya jam HP siswa yang salah tidak berpengaruh
-create or replace function public.mulai_kuis(p_token text, p_tugas uuid)
+drop function if exists public.mulai_kuis(text, uuid);
+create or replace function public.mulai_kuis(p_token text, p_tugas uuid, p_kode text default null)
 returns jsonb language plpgsql security definer set search_path = public as $$
 declare s public.sesi := public._sesi(p_token, 'siswa'); t public.tugas := public._kuis_siswa(s.id_user, p_tugas); m public.kuis_mulai;
 begin
@@ -1737,11 +1805,24 @@ begin
   if not found then
     if t.remedial_dari is not null and not public._ikut_remedial(s.id_user, t) then raise exception 'Kuis remedial ini bukan untukmu.'; end if;
     if now() > public._batas_kuis(t, s.id_user) then raise exception 'Kuis sudah ditutup. Minta izin susulan ke gurumu.'; end if;
+    perform public._cek_mulai(t, p_kode);
     insert into public.kuis_mulai (id_tugas, id_siswa) values (p_tugas, s.id_user) on conflict do nothing;
     select * into m from public.kuis_mulai where id_tugas = p_tugas and id_siswa = s.id_user;
   end if;
   return jsonb_build_object('mulai', public._iso(m.mulai), 'sisa', greatest(0, extract(epoch from public._akhir_ujian(t, m) - now()))::int,
     'keluar', m.keluar, 'detik', m.detik, 'terkunci', m.terkunci, 'dibuka', m.dibuka, 'jawaban', coalesce(m.jawaban, '{}'::jsonb));
+end $$;
+
+-- Latihan memakai token: setelah token benar, soalnya ikut terkirim di data_siswa.
+create or replace function public.buka_latihan(p_token text, p_tugas uuid, p_kode text)
+returns boolean language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'siswa'); t public.tugas;
+begin
+  select tg.* into t from public.tugas tg join public.siswa x on x.id = s.id_user and x.id_kelas = public._induk(tg.id_kelas) where tg.id = p_tugas and tg.jenis = 'latihan';
+  if not found then raise exception 'Latihan tidak ditemukan.'; end if;
+  perform public._cek_mulai(t, p_kode);
+  insert into public.kuis_mulai (id_tugas, id_siswa) values (p_tugas, s.id_user) on conflict do nothing;
+  return true;
 end $$;
 
 -- jawaban sementara dan catatan keluar halaman. keluar dan detik = jumlah seluruhnya, jadi kiriman yang terulang tidak dihitung dua kali
@@ -1769,7 +1850,7 @@ returns jsonb language plpgsql security definer set search_path = public, extens
 declare s public.sesi := public._sesi(p_token, 'siswa'); t public.tugas := public._kuis_siswa(s.id_user, p_tugas); m public.kuis_mulai; v_akhir timestamptz;
 begin
   perform public._cek_belum_kuis(t, s.id_user);
-  if t.durasi > 0 or t.pantau then
+  if public._ujian(t) then
     select * into m from public.kuis_mulai where id_tugas = p_tugas and id_siswa = s.id_user for update;
     if not found then raise exception 'Kuis ini harus dimulai dari tombol Mulai kuis. Tutup lalu buka lagi aplikasinya.'; end if;
     v_akhir := public._akhir_ujian(t, m);
@@ -1784,6 +1865,7 @@ begin
     return public._simpan_kuis(t, s.id_user, p_jawaban, least(now(), v_akhir));
   end if;
   if t.remedial_dari is not null and not public._ikut_remedial(s.id_user, t) then raise exception 'Kuis remedial ini bukan untukmu.'; end if;
+  perform public._cek_mulai(t, null);
   -- kelonggaran 2 menit untuk sinyal yang lambat
   if now() > public._batas_kuis(t, s.id_user) + interval '2 minutes' then
     raise exception 'Kuis sudah ditutup. Jawabanmu masih tersimpan di perangkat ini. Minta izin susulan ke gurumu.';
@@ -1796,7 +1878,7 @@ create or replace function public.selesaikan_kuis(p_token text, p_tugas uuid)
 returns int language plpgsql security definer set search_path = public as $$
 declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas := public._cek_tugas(s.id_user, p_tugas); m public.kuis_mulai; n int := 0;
 begin
-  if t.jenis <> 'kuis' or not (t.durasi > 0 or t.pantau) or not exists (select 1 from public.soal where id_tugas = p_tugas) then return 0; end if;
+  if not public._ujian(t) or not exists (select 1 from public.soal where id_tugas = p_tugas) then return 0; end if;
   for m in select x.* from public.kuis_mulai x where x.id_tugas = p_tugas for update loop
     continue when now() <= public._akhir_ujian(t, m) + interval '2 minutes';
     continue when exists (select 1 from public.kumpul where id_tugas = p_tugas and id_siswa = m.id_siswa and (jawaban is not null or nilai is not null));
@@ -2624,7 +2706,7 @@ begin
   for x in select sw.id from public.siswa sw where sw.id_kelas = public._induk(t.id_kelas) and (p_siswa is null or sw.id = p_siswa)
               and (t.remedial_dari is null or public._ikut_remedial(sw.id, t)) loop
     select * into m from public.kuis_mulai where id_tugas = p_tugas and id_siswa = x for update;
-    ada := found and (t.durasi > 0 or t.pantau);
+    ada := found and public._ujian(t);
     continue when exists (select 1 from public.kumpul where id_tugas = p_tugas and id_siswa = x and (jawaban is not null or nilai is not null));
     if ada then
       v_akhir := least(now(), public._akhir_ujian(t, m));
@@ -3586,7 +3668,7 @@ begin
               'tambah_kelas', 'tambah_mapel', 'ubah_kelas', 'simpan_setelan', 'hapus_kelas', 'tambah_siswa', 'ubah_siswa', 'pindah_siswa', 'hapus_siswa', 'hapus_semua_siswa', 'reset_sandi',
               'buat_tugas', 'ubah_tugas', 'salin_tugas', 'hapus_tugas', 'simpan_nilai', 'simpan_remedial', 'atur_kelompok', 'atur_rubrik',
               'simpan_presensi', 'hapus_presensi', 'data_rekap_manual', 'simpan_rekap_manual', 'simpan_jadwal', 'hapus_jadwal', 'salin_jadwal', 'simpan_soal', 'kirim_kuis', 'data_susulan', 'atur_susulan', 'akhiri_ujian',
-              'mulai_kuis', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'catat_curang', 'kunci_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
+              'mulai_kuis', 'buka_latihan', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'catat_curang', 'kunci_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
               'simpan_pengumuman', 'hapus_pengumuman', 'simpan_materi', 'hapus_materi', 'simpan_sikap', 'hapus_sikap',
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',

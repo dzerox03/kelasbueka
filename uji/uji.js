@@ -85,6 +85,48 @@ const uji = {
     assert.deepStrictEqual(galat, []); await tutup();
   },
 
+  async 'atur waktu, token, dan aktifkan soal'() {
+    const jam = new Date().toISOString(), lokal = ms => new Date(Date.now() + ms + 7 * 36e5).toISOString().slice(0, 16), baris = async () => (await q("select * from tugas where judul = 'Ulangan bertoken'"))[0];
+    const g = await buka(...GURU, jam), p = g.p, simpan = async h => { await p.click('#mOk'); await p.waitForSelector('text=' + h); await tunggu(p, 500); };
+    // guru menyiapkan soal dulu, dengan token otomatis, tanpa diacak
+    await ke(p, 'tugas'); await p.evaluate(() => { act.buatSoal(); }); await p.waitForSelector('#buatSoal'); await p.evaluate(() => act.bsUntuk('uh')); await p.fill('#bsMateri', 'Virus'); await p.fill('#bsn_pg', '6');
+    await p.evaluate(() => { act.buatTemplate(); }); await p.waitForSelector('#sq_5');
+    for (let i = 0; i < 6; i++) { await p.fill(`#sq_${i}`, 'Nomor ' + (i + 1)); for (let j = 0; j < 5; j++) await p.fill(`#sp_${i}_${j}`, 'P' + j); await p.check(`input[name=kunci_${i}][value="1"]`); }
+    await p.evaluate(() => { act.bagikanSoal(); }); await p.fill('#bJudul', 'Ulangan bertoken'); await p.selectOption('#bSaat', 'nanti'); await p.selectOption('#bAcak', ''); await p.selectOption('#bPakai', 'auto');
+    const token = await p.inputValue('#bToken'); assert(/^[A-Z2-9]{6}$/.test(token), token); assert(!await p.isVisible('#bTutup')); await simpan('belum aktif');
+    let t = await baris(); assert.deepStrictEqual([t.aktif, t.token, t.acak, t.buka], [false, token, false, null]);
+    const s = await rpc('login', { p_peran: 'siswa', p_user: SISWA[1], p_sandi: SISWA[2] }), data = () => rpc('data_siswa', { p_token: s.token }), mulai = kode => rpc('mulai_kuis', Object.assign({ p_token: s.token, p_tugas: t.id }, kode ? { p_kode: kode } : {}));
+    assert(!JSON.stringify(await data()).includes('Ulangan bertoken'), 'soal yang belum aktif terlihat siswa'); await assert.rejects(mulai(token), /belum diaktifkan/);
+    // diaktifkan pada hari dan jam tertentu
+    const kartu = '#daftarTugas .item:has-text("Ulangan bertoken") '; await p.fill('#tCari', 'bertoken'); await p.click(kartu + 'button:text-is("Aktifkan")');
+    await p.selectOption('#kSaat', 'jadwal'); await p.fill('#kDurasi', '30'); await p.fill('#kBuka', lokal(36e5)); await p.dispatchEvent('#kBuka', 'change'); assert.strictEqual(await p.inputValue('#kTutup'), lokal(36e5 + 30 * 6e4));
+    await p.fill('#kTutup', lokal(18e5)); await p.dispatchEvent('#kTutup', 'change'); assert(/harus sesudah/.test(await teks(p, '#kRingkas'))); await p.click('#mOk'); await tunggu(p, 400); assert(await p.isVisible('#kTutup'), 'waktu terbalik diterima');
+    await p.fill('#kTutup', lokal(72e5)); await p.dispatchEvent('#kTutup', 'change'); await simpan('Soal diaktifkan'); t = await baris(); assert(t.aktif && t.buka > new Date() && t.tenggat > t.buka && t.durasi === 30);
+    let d = await data(); assert(!JSON.stringify(d).includes(token), 'token terkirim ke siswa'); assert(d.Tugas.some(x => x.id === t.id && x.pakaiToken === 'true') && !d.Soal.some(x => x.idTugas === t.id)); await assert.rejects(mulai(token), /baru dibuka/);
+    const w = await buka(...SISWA, jam), sp = w.p, k = `#tg_${t.id} `; await sp.evaluate(id => act.bukaTugas(id), t.id); await sp.waitForSelector(k); assert(await sp.isDisabled(k + 'button[data-buka]')); assert(/Dibuka .* Ditutup/.test(await teks(sp, k)));
+    // tombolnya hidup sendiri saat waktunya tiba; tokennya harus benar
+    await q("update tugas set buka = now() - interval '1 minute' where id = $1", [t.id]); await sp.evaluate(() => { document.querySelector('[data-buka]').dataset.buka = Date.now() - 1; }); await tunggu(sp, 1300);
+    await sp.click(k + 'button:has-text("Mulai kuis")'); await sp.fill('#tkSiswa', 'SALAH1'); await sp.click('#mOk'); await sp.waitForSelector('text=Tokennya belum benar'); assert.strictEqual((await q('select 1 from kuis_mulai where id_tugas = $1', [t.id])).length, 0);
+    await sp.fill('#tkSiswa', token.toLowerCase()); await sp.click('#mOk'); await sp.waitForSelector('#kuisIsi >> text=Nomor 1');
+    assert.deepStrictEqual(await sp.evaluate(() => S.kuis.urut.map(x => x.pertanyaan)), [1, 2, 3, 4, 5, 6].map(n => 'Nomor ' + n), 'soal tetap diacak');
+    await assert.rejects(q("select _atur_soal(t, '{\"aktif\": false}') from tugas t where id = $1", [t.id]), /tidak bisa dinonaktifkan/);
+    // lewat waktunya: siswa lain tidak bisa mulai
+    await q("update tugas set tenggat = now() - interval '3 minutes', buka = now() - interval '1 hour' where id = $1", [t.id]);
+    const s2 = await rpc('login', { p_peran: 'siswa', p_user: '3000000102', p_sandi: 'siswa123' }); await assert.rejects(rpc('mulai_kuis', { p_token: s2.token, p_tugas: t.id, p_kode: token }), /sudah ditutup/);
+    // latihan: token, lama mengerjakan, dan waktu tutup
+    const l = (await q("insert into tugas (id_kelas, judul, tenggat, jenis, durasi, token, tutup) select id_kelas, 'Latihan bertoken', now(), 'latihan', 1, 'SEL123', now() + interval '1 hour' from tugas where id = $1 returning id", [t.id]))[0].id;
+    await q("insert into soal (id_tugas, nomor, pertanyaan, pilihan, kunci) select $1, n, 'Lat ' || n, '[\"A1\",\"B1\"]', 1 from generate_series(1, 3) n", [l]);
+    d = await data(); assert(!d.Soal.some(x => x.idTugas === l) && !JSON.stringify(d).includes('SEL123')); await assert.rejects(rpc('buka_latihan', { p_token: s.token, p_tugas: l, p_kode: 'X' }), /belum benar/); await w.tutup();
+    const z = await buka(...SISWA, jam); await ke(z.p, 'materi'); await z.p.click(`button[onclick*="mulaiLatihan('${l}')"]`); await z.p.fill('#tkSiswa', 'sel123'); await z.p.click('#mOk'); await z.p.waitForSelector('#latJam');
+    await z.p.evaluate(() => { S.lat.akhir = Date.now() - 1; }); await z.p.waitForSelector('text=Latihan selesai');
+    await q("update tugas set tutup = now() - interval '1 minute' where id = $1", [l]); await ke(z.p, 'beranda'); await ke(z.p, 'materi'); assert(/Sudah lewat waktunya/.test(await teks(z.p))); assert(!(await data()).Soal.some(x => x.idTugas === l));
+    // aplikasi versi lama yang belum mengirim pengaturan ini tidak mengubahnya
+    const gt = await rpc('login', { p_peran: 'guru', p_user: 'guru', p_sandi: 'guru1234' }); await rpc('ubah_tugas', { p_token: gt.token, p_tugas: l, p_data: { judul: 'Latihan bertoken', jenis: 'latihan', tenggat: jam } });
+    assert.strictEqual((await q('select token from tugas where id = $1', [l]))[0].token, 'SEL123');
+    assert.deepStrictEqual([...g.galat, ...z.galat, ...w.galat].filter(x => !/status of 400/.test(x)), []); await z.tutup(); await g.tutup();
+    await q('delete from tugas where id = any($1)', [[t.id, l]]);
+  },
+
   async 'konseling dan anekdot'() {
     const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
     await p.click('button.chip:has-text("Konseling")'); await p.waitForSelector('#ctIsi li button'); await p.click('#ctIsi li button >> nth=0');
