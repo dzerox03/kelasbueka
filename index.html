@@ -196,6 +196,9 @@ body.uj-aktif .badan{position:relative}
 #ujAwas .btn{background:#fff;color:#7f1d1d;min-height:54px;width:100%;margin-top:14px;font-size:17px}
 #ujAwas:not(.merah) .btn{color:#1e2a5a}
 .uj-awas-isi{max-width:440px}
+.atur-soal{display:flex;flex-direction:column;gap:12px;border-top:1px solid var(--line);padding-top:14px}.atur-soal h3{margin:6px 0 0;font-size:15px}.atur-ringkas{background:var(--pri-soft);color:var(--ink);border-radius:10px;padding:10px 12px;line-height:1.5}
+.token-isi{font-weight:800;letter-spacing:.12em;text-transform:uppercase}.token-isi::placeholder{font-weight:400;letter-spacing:0;text-transform:none}
+.token-kotak{display:flex;gap:12px;align-items:center;margin-top:12px;padding:10px 14px;border-radius:12px;background:var(--pri-soft);color:var(--ink)}.token-kotak b{display:block;font-size:26px;letter-spacing:.14em;line-height:1.2;overflow-wrap:anywhere}
 .uj-tanda{width:84px;height:84px;margin:0 auto 12px;border-radius:50%;display:grid;place-items:center;background:#b91c1c;color:#fff;font-size:52px;font-weight:900;line-height:1}
 #ujAwas .uj-tanda{background:#fff;color:#b91c1c}
 #bannerUjian{background:#b91c1c;color:#fff;padding:12px 24px;font-size:14px}
@@ -1697,7 +1700,7 @@ const KOLOM = {
   SkorGame:  ['id', 'idSiswa', 'game', 'terbaik', 'kali', 'terakhir'],
   SoalGame:  ['id', 'idKelas', 'soal'],
   Siswa:     ['id', 'nis', 'nama', 'idKelas', 'hash', 'salt', 'wajibGanti', 'avatar', 'foto', 'adaFoto'],
-  Tugas:     ['id', 'idKelas', 'judul', 'deskripsi', 'tenggat', 'dibuat', 'jenis', 'kategori', 'lampiranId', 'lampiranNama', 'lampiranUrl', 'tautan', 'durasi', 'pantau', 'batasKeluar', 'remedialDari', 'kelompok', 'rubrik'],
+  Tugas:     ['id', 'idKelas', 'judul', 'deskripsi', 'tenggat', 'dibuat', 'jenis', 'kategori', 'lampiranId', 'lampiranNama', 'lampiranUrl', 'tautan', 'durasi', 'pantau', 'batasKeluar', 'remedialDari', 'kelompok', 'rubrik', 'aktif', 'buka', 'tutup', 'acak', 'token', 'pakaiToken'], // aktif s.d. token: pengaturan kuis dan latihan, lihat aturSoal_
   Kumpul:    ['id', 'idTugas', 'idSiswa', 'fileId', 'namaFile', 'url', 'waktu', 'nilai', 'komentar', 'remedial', 'jawaban', 'skorEsai', 'oleh', 'rubrik'],
   Pertemuan: ['id', 'idKelas', 'tanggal', 'jamKe', 'materi', 'catatan'],
   Absen:     ['id', 'idKelas', 'tanggal', 'idSiswa', 'status', 'ket', 'bukti'], // hanya I/S/A; yang tidak tercatat = Hadir
@@ -1824,7 +1827,8 @@ function infoTugas_(t) {
     jenis: t.jenis || 'unggah', kategori: t.kategori || 'Tugas',
     lampiranNama: t.lampiranNama || '', lampiranUrl: t.lampiranUrl || '', tautan: t.tautan || '',
     durasi: +t.durasi || 0, pantau: t.pantau === 'true', batasKeluar: +t.batasKeluar || 0, ujian: ujian_(t), remedialDari: t.remedialDari || '',
-    kelompok: json_(t.kelompok, null), rubrik: json_(t.rubrik, null)
+    kelompok: json_(t.kelompok, null), rubrik: json_(t.rubrik, null),
+    aktif: aktif_(t), buka: t.buka || '', tutupPada: t.tutup || '', acak: String(t.acak) !== 'false', token: t.token || '', pakaiToken: !!t.token || t.pakaiToken === 'true'
   };
 }
 
@@ -2235,8 +2239,9 @@ function buatTugas(token, d) {
     judul: judul, deskripsi: str_(d.deskripsi), tenggat: new Date(d.tenggat).toISOString(), dibuat: new Date().toISOString(),
     jenis: jenisTugas_(d.jenis), kategori: KATEGORI.indexOf(d.kategori) >= 0 ? d.kategori : 'Tugas',
     lampiranId: lamp.id, lampiranNama: lamp.nama, lampiranUrl: lamp.url, tautan: tautan,
-    durasi: d.jenis === 'kuis' ? cekDurasi_(d.durasi) : 0, pantau: d.jenis === 'kuis' && !!d.pantau, batasKeluar: d.jenis === 'kuis' && d.pantau ? +d.batasKeluar || 0 : 0
+    durasi: d.jenis === 'kuis' || d.jenis === 'latihan' ? cekDurasi_(d.durasi) : 0, pantau: d.jenis === 'kuis' && !!d.pantau, batasKeluar: d.jenis === 'kuis' && d.pantau ? +d.batasKeluar || 0 : 0
   };
+  Object.assign(dasar, aturSoal_({ jenis: dasar.jenis, tenggat: dasar.tenggat }, d));
   return ST.lock(function () {
     ST.append('Tugas', ids.map(function (id) { return Object.assign({ id: ST.uid(), idKelas: id }, dasar); }));
     return ids.length;
@@ -2259,7 +2264,8 @@ function ubahTugas(token, idTugas, d) {
     }
     const patch = { judul: judul, deskripsi: str_(d.deskripsi), tenggat: new Date(d.tenggat).toISOString(), jenis: jenis,
       kategori: KATEGORI.indexOf(d.kategori) >= 0 ? d.kategori : (t.kategori || 'Tugas'), tautan: tautan,
-      durasi: jenis === 'kuis' ? cekDurasi_(d.durasi) : 0, pantau: jenis === 'kuis' && !!d.pantau, batasKeluar: jenis === 'kuis' && d.pantau ? +d.batasKeluar || 0 : 0 };
+      durasi: jenis === 'kuis' || jenis === 'latihan' ? cekDurasi_(d.durasi) : 0, pantau: jenis === 'kuis' && !!d.pantau, batasKeluar: jenis === 'kuis' && d.pantau ? +d.batasKeluar || 0 : 0 };
+    Object.assign(patch, aturSoal_(Object.assign({}, t, patch), d));
     if (t.remedialDari && jenis !== 'kuis') err_('Kuis remedial harus tetap berupa kuis online.');
     if (d.hapusLampiran) { patch.lampiranId = ''; patch.lampiranNama = ''; patch.lampiranUrl = ''; }
     if (d.lampiran && d.lampiran.base64) {
@@ -2273,9 +2279,35 @@ function ubahTugas(token, idTugas, d) {
   });
 }
 
+/** Pengaturan kuis dan latihan: aktif, buka, tutup (hanya latihan), acak, token. Sama dengan _atur_soal di database. */
+function aturSoal_(t, d) {
+  if (t.jenis !== 'kuis' && t.jenis !== 'latihan') return { aktif: 'true', buka: '', tutup: '', acak: 'true', token: '' };
+  const ambil = function (k, lama) { return d[k] === undefined ? lama : d[k]; };
+  const x = { aktif: String(ambil('aktif', aktif_(t))), acak: String(ambil('acak', String(t.acak) !== 'false')), token: str_(ambil('token', t.token)).toUpperCase(),
+    buka: ambil('buka', t.buka) || '', tutup: t.jenis === 'latihan' ? ambil('tutup', t.tutup) || '' : '' };
+  if (!/^([A-Z0-9]{4,12})?$/.test(x.token)) err_('Token harus 4 sampai 12 huruf atau angka, tanpa spasi.');
+  if (x.aktif === 'false') {
+    x.buka = x.tutup = '';
+    if (t.id && t.jenis === 'kuis' && ['Kumpul', 'Ujian'].some(function (n) { return ST.rowsMentah(n).some(function (k) { return k.idTugas === t.id; }); }))
+      err_('Sudah ada siswa yang mengerjakan atau sudah dinilai, jadi soal ini tidak bisa dinonaktifkan. Pakai Akhiri di halaman Pantau.');
+  } else {
+    const akhir = t.jenis === 'kuis' ? t.tenggat : x.tutup;
+    if (x.buka && akhir && new Date(x.buka) >= new Date(akhir)) err_('Waktu ditutup harus sesudah waktu dibuka.');
+  }
+  return x;
+}
+/** Boleh mulai sekarang? Sama dengan _cek_mulai di database; batas akhir kuis diperiksa terpisah karena ada izin susulan. */
+function cekMulai_(t, kode) {
+  if (!aktif_(t)) err_('Soal ini belum diaktifkan gurumu.');
+  if (belumBuka_(t)) err_('Soal baru dibuka ' + tgl(t.buka) + '.');
+  if (t.jenis === 'latihan' && t.tutup && new Date() > new Date(t.tutup)) err_('Waktu latihan ini sudah lewat.');
+  if (t.token && str_(kode).toUpperCase() !== t.token) err_('Tokennya belum benar. Minta token ke gurumu.');
+}
 function jenisTugas_(j) { return j === 'kelas' || j === 'kuis' || j === 'latihan' ? j : 'unggah'; }
 /** Kuis remedial tidak dihitung sendiri: nilainya masuk ke kolom remedial tugas asal. */
-function dinilai_(t) { return t.jenis !== 'latihan' && !t.remedialDari; }
+function dinilai_(t) { return t.jenis !== 'latihan' && !t.remedialDari && aktif_(t); }
+/** Kuis atau latihan yang disimpan dulu (belum diaktifkan guru) tidak terlihat siswa dan tidak dihitung di mana pun. */
+function aktif_(t) { return String(t.aktif) !== 'false'; }
 
 function salinTugas(token, idTugas, idKelasList) {
   const u = auth_(token, 'guru');
@@ -2869,10 +2901,13 @@ function siswaData(token) {
   grup.forEach(function (x) { peta[x.id] = { setelan: setelan_(x), mapel: grup.length > 1 ? x.mapel || '' : '' }; });
   if (idKini.length > 1) grup_(u.idKelas).forEach(function (x) { mapelKini[x.id] = x.mapel || ''; });
   const kumpul = ST.rows('Kumpul').filter(function (x) { return x.idSiswa === u.id; });
-  const latihan = ST.rowsMentah('Tugas').filter(function (t) { return idKini.indexOf(t.idKelas) >= 0 && t.jenis === 'latihan'; })
+  const latihan = ST.rowsMentah('Tugas').filter(function (t) { return idKini.indexOf(t.idKelas) >= 0 && t.jenis === 'latihan' && aktif_(t); })
     .sort(function (a, b) { return String(b.dibuat || b.tenggat).localeCompare(String(a.dibuat || a.tenggat)); })
-    .map(function (t) { return Object.assign(infoTugas_(t), { mapel: mapelKini[t.idKelas] || '', soal: soalTugas_(t.id, true) }); })
-    .filter(function (t) { return t.soal.length; });
+    .map(function (t) {
+      const soal = soalTugas_(t.id, true), kunci = DEMO && (belumBuka_(t) || (t.tutup && new Date() > new Date(t.tutup)) || (t.token && !mulaiSaya_(t.id, u.id)));
+      return Object.assign(infoTugas_(t), { mapel: mapelKini[t.idKelas] || '', soal: kunci ? [] : soal, jumlahSoal: soal.length || +t.jumlahSoal || 0, token: '' });
+    })
+    .filter(function (t) { return t.jumlahSoal; });
   const tugasNilai = ST.rows('Tugas').filter(function (t) { return peta[t.idKelas] && dinilai_(t); });
   const dinilai = DEMO ? ST.rowsMentah('Kumpul').filter(function (x) { return x.nilai !== ''; }).map(function (x) { return x.idTugas; }) : SNAP.data.Dinilai;
   // tanpa daftar dari database, rata-rata belum bisa sama dengan milik guru, jadi tidak ditampilkan
@@ -2880,7 +2915,7 @@ function siswaData(token) {
     peta[x.id].hasil = me && dinilai ? hitungNilai_(x, tugasNilai.filter(function (t) { return t.idKelas === x.id; }), kumpul, [me], dinilai)[0] : null;
   });
   const mulai = ST.rows('Ujian').filter(function (x) { return x.idSiswa === u.id; });
-  const remedial = ST.rows('Tugas').filter(function (t) { return peta[t.idKelas] && t.remedialDari && (!DEMO || pesertaRemedial_(u.id, t)); });
+  const remedial = ST.rows('Tugas').filter(function (t) { return peta[t.idKelas] && t.remedialDari && aktif_(t) && (!DEMO || pesertaRemedial_(u.id, t)); });
   const tugas = tugasNilai.concat(remedial)
     .sort(function (a, b) { return b.tenggat.localeCompare(a.tenggat); })
     .map(function (t) {
@@ -2896,7 +2931,7 @@ function siswaData(token) {
         status: status_(t, x), waktu: x && x.namaFile ? x.waktu : '', namaFile: x ? x.namaFile : '',
         nilai: x ? x.nilai : '', komentar: x ? x.komentar : '', remedial: x ? (x.remedial || '') : '',
         jawaban: x ? json_(x.jawaban, null) : null, skorEsai: x ? json_(x.skorEsai, {}) : {},
-        soal: ujian_(t) && !uj && !(x && x.jawaban) ? [] : soal
+        soal: (ujian_(t) || belumBuka_(t)) && !uj && !(x && x.jawaban) ? [] : soal, token: ''
       }, DEMO ? { kelompok: kelompokSaya_(t, u.id) } : {});
     });
   // ids: id kelas (mapel) yang dihitung
@@ -3048,7 +3083,13 @@ const adaMapelLain_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 3); // databa
 const adaKunci_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 5); // catatan menyalin/screenshot dan guru bisa mengunci soal siswa
 const adaAkhiri_ = () => DEMO || !!(SNAP && SNAP.data.Akhiri); // guru bisa mengakhiri kuis siswa
 const adaEsai_ = () => DEMO || !!(SNAP && +SNAP.data.Versi >= 4); // halaman Buat soal, soal esai, dan ujian terkunci
-function ujian_(t) { return t.jenis === 'kuis' && (+t.durasi > 0 || t.pantau === 'true' || t.pantau === true); }
+/** Database sudah mengenal waktu buka, simpan dulu, token, dan pilihan urutan soal. */
+const adaAtur_ = () => DEMO || !!(SNAP && SNAP.data.Atur);
+/** Jam server menurut data terakhir, supaya jam HP siswa yang salah tidak menggeser waktu buka. */
+const kiniServer_ = () => Date.now() + (S.selisihJam || 0);
+function belumBuka_(t) { return !!t.buka && +new Date(t.buka) > kiniServer_(); }
+/** Kuis yang harus dimulai dari tombol Mulai. Sama dengan _ujian di database. */
+function ujian_(t) { return t.jenis === 'kuis' && (+t.durasi > 0 || t.pantau === 'true' || t.pantau === true || !!t.token || t.pakaiToken === 'true'); }
 function cekDurasi_(v) {
   v = str_(v);
   if (!v) return 0;
@@ -3189,7 +3230,7 @@ function ambilGambar(token, ids) { const r = {}; ids.forEach(function (id) { if 
 /* --- remedial online --- */
 function daftarKuisRemedial_(idTugas) {
   return ST.rowsMentah('Tugas').filter(function (t) { return t.remedialDari === idTugas; }).map(function (t) {
-    return { id: t.id, judul: t.judul, tenggat: t.tenggat, jumlahSoal: ST.rowsMentah('Soal').filter(function (q) { return q.idTugas === t.id; }).length };
+    return { id: t.id, judul: t.judul, tenggat: t.tenggat, aktif: aktif_(t), jumlahSoal: ST.rowsMentah('Soal').filter(function (q) { return q.idTugas === t.id; }).length };
   });
 }
 /** Siswa yang nilai tugas asalnya di bawah KKM, atau tidak mengerjakannya sampai batas waktu. Sama dengan _ikut_remedial di database. */
@@ -3219,8 +3260,8 @@ function buatRemedial(token, idTugas, d) {
   if (!d.tenggat || isNaN(new Date(d.tenggat))) err_('Tanggal/tenggat belum diisi.');
   if (semesterDari_(d.tenggat) !== semesterDari_(o.tenggat)) err_('Tenggat remedial harus di semester yang sama dengan tugas asalnya.');
   const id = ST.uid();
-  ST.append('Tugas', [{ id: id, idKelas: o.idKelas, judul: str_(d.judul), deskripsi: 'Kerjakan untuk memperbaiki nilai ' + o.judul + '.', tenggat: new Date(d.tenggat).toISOString(), dibuat: new Date().toISOString(),
-    jenis: 'kuis', kategori: o.kategori, durasi: cekDurasi_(d.durasi), pantau: !!d.pantau, batasKeluar: d.pantau ? +d.batasKeluar || 0 : 0, remedialDari: o.id }]);
+  ST.append('Tugas', [Object.assign({ id: id, idKelas: o.idKelas, judul: str_(d.judul), deskripsi: 'Kerjakan untuk memperbaiki nilai ' + o.judul + '.', tenggat: new Date(d.tenggat).toISOString(), dibuat: new Date().toISOString(),
+    jenis: 'kuis', kategori: o.kategori, durasi: cekDurasi_(d.durasi), pantau: !!d.pantau, batasKeluar: d.pantau ? +d.batasKeluar || 0 : 0, remedialDari: o.id }, aturSoal_({ jenis: 'kuis', tenggat: d.tenggat }, d))]);
   if (d.salin) ST.append('Soal', ST.rowsMentah('Soal').filter(function (q) { return q.idTugas === o.id; }).map(function (q) { return Object.assign({}, q, { id: ST.uid(), idTugas: id }); }));
   return id;
 }
@@ -3247,11 +3288,19 @@ function kuisSiswa_(u, idTugas) {
   return t;
 }
 function mulaiSaya_(idTugas, idSiswa) { return ST.rowsMentah('Ujian').find(function (x) { return x.idTugas === idTugas && x.idSiswa === idSiswa; }); }
-function mulaiKuis(token, idTugas) {
+function bukaLatihan(token, idTugas, kode) {
+  const u = auth_(token, 'siswa'), t = ST.rowsMentah('Tugas').find(function (x) { return x.id === idTugas && x.jenis === 'latihan' && induk_(x.idKelas) === u.idKelas; });
+  if (!t) err_('Latihan tidak ditemukan.');
+  cekMulai_(t, kode);
+  if (!mulaiSaya_(idTugas, u.id)) ST.append('Ujian', [{ id: idTugas + '|' + u.id, idTugas: idTugas, idSiswa: u.id, mulai: new Date().toISOString(), keluar: 0, detik: 0 }]);
+  return true;
+}
+function mulaiKuis(token, idTugas, kode) {
   const u = auth_(token, 'siswa'), t = kuisSiswa_(u, idTugas);
   let m = mulaiSaya_(idTugas, u.id);
   if (!m) {
     if (new Date() > new Date(batasKuis_(t, u.id))) err_('Kuis sudah ditutup. Minta izin susulan ke gurumu.');
+    cekMulai_(t, kode);
     ST.append('Ujian', [{ id: idTugas + '|' + u.id, idTugas: idTugas, idSiswa: u.id, mulai: new Date().toISOString(), keluar: 0, detik: 0 }]);
     m = mulaiSaya_(idTugas, u.id);
   }
@@ -3274,6 +3323,7 @@ function kirimKuis(token, idTugas, jawaban) {
     if (x.terkunci && Date.now() < new Date(x.akhir)) err_('Soalmu terkunci. Datangi gurumu untuk membukanya.');
     return Object.assign(simpanKuis_(t, u.id, x.habis || x.terkunci ? json_(m.jawaban, {}) : jawaban, new Date(Math.min(Date.now(), new Date(x.akhir))).toISOString()), x.habis ? { telat: true } : {});
   }
+  cekMulai_(t);
   if (new Date() > new Date(batasKuis_(t, u.id))) err_('Kuis sudah ditutup. Minta izin susulan ke gurumu.');
   return simpanKuis_(t, u.id, jawaban, new Date().toISOString());
 }
@@ -4471,7 +4521,11 @@ function siapkanData_(data) {
 }
 /** { data, tanda }; tanpa data berarti belum berubah sejak tanda yang lama. */
 async function ambilData_(u, kunci, tanda) {
-  if (u.role !== 'guru') return { data: await rpc('data_siswa', { p_token: u.token }) };
+  if (u.role !== 'guru') {
+    const data = await rpc('data_siswa', { p_token: u.token });
+    S.selisihJam = data.Jam ? new Date(data.Jam) - Date.now() : 0;
+    return { data: data };
+  }
   if (!S.tanpaSemester) {
     try { return await rpc('data_guru_semester', { p_token: u.token, p_semester: kunci === 'semua' ? '' : kunci, p_tanda: tanda || '' }); }
     catch (e) { if (!tanpaFungsi_(e)) throw e; S.tanpaSemester = true; }
@@ -4648,7 +4702,8 @@ const API = {
   },
   // kuis
   async simpanSoal(t, id, daftar) { const n = await rpc('simpan_soal', { p_token: t, p_tugas: id, p_soal: daftar }); basi(); return n; },
-  async mulaiKuis(t, id) { const r = await rpc('mulai_kuis', { p_token: t, p_tugas: id }); basi(); return r; },
+  async mulaiKuis(t, id, kode) { const r = await rpc('mulai_kuis', Object.assign({ p_token: t, p_tugas: id }, kode ? { p_kode: kode } : {})); basi(); return r; },
+  async bukaLatihan(t, id, kode) { const r = await rpc('buka_latihan', { p_token: t, p_tugas: id, p_kode: kode || '' }); basi(); return r; },
   catatKuis: (t, id, jwb, keluar, detik) => rpc('catat_kuis', { p_token: t, p_tugas: id, p_jawaban: jwb, p_keluar: keluar, p_detik: detik }),
   async kirimKuis(t, id, jwb) { const r = await rpc('kirim_kuis', { p_token: t, p_tugas: id, p_jawaban: jwb }); basi(); return r; },
   // pengumuman
@@ -6346,23 +6401,102 @@ async function gJadwal(){
 }
 
 /* ================= GURU: Tugas ================= */
-const isianUjian_ = (a, t) => !adaBaru_() ? '' : `<label style="margin-top:0">Batas waktu pengerjaan dalam menit (opsional)<input id="${a}Durasi" type="number" min="1" max="600" inputmode="numeric" value="${t.durasi || ''}" placeholder="Tanpa batas"></label>
-  <label style="margin-top:12px">Bila siswa membuka tab atau aplikasi lain<select id="${a}Pantau">${[['', 'Biarkan saja'], ['0', 'Peringatkan siswa dan guru']].concat(adaEsai_() ? [1, 2, 3, 5].map(n => [String(n), n === 1 ? 'Langsung kunci soalnya' : `Peringatkan, lalu kunci setelah ${n} kali keluar`]) : [])
+/* Pengaturan kuis dan latihan di semua formulir. a = awalan id: t (tugas baru), e (edit), b (bagikan), r (remedial), k (aktifkan).
+   Yang bertanda data-u hanya tampil untuk jenis itu. Tenggat kuis diisi di sini (aTutup) bila database sudah mendukungnya. */
+const isianUjian_ = (a, t, jenis) => {
+  jenis = jenis || 'kuis';
+  if (!adaBaru_()) return '';
+  const atur = adaAtur_(), kini = Date.now(), pilih = (daftar, v) => daftar.map(o => `<option value="${o[0]}" ${o[0] === v ? 'selected' : ''}>${o[1]}</option>`).join('');
+  const tutup = jenis === 'latihan' ? t.tutupPada : t.tenggat && (t.aktif !== false || new Date(t.tenggat) > kini) ? t.tenggat : tenggatAwal_();
+  const saat = t.aktif === false ? 'nanti' : t.buka ? 'jadwal' : 'sekarang', lama = 'Lama mengerjakan dalam menit (opsional)';
+  return `<div class="atur-soal" id="${a}Atur" data-jenis="${jenis}">
+    ${atur ? `<h3>Waktu pengerjaan</h3>
+    <label>Kapan siswa bisa mengerjakan?<select id="${a}Saat" onchange="ubahAtur_('${a}')">${pilih([['sekarang', 'Sekarang juga'], ['jadwal', 'Pada hari dan jam tertentu']].concat(a === 'k' ? [] : [['nanti', 'Simpan dulu, saya aktifkan nanti']]), a === 'k' && saat === 'nanti' ? 'sekarang' : saat)}</select></label>
+    <div class="dua-kol" id="${a}Waktu"><label id="${a}BoxBuka">Dibuka hari dan jam<input id="${a}Buka" type="datetime-local" value="${t.buka ? localDT(new Date(t.buka)) : ''}" onchange="ubahAtur_('${a}', 'buka')"></label>
+      <label><span data-u="kuis">Ditutup hari dan jam</span><span data-u="latihan">Ditutup hari dan jam (opsional)</span><input id="${a}Tutup" type="datetime-local" value="${tutup ? localDT(new Date(tutup)) : ''}" ${t.id && t.aktif !== false ? 'data-sentuh="1"' : ''} onchange="this.dataset.sentuh = 1; ubahAtur_('${a}')"></label></div>` : ''}
+    <label ${atur ? '' : 'data-u="kuis"'}>${lama}<input id="${a}Durasi" type="number" min="1" max="600" inputmode="numeric" value="${t.durasi || ''}" placeholder="Tanpa batas" oninput="ubahAtur_('${a}')"></label>
+    ${atur ? `<div class="small atur-ringkas" id="${a}Ringkas" role="status"></div>
+    <h3>Soal dan token</h3>
+    <label>Urutan soal<select id="${a}Acak">${pilih([['1', 'Diacak, tiap siswa berbeda'], ['', 'Tidak diacak, sama untuk semua siswa']], t.acak === false ? '' : '1')}</select></label>
+    <label>Token untuk mulai<select id="${a}Pakai" onchange="ubahAtur_('${a}')">${pilih([['', 'Tanpa token'], ['auto', 'Pakai token, dibuatkan otomatis'], ['sendiri', 'Pakai token, saya tulis sendiri']], t.token ? 'sendiri' : '')}</select></label>
+    <div id="${a}BoxToken"><div class="row" style="margin:0;flex-wrap:nowrap"><input id="${a}Token" class="grow token-isi" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Token" placeholder="4 sampai 12 huruf atau angka" value="${esc(t.token || '')}">
+      <button type="button" class="btn sec sm" id="${a}Ganti" onclick="tokenBaru_('${a}')">Ganti</button></div>
+      <div class="small muted" style="margin-top:6px">Bagikan token ke siswa saat soal akan dimulai. Tanpa token yang benar, soal tidak terbuka.</div></div>` : ''}
+    <div data-u="kuis">${atur ? '<h3 style="margin-bottom:12px">Pengawasan</h3>' : ''}<label>Bila siswa membuka tab atau aplikasi lain<select id="${a}Pantau">${[['', 'Biarkan saja'], ['0', 'Peringatkan siswa dan guru']].concat(adaEsai_() ? [1, 2, 3, 5].map(n => [String(n), n === 1 ? 'Langsung kunci soalnya' : `Peringatkan, lalu kunci setelah ${n} kali keluar`]) : [])
     .map(o => `<option value="${o[0]}" ${(t.pantau ? String(t.batasKeluar || 0) : '') === o[0] ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>
-  <div class="small muted">Dengan batas waktu atau peringatan, soal baru terbuka setelah siswa menekan Mulai. Siswa yang terkunci hanya bisa lanjut setelah Anda menekan <b>Buka kunci</b>. Menyalin atau mengambil screenshot memunculkan peringatan di layar siswa.</div>`;
+      <div class="small muted" style="margin-top:6px">Siswa yang terkunci hanya bisa lanjut setelah Anda menekan <b>Buka kunci</b>. Menyalin atau mengambil screenshot memunculkan peringatan di layar siswa.</div></div></div>`;
+};
+/** Token otomatis tanpa huruf dan angka yang mirip (0 dan O, 1 dan I). */
+function tokenAcak_(){ const h = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return Array.from(crypto.getRandomValues(new Uint8Array(6)), x => h[x % h.length]).join(''); }
+function tokenBaru_(a){ const i = $('#' + a + 'Token'); i.value = i.defaultValue = tokenAcak_(); }
+/** Formulir yang bisa berganti cara pengerjaan. */
+function jenisAtur_(a, jenis){
+  const el = $('#' + a + 'Atur'); if (!el) return;
+  const ada = jenis === 'kuis' || (jenis === 'latihan' && adaAtur_()), i = $('#' + a + 'Tutup');
+  if (i && ada && el.dataset.jenis !== jenis) { i.value = jenis === 'kuis' ? localDT(tenggatAwal_()) : ''; delete i.dataset.sentuh; }
+  el.dataset.jenis = jenis; el.hidden = !ada; ubahAtur_(a);
+}
+/** Menampilkan isian yang diperlukan saja, dan ringkasan waktunya. */
+function ubahAtur_(a, dari){
+  const el = $('#' + a + 'Atur'); if (!el) return;
+  const jenis = el.dataset.jenis, i = x => $('#' + a + x);
+  el.querySelectorAll('[data-u]').forEach(x => { x.hidden = x.dataset.u !== jenis; });
+  if (!i('Saat')) return;
+  const saat = i('Saat').value, durasi = +i('Durasi').value || 0, pakai = i('Pakai').value, buka = saat === 'jadwal' && i('Buka').value ? new Date(i('Buka').value) : null;
+  if (dari === 'buka' && buka && !i('Tutup').dataset.sentuh && jenis === 'kuis') i('Tutup').value = localDT(new Date(+buka + (durasi || 90) * 6e4)); // biasanya selesai di hari yang sama
+  const tutup = i('Tutup').value ? new Date(i('Tutup').value) : null;
+  i('Waktu').hidden = saat === 'nanti'; i('BoxBuka').hidden = saat !== 'jadwal';
+  i('BoxToken').hidden = !pakai; i('Ganti').hidden = pakai !== 'auto'; i('Token').readOnly = pakai === 'auto';
+  if (pakai === 'auto' && !/^[A-Z0-9]{6}$/.test(i('Token').value)) tokenBaru_(a);
+  const awal = buka || new Date(), menit = tutup ? Math.round((tutup - awal) / 6e4) : 0, merah = x => `<b style="color:var(--bad)">${x}</b>`;
+  i('Ringkas').innerHTML = saat === 'nanti' ? 'Siswa belum bisa melihat soal ini. Tekan <b>Aktifkan</b> di menu Tugas kapan saja.'
+    : saat === 'jadwal' && !buka ? 'Isi hari dan jam soal dibuka.'
+    : tutup && menit <= 0 ? merah(buka ? 'Waktu ditutup harus sesudah waktu dibuka.' : 'Waktu ditutup sudah lewat.')
+    : `Siswa bisa mengerjakan ${buka ? 'mulai <b>' + tgl(buka) + '</b>' : 'mulai sekarang'}${tutup ? ' sampai <b>' + tgl(tutup) + '</b>' + (buka ? ' (' + rentang_(menit) + ')' : '') : ''}.${durasi ? ` Waktunya <b>${durasi} menit</b> sejak siswa menekan Mulai.` : ''}${tutup && durasi > menit ? ' ' + merah(`Soal hanya terbuka ${rentang_(menit)}, jadi waktu siswa lebih pendek.`) : ''}`;
+  if (a === 'b') $('#mOk').textContent = saat === 'nanti' ? 'Simpan' : 'Bagikan';
+}
+const rentang_ = m => m >= 1440 ? Math.floor(m / 1440) + ' hari' + (m % 1440 >= 60 ? ' ' + Math.floor(m % 1440 / 60) + ' jam' : '') : lamaWaktu(m);
+/** Tenggat yang disimpan, dalam bentuk isian datetime-local. lama = tenggat sebelumnya; latihan tidak punya tenggat. */
+function bacaTenggat_(a, jenis, lama){
+  if (jenis === 'latihan') return lama ? localDT(new Date(lama)) : localDT(new Date());
+  if (jenis === 'kuis' && $('#' + a + 'Tutup')) return $('#' + a + 'Tutup').value || ($('#' + a + 'Saat').value === 'nanti' ? localDT(tenggatAwal_()) : '');
+  return $('#' + a + 'Tenggat').value;
+}
 /** Bawaan kuis baru: soal langsung terkunci begitu siswa keluar. Guru bisa mengubahnya. */
 const KETAT = { pantau: true, batasKeluar: 1 };
-const bacaUjian_ = a => { const p = $('#' + a + 'Pantau'); return p ? { durasi: $('#' + a + 'Durasi').value.trim(), pantau: p.value !== '', batasKeluar: +p.value || 0 } : {}; };
-const lencanaUjian_ = t => (t.durasi ? `<span class="badge warn">Waktu ${t.durasi} menit</span>` : '') + (t.pantau ? `<span class="badge warn">${t.batasKeluar ? t.batasKeluar === 1 ? 'Langsung terkunci bila keluar' : 'Terkunci setelah ' + t.batasKeluar + '× keluar' : 'Dipantau'}</span>` : '');
+function bacaUjian_(a){
+  const el = $('#' + a + 'Atur'), i = x => $('#' + a + x), jenis = el && el.dataset.jenis; if (jenis !== 'kuis' && jenis !== 'latihan') return {};
+  const p = i('Pantau').value, x = { durasi: i('Durasi').value.trim() }, iso = v => v ? new Date(v).toISOString() : '';
+  if (jenis === 'kuis') Object.assign(x, { pantau: p !== '', batasKeluar: +p || 0 });
+  if (!i('Saat')) return x;
+  const saat = i('Saat').value;
+  if (saat === 'jadwal' && !i('Buka').value) throw new Error('Isi hari dan jam soal dibuka.');
+  if (i('Pakai').value && !i('Token').value.trim()) throw new Error('Tulis tokennya, atau pilih tanpa token.');
+  return Object.assign(x, { aktif: saat !== 'nanti', buka: saat === 'jadwal' ? iso(i('Buka').value) : '', tutup: jenis === 'latihan' && saat !== 'nanti' ? iso(i('Tutup').value) : '',
+    acak: !!i('Acak').value, token: i('Pakai').value ? i('Token').value.trim() : '' });
+}
+/** Isi tugas yang tersimpan, untuk mengirim ulang semuanya saat hanya satu pengaturan yang berubah. */
+const isiTugas_ = t => ({ judul: t.judul, jenis: t.jenis, kategori: t.kategori, deskripsi: t.deskripsi, tautan: t.tautan, tenggat: t.tenggat, durasi: t.durasi ? String(t.durasi) : '', pantau: t.pantau, batasKeluar: t.batasKeluar,
+  aktif: t.aktif, buka: t.buka, tutup: t.tutupPada, acak: t.acak, token: t.token });
+/** "Dibuka … · Ditutup …" untuk kuis dan latihan terjadwal. */
+const jadwalSoal_ = (t, tutup) => (t.buka ? 'Dibuka ' + tgl(t.buka) + ' · ' : '') + (tutup ? (t.buka ? 'Ditutup ' : 'Tenggat ') + tgl(tutup) : 'Tanpa batas waktu');
+/** Tanda pengaturan soal di kartu guru. */
+const lencanaAtur_ = t => (!t.aktif ? '<span class="badge mute">Belum aktif</span>' : belumBuka_(t) ? '<span class="badge info">Belum dibuka</span>' : '')
+  + (t.token ? `<span class="badge pri">Token ${esc(t.token)}</span>` : '') + (t.acak ? '' : '<span class="badge mute">Soal tidak diacak</span>');
+/** Tombol Aktifkan atau Nonaktifkan. Kuis yang sudah dikerjakan tidak bisa dinonaktifkan. */
+const tombolAktif_ = t => !adaAtur_() ? '' : !t.aktif ? (t.jumlahSoal ? `<button class="btn sm" onclick="act.aktifkan('${t.id}')">Aktifkan</button>` : '')
+  : t.jenis === 'latihan' || (!t.jumlahKumpul && !t.jumlahNilai && new Date(t.tenggat) > new Date()) ? `<button class="btn sec sm" onclick="act.nonaktifkan('${t.id}')">Nonaktifkan</button>` : '';
+const lencanaUjian_ = t => lencanaAtur_(t) + (t.durasi ? `<span class="badge warn">Waktu ${t.durasi} menit</span>` : '') + (t.pantau ? `<span class="badge warn">${t.batasKeluar ? t.batasKeluar === 1 ? 'Langsung terkunci bila keluar' : 'Terkunci setelah ' + t.batasKeluar + '× keluar' : 'Dipantau'}</span>` : '');
 /** Tenggat bawaan: seminggu lagi, tetapi tidak lewat ke semester berikutnya karena tugas dikelompokkan menurut tenggatnya. */
 function tenggatAwal_(){
   const x = new Date(Date.now() + 7 * 864e5), akhir = akhirSemester_(SEMESTER_AKTIF || semesterKini_());
   x.setHours(23, 59, 0, 0);
   return x > akhir && akhir > Date.now() ? akhir : x;
 }
-/** aktif = masih berjalan atau soalnya belum dibuat, nilai = lewat tenggat dan masih ada yang perlu dinilai, selesai = sisanya */
+/** aktif = masih berjalan atau soalnya belum dibuat, simpan = kuis atau latihan yang belum diaktifkan, nilai = lewat tenggat dan masih ada yang perlu dinilai, selesai = sisanya */
 function statusTugas_(t){
   if (t.perluDinilai || t.mintaUlang) return 'nilai';
+  if (!t.aktif) return 'simpan';
   if (t.jenis === 'latihan') return t.jumlahSoal ? 'selesai' : 'aktif';
   return new Date(t.tenggat) > new Date() || (t.jenis === 'kuis' && !t.jumlahSoal) || (t.jenis === 'kelas' && !t.jumlahNilai) ? 'aktif' : 'selesai';
 }
@@ -6373,25 +6507,26 @@ function isiDaftarTugas_(){
   const semua = S.tugasTampil, kata = $('#tCari') ? (S.tugasCari || '').trim().toLowerCase().split(/\s+/).filter(Boolean) : [], nama = id => (S.g.kelas.find(k => k.id === id) || {}).nama || '';
   const cocok = semua.filter(t => { const x = (t.judul + ' ' + nama(t.idKelas) + ' ' + katLabel(t.kategori)).toLowerCase(); return kata.every(k => x.includes(k)); });
   const jml = st => cocok.filter(t => !st || statusTugas_(t) === st).length, pil = $('#tStatus') ? S.tugasStatus || '' : '';
-  if ($('#tStatus')) $('#tStatus').innerHTML = [['', 'Semua'], ['nilai', 'Perlu dinilai'], ['aktif', 'Berjalan'], ['selesai', 'Selesai']].map(x =>
+  if ($('#tStatus')) $('#tStatus').innerHTML = [['', 'Semua'], ['nilai', 'Perlu dinilai'], ['simpan', 'Belum aktif'], ['aktif', 'Berjalan'], ['selesai', 'Selesai']].map(x =>
     `<button class="chip ${pil === x[0] ? 'on' : ''}" aria-pressed="${pil === x[0]}" onclick="S.tugasStatus='${x[0]}';S.tugasBatas=0;isiDaftarTugas_()">${x[1]}<small>${jml(x[0])}</small></button>`).join('');
-  const urut = { nilai: 0, aktif: 1, selesai: 2 }, list = cocok.filter(t => !pil || statusTugas_(t) === pil).map((t, i) => [t, i]).sort((a, b) => urut[statusTugas_(a[0])] - urut[statusTugas_(b[0])] || a[1] - b[1]).map(x => x[0]);
+  const urut = { nilai: 0, simpan: 1, aktif: 2, selesai: 3 }, list = cocok.filter(t => !pil || statusTugas_(t) === pil).map((t, i) => [t, i]).sort((a, b) => urut[statusTugas_(a[0])] - urut[statusTugas_(b[0])] || a[1] - b[1]).map(x => x[0]);
   const batas = S.tugasBatas || TUGAS_SEKALI;
   el.innerHTML = list.slice(0, batas).map(t => statusTugas_(t) === 'selesai' && semua.length > 5 ? `<details class="card item tgs-ringkas"><summary><span class="grow"><b>${esc(t.judul)}</b>
       <span class="muted small">${esc(nama(t.idKelas))} · ${t.jenis === 'latihan' ? 'Latihan mandiri' : tgl(t.tenggat)}</span></span></summary>${kartuTugasGuru_(t)}</details>` : kartuTugasGuru_(t)).join('')
     || `<p class="muted">${semua.length ? 'Tidak ada tugas yang cocok.' : 'Belum ada tugas.'}</p>`;
   if (list.length > batas) el.insertAdjacentHTML('beforeend', `<button class="btn sec" style="width:100%;margin-top:4px" onclick="S.tugasBatas=${batas + TUGAS_SEKALI};isiDaftarTugas_()">Tampilkan ${Math.min(TUGAS_SEKALI, list.length - batas)} lagi (${batas} dari ${list.length})</button>`);
 }
+const BELUM_AKTIF = 'Siswa belum bisa melihat soal ini sampai Anda menekan Aktifkan.';
 function kartuTugasGuru_(t){
       const k = S.g.kelas.find(x => x.id === t.idKelas);
       const dk = t.jenis === 'kelas', kz = t.jenis === 'kuis';
       if (t.jenis === 'latihan') return `<div class="card item">
         <b>${esc(t.judul)}</b>
-          <div class="muted small">${esc(k ? k.nama : '-')} · dibuat ${tgl(t.dibuat || t.tenggat)}</div>
-          <div class="badges"><span class="badge" style="background:#cffafe;color:#0e7490">Latihan mandiri · ${t.jumlahSoal} soal</span><span class="badge mute">Tidak dinilai</span>${!t.jumlahSoal ? '<span class="badge bad">Soal belum dibuat</span>' : ''}</div>
+          <div class="muted small">${esc(k ? k.nama : '-')} · ${t.buka || t.tutupPada ? (t.buka ? 'Dibuka ' + tgl(t.buka) : '') + (t.buka && t.tutupPada ? ' · ' : '') + (t.tutupPada ? 'Ditutup ' + tgl(t.tutupPada) : '') : 'dibuat ' + tgl(t.dibuat || t.tenggat)}</div>
+          <div class="badges"><span class="badge" style="background:#cffafe;color:#0e7490">Latihan mandiri · ${t.jumlahSoal} soal</span><span class="badge mute">Tidak dinilai</span>${lencanaUjian_(t)}${t.tutupPada && new Date(t.tutupPada) < new Date() ? '<span class="badge mute">Sudah lewat waktunya</span>' : ''}${!t.jumlahSoal ? '<span class="badge bad">Soal belum dibuat</span>' : ''}</div>
         ${lampiranHTML(t)}
-        <div class="small muted" style="margin-top:8px">${t.jumlahSoal ? 'Sudah muncul di menu Materi siswa.' : 'Belum terlihat siswa sampai soal diisi.'}</div>
-        <div class="row"><button class="btn sm ${t.jumlahSoal ? 'sec' : ''}" onclick="pindah_(() => act.kelolaSoal('${t.id}'))">Kelola soal (${t.jumlahSoal})</button>
+        <div class="small muted" style="margin-top:8px">${!t.aktif ? BELUM_AKTIF : t.jumlahSoal ? 'Sudah muncul di menu Materi siswa.' : 'Belum terlihat siswa sampai soal diisi.'}</div>
+        <div class="row">${tombolAktif_(t)}<button class="btn sm ${t.jumlahSoal ? 'sec' : ''}" onclick="pindah_(() => act.kelolaSoal('${t.id}'))">Kelola soal (${t.jumlahSoal})</button>
           <button class="btn sec sm" onclick="act.editTugas('${t.id}')">Edit</button>
           ${S.g.kelas.length > 1 ? `<button class="btn sec sm" onclick="act.salinTugas('${t.id}')">Salin ke kelas lain</button>` : ''}
           <button class="btn danger sm" onclick="act.hapusTugas('${t.id}')">Hapus</button></div>
@@ -6400,17 +6535,17 @@ function kartuTugasGuru_(t){
       const pct = t.jumlahSiswa ? Math.min(100, Math.round(jml / t.jumlahSiswa * 100)) : 0;
       return `<div class="card item">
         <b>${esc(t.judul)}</b>
-          <div class="muted small">${esc(k ? k.nama : '-')} · ${dk ? 'Di kelas, ' + tgl(t.tenggat) : 'Tenggat ' + tgl(t.tenggat)}</div>
-          <div class="badges"><span class="badge info">${esc(katLabel(t.kategori))}</span>${dk ? '<span class="badge pri">Di kelas</span>' : kz ? `<span class="badge pri">Kuis online · ${t.jumlahSoal} soal</span>` : '<span class="badge ok">Unggah</span>'}${!dk && new Date(t.tenggat) < new Date() ? '<span class="badge mute">Lewat tenggat</span>' : ''}${lencanaUjian_(t)}${t.remedialDari ? '<span class="badge bad">Remedial</span>' : ''}${t.kelompok ? `<span class="badge mute">${t.kelompok.length} kelompok</span>` : ''}${t.rubrik ? '<span class="badge mute">Rubrik</span>' : ''}${kz && !t.jumlahSoal ? '<span class="badge bad">Soal belum dibuat</span>' : ''}${t.perluDinilai ? `<span class="badge warn">${t.perluDinilai} perlu dinilai</span>` : ''}${t.mintaUlang ? `<span class="badge bad">${t.mintaUlang} minta kirim ulang</span>` : ''}</div>
+          <div class="muted small">${esc(k ? k.nama : '-')} · ${dk ? 'Di kelas, ' + tgl(t.tenggat) : t.aktif ? jadwalSoal_(t, t.tenggat) : 'Disimpan, belum dijadwalkan'}</div>
+          <div class="badges"><span class="badge info">${esc(katLabel(t.kategori))}</span>${dk ? '<span class="badge pri">Di kelas</span>' : kz ? `<span class="badge pri">Kuis online · ${t.jumlahSoal} soal</span>` : '<span class="badge ok">Unggah</span>'}${!dk && t.aktif && new Date(t.tenggat) < new Date() ? '<span class="badge mute">Lewat tenggat</span>' : ''}${lencanaUjian_(t)}${t.remedialDari ? '<span class="badge bad">Remedial</span>' : ''}${t.kelompok ? `<span class="badge mute">${t.kelompok.length} kelompok</span>` : ''}${t.rubrik ? '<span class="badge mute">Rubrik</span>' : ''}${kz && !t.jumlahSoal ? '<span class="badge bad">Soal belum dibuat</span>' : ''}${t.perluDinilai ? `<span class="badge warn">${t.perluDinilai} perlu dinilai</span>` : ''}${t.mintaUlang ? `<span class="badge bad">${t.mintaUlang} minta kirim ulang</span>` : ''}</div>
         ${lampiranHTML(t)}
-        <div class="bar"><span style="width:${pct}%"></span></div>
-        <div class="small muted">${dk ? `${jml} dari ${t.jumlahSiswa} siswa sudah dinilai` : kz ? `${jml} dari ${t.jumlahSiswa} siswa sudah mengerjakan` : `${jml} dari ${t.jumlahSiswa} siswa mengumpulkan · ${t.jumlahNilai} dinilai`}</div>
-        <div class="row">${kz ? `<button class="btn sm ${t.jumlahSoal ? 'sec' : ''}" onclick="pindah_(() => act.kelolaSoal('${t.id}'))">Kelola soal (${t.jumlahSoal})</button>` : ''}
-          <button class="btn sm" onclick="pindah_(() => act.pantau('${t.id}'))">${dk ? 'Catat nilai' : 'Pantau &amp; nilai'}</button>
+        ${t.aktif ? `<div class="bar"><span style="width:${pct}%"></span></div>` : ''}
+        <div class="small muted" ${t.aktif ? '' : 'style="margin-top:8px"'}>${!t.aktif ? (t.jumlahSoal ? BELUM_AKTIF : 'Isi soalnya dulu, lalu tekan Aktifkan.') : dk ? `${jml} dari ${t.jumlahSiswa} siswa sudah dinilai` : kz ? `${jml} dari ${t.jumlahSiswa} siswa sudah mengerjakan` : `${jml} dari ${t.jumlahSiswa} siswa mengumpulkan · ${t.jumlahNilai} dinilai`}</div>
+        <div class="row">${kz && !t.aktif ? tombolAktif_(t) : ''}${kz ? `<button class="btn sm ${t.jumlahSoal ? 'sec' : ''}" onclick="pindah_(() => act.kelolaSoal('${t.id}'))">Kelola soal (${t.jumlahSoal})</button>` : ''}
+          ${t.aktif ? `<button class="btn sm" onclick="pindah_(() => act.pantau('${t.id}'))">${dk ? 'Catat nilai' : 'Pantau &amp; nilai'}</button>` : ''}
           <button class="btn sec sm" onclick="act.editTugas('${t.id}')">Edit</button>
           ${kz ? '' : `<button class="btn sec sm" onclick="act.aturKelompok('${t.id}')">Kelompok</button><button class="btn sec sm" onclick="act.aturRubrik('${t.id}')">Rubrik</button>`}
           ${S.g.kelas.length > 1 && !t.remedialDari ? `<button class="btn sec sm" onclick="act.salinTugas('${t.id}')">Salin ke kelas lain</button>` : ''}
-          <button class="btn danger sm" onclick="act.hapusTugas('${t.id}')">Hapus</button></div>
+          ${kz && t.aktif ? tombolAktif_(t) : ''}<button class="btn danger sm" onclick="act.hapusTugas('${t.id}')">Hapus</button></div>
       </div>`;
 }
 async function gTugas(){
@@ -6440,8 +6575,8 @@ async function gTugas(){
           <label>Tautan materi/video (opsional)<input id="tTautan" type="url" placeholder="https://…"></label>
         </div>
         <label id="boxTenggat"><span id="lblTenggat">Tenggat</span><input id="tTenggat" type="datetime-local"></label>
-        <div id="boxUjian" hidden>${isianUjian_('t', KETAT)}</div>
-        <div class="catatan" id="infoLatihan" hidden>Latihan langsung muncul di menu <b>Materi → Latihan mandiri</b> semua siswa di kelas yang dipilih, bisa dikerjakan berulang kali, dan <b>tidak masuk nilai</b>. Setelah dibuat, tekan <b>Kelola soal</b> untuk mengisi soal.</div>
+        ${isianUjian_('t', KETAT)}
+        <div class="catatan" id="infoLatihan" hidden>Latihan langsung muncul di menu <b>Materi → Latihan mandiri</b> semua siswa di kelas yang dipilih, bisa dikerjakan berulang kali, dan <b>tidak masuk nilai</b>. Bila memakai jadwal atau token, soalnya baru terbuka sesuai pengaturan di atas. Setelah dibuat, tekan <b>Kelola soal</b> untuk mengisi soal.</div>
         <button class="btn" onclick="act.buatTugas(this)">Buat tugas</button>
       </div></details>` : `<p class="muted">Belum ada kelas. Tambahkan kelas dan siswa dulu di menu <b>Kelas &amp; Siswa</b>.</p>`}
     </div>
@@ -6550,9 +6685,10 @@ const perluDihubungi_ = s => s.nilai === '' && (S.mon.tugas.jenis === 'kuis' ? !
 function pesanTagih_(s){
   const d = S.mon, t = d.tugas, kuis = t.jenis === 'kuis', lewat = new Date(t.tenggat) < new Date();
   const susulan = kuis && new Date(s.susulan || 0) > new Date(), tutup = kuis && ((lewat && d.kuisTutup && !susulan) || !!s.diakhiri);
-  const batas = susulan ? `Kamu bisa mengerjakannya sampai ${tgl(s.susulan)}.` : lewat ? `Tenggatnya sudah lewat (${tgl(t.tenggat)}).` : `Tenggatnya ${tgl(t.tenggat)}.`;
+  const batas = susulan ? `Kamu bisa mengerjakannya sampai ${tgl(s.susulan)}.` : lewat ? `Tenggatnya sudah lewat (${tgl(t.tenggat)}).` : `${belumBuka_(t) ? `Dibuka ${tgl(t.buka)}. ` : ''}Tenggatnya ${tgl(t.tenggat)}.`;
   return `Halo ${s.nama}, saya ${S.user.nama}.\n\n${kuis ? 'Kuis' : 'Tugas'} *${t.judul}* (${t.kelas}) belum kamu ${kuis ? 'kerjakan' : 'kumpulkan'}. ${batas}\n\n`
     + (tutup ? 'Kuisnya sudah ditutup. Balas pesan ini supaya kita bisa mengatur susulannya, ya. Terima kasih.'
+      : belumBuka_(t) ? 'Kerjakan tepat waktu lewat aplikasi Kelas Bu Eka, ya. Kalau ada kendala, balas pesan ini. Terima kasih.'
       : `Segera ${kuis ? 'kerjakan' : 'kumpulkan'} lewat aplikasi Kelas Bu Eka, ya. Kalau ada kendala, balas pesan ini. Terima kasih.`);
 }
 function isiHubungi_(s){
@@ -6604,7 +6740,7 @@ function terimaPantau_(mon, terkirim, scroll){
 }
 function teksPengingat(){
   const d = S.mon, belum = d.siswa.filter(s => s.status === 'Belum');
-  return `📌 Pengingat tugas *${d.tugas.judul}* (${d.tugas.kelas})\nTenggat: ${tgl(d.tugas.tenggat)}\n\nBelum mengumpulkan (${belum.length}):\n` +
+  return `📌 Pengingat tugas *${d.tugas.judul}* (${d.tugas.kelas})\n${d.tugas.buka ? `Dibuka: ${tgl(d.tugas.buka)}\nDitutup` : 'Tenggat'}: ${tgl(d.tugas.tenggat)}\n\nBelum mengumpulkan (${belum.length}):\n` +
     belum.map((s, i) => `${i + 1}. ${s.nama}`).join('\n') + '\n\nSegera kumpulkan lewat aplikasi Kelas Bu Eka, ya. Terima kasih.';
 }
 function perubahan(){
@@ -8469,11 +8605,22 @@ function statusSiswa_(t){
 function chipSisa_(t){
   if (t.jenis === 'kelas') return '<span class="sisa-chip" style="background:#eef2ff;color:#3730a3">Di kelas</span>';
   const ms = new Date(t.batas || t.tenggat) - Date.now(), hari = ms / 864e5;
-  if (ms < 0) return `<span class="sisa-chip" style="background:#fee2e2;color:#991b1b">${t.tutup ? 'Ditutup' : 'Lewat tenggat'}</span>`;
+  if (belumBuka_(t) && !t.jawaban) return '<span class="sisa-chip" style="background:#e0f2fe;color:#075985">Belum dibuka</span>';
+  if (ms < 0) return `<span class="sisa-chip" style="background:#fee2e2;color:#991b1b">${t.tutup ? t.diakhiri ? 'Ditutup' : 'Sudah lewat waktunya' : 'Lewat tenggat'}</span>`;
   const teks = ms < 3600e3 ? '< 1 jam lagi' : ms < 864e5 ? Math.floor(ms / 3600e3) + ' jam lagi' : Math.floor(hari) + ' hari lagi';
   const w = hari <= 1 ? 'background:#fee2e2;color:#b91c1c' : hari <= 3 ? 'background:#fef3c7;color:#92400e' : 'background:#f3f4f6;color:#374151';
   return `<span class="sisa-chip" style="${w}">${teks}</span>`;
 }
+/** Tombol mulai kuis atau latihan. Sebelum waktunya dibuka tombolnya mati, lalu hidup sendiri (lihat hitungBuka_). */
+const tombolMulai_ = (t, kls, gaya, aksi, teks) => `<button class="btn ${kls}" ${gaya ? `style="${gaya}"` : ''} ${belumBuka_(t) ? `disabled data-buka="${+new Date(t.buka)}" data-teks="${teks}"` : ''} onclick="${aksi}">${belumBuka_(t) ? 'Belum dibuka' : teks}</button>`;
+function hitungBuka_(){
+  $$('[data-buka]').forEach(b => {
+    const s = Math.ceil((+b.dataset.buka - kiniServer_()) / 1000);
+    if (s > 0) { if (s <= 3600) b.textContent = 'Dibuka ' + Math.floor(s / 60) + ':' + pad(s % 60) + ' lagi'; return; }
+    b.textContent = b.dataset.teks; b.disabled = false; b.removeAttribute('data-buka');
+  });
+}
+setInterval(hitungBuka_, 1000);
 /** Nama mapel di depan keterangan tugas; kosong bila kelas siswa hanya punya satu mapel. */
 const sebutMapel_ = t => t.mapel ? esc(t.mapel) + ' · ' : '';
 function labelJenis_(t){
@@ -8536,8 +8683,8 @@ async function sBeranda(){
     <h3 class="sec-s">Tenggat terdekat</h3>
     ${dekat.length ? dekat.map((t, i) => `<div class="card tgt-kotak ${warnaTenggat_(t.tenggat)}">
       <div class="tng ${i === 0 ? 'utama' : ''}"><div class="ik">${ikon(t.jenis === 'kuis' ? 'tugas' : 'materi', 22)}</div>
-        <div class="grow"><span class="tgt-sisa">${sisa(t.tenggat)}</span><br><b>${esc(t.judul)}</b><div class="small">${sebutMapel_(t)}${tgl(t.tenggat)}${t.jenis === 'kuis' ? ' · ' + t.jumlahSoal + ' soal' + (t.durasi ? ' · ' + t.durasi + ' menit' : '') : ''}</div></div>
-        <button class="btn ${i === 0 ? '' : 'sm'}" onclick="${aksiT(t)}">${t.jenis === 'kuis' ? (t.ujianSaya ? 'Lanjutkan' : i === 0 ? 'Mulai kuis' : 'Mulai') : (i === 0 ? 'Unggah tugas' : 'Buka')}</button></div></div>`).join('')
+        <div class="grow"><span class="tgt-sisa">${belumBuka_(t) ? 'Belum dibuka' : sisa(t.tenggat)}</span><br><b>${esc(t.judul)}</b><div class="small">${sebutMapel_(t)}${belumBuka_(t) ? jadwalSoal_(t, t.tenggat) : tgl(t.tenggat)}${t.jenis === 'kuis' ? ' · ' + t.jumlahSoal + ' soal' + (t.durasi ? ' · ' + t.durasi + ' menit' : '') : ''}</div></div>
+        ${tombolMulai_(t, i === 0 ? '' : 'sm', '', aksiT(t), t.jenis === 'kuis' ? (t.ujianSaya ? 'Lanjutkan' : i === 0 ? 'Mulai kuis' : 'Mulai') : (i === 0 ? 'Unggah tugas' : 'Buka'))}</div></div>`).join('')
       : r.lewat.length ? '<div class="card"><p class="muted" style="margin:0">Tidak ada tugas lain yang sedang berjalan.</p></div>'
       : `<div class="card"><div class="tng"><div class="ik" style="background:#dcfce7;color:#047857">${ikon('tugas', 22)}</div><div class="grow"><b>Semua tugas sudah dikirim</b><div class="small muted">Kerja bagus! Tugas baru akan muncul di sini.</div></div></div></div>`}
     ${d.tugas.filter(t => t.ulang && t.ulang.status === 'izin' && t.nilai !== '').map(t => `<div class="card"><div class="tng"><span class="ik" style="background:#e0e7ff;color:#3730a3">${ikon('tugas', 22)}</span>
@@ -8546,7 +8693,7 @@ async function sBeranda(){
     <button class="card" style="width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;display:block" onclick="bukaLencana()">
       <div class="item-head"><b>Lencana kamu</b><span class="small muted">${dapat.length}/${ls.length} · lihat semua ›</span></div>
       <div class="rak-lencana">${dapat.length ? dapat.map(l => ikonLencana_(l, 40)).join('') : '<span class="small muted">Belum ada. Kirim tugas pertamamu untuk lencana pertama!</span>'}</div></button>
-    ${(() => { const lat = load('latihan_' + S.user.id) || {}, baru = (d.latihan || []).filter(t => !lat[t.id]);
+    ${(() => { const lat = load('latihan_' + S.user.id) || {}, baru = (d.latihan || []).filter(t => !lat[t.id] && !belumBuka_(t) && !lewatLatihan_(t));
       return baru.length ? `<div class="card"><div class="tng"><span class="ik" style="background:#cffafe;color:#0e7490">${ikon('tugas', 22)}</span>
         <div class="grow"><b>${baru.length} latihan baru dari guru</b><div class="small muted">${sebutMapel_(baru[0])}${esc(baru[0].judul)}${baru.length > 1 ? ' dan lainnya' : ''} · tidak dinilai</div></div>
         <button class="btn sec sm" onclick="act.mulaiLatihan('${baru[0].id}')">Coba</button></div></div>` : ''; })()}
@@ -8637,7 +8784,7 @@ function kartuTugasSiswa_(t){
   const dk = t.jenis === 'kelas', kz = t.jenis === 'kuis', lewat = new Date(t.tenggat) < new Date();
   return `<div class="card item" id="tg_${t.id}">
     <div class="item-head" style="align-items:flex-start"><div class="grow" style="display:flex;flex-direction:column;gap:4px">${labelJenis_(t)}<b style="font-size:16px">${esc(t.judul)}</b></div>${t.namaFile ? '' : chipSisa_(t)}</div>
-    <div class="muted small" style="margin-top:4px">${t.remedialDari ? '<b style="color:var(--bad)">Remedial</b> · ' : ''}${dk ? 'Dikerjakan di kelas · ' + tgl(t.tenggat) : t.susulan && !t.jawaban ? 'Izin susulan sampai <b>' + tgl(t.batas) + '</b>' : 'Tenggat ' + tgl(t.tenggat)}</div>
+    <div class="muted small" style="margin-top:4px">${t.remedialDari ? '<b style="color:var(--bad)">Remedial</b> · ' : ''}${dk ? 'Dikerjakan di kelas · ' + tgl(t.tenggat) : t.susulan && !t.jawaban ? 'Izin susulan sampai <b>' + tgl(t.batas) + '</b>' : jadwalSoal_(t, t.tenggat)}</div>
     ${t.deskripsi ? `<p class="pre">${esc(t.deskripsi)}</p>` : ''}
     ${lampiranHTML(t)}
     ${t.kelompok ? `<div class="catatan"><b>${esc(t.kelompok.nama)}:</b> ${t.kelompok.anggota.map(esc).join(', ')}.${dk ? '' : ' Cukup satu anggota yang mengirim file untuk semua.'}</div>` : ''}
@@ -8645,8 +8792,8 @@ function kartuTugasSiswa_(t){
     ${t.namaFile ? `<div class="file"><span>📎 ${esc(t.namaFile)}</span><span class="muted small">${t.kelompok && t.oleh ? 'oleh ' + esc(t.oleh) + ' · ' : ''}${tgl(t.waktu)}</span></div>
       <div class="row">${badge(t.status)}<span class="small muted">Menunggu dinilai Bu Eka</span></div>` : ''}
     ${dk ? '<div class="catatan">Tugas ini dikerjakan di kelas. Nilainya akan muncul setelah dicatat guru.</div>'
-    : kz ? (t.jawaban ? '' : t.tutup ? '<div class="catatan"><b>' + (t.diakhiri ? 'Kuis ini sudah diakhiri gurumu.' : 'Kuis sudah ditutup.') + '</b> Jika kamu berhalangan, minta izin susulan ke gurumu.</div>' : t.jumlahSoal ? `<button class="btn" style="width:100%;min-height:48px;margin-top:12px;border-radius:12px" onclick="act.kerjakanKuis('${t.id}')">${t.ujianSaya ? 'Lanjutkan kuis' : 'Mulai kuis'} (${t.jumlahSoal} soal${t.durasi ? ', ' + t.durasi + ' menit' : ''})</button>
-        <div class="small muted" style="margin-top:8px">Hanya bisa dikirim sekali${adaSusulan_() ? ', sebelum kuis ditutup' : ''}. Jawaban tersimpan otomatis di perangkat ini.${lewat ? ' Pengiriman sekarang ditandai terlambat.' : ''}</div>`
+    : kz ? (t.jawaban ? '' : t.tutup ? '<div class="catatan"><b>' + (t.diakhiri ? 'Kuis ini sudah diakhiri gurumu.' : 'Waktunya sudah lewat, jadi kuis ini tidak bisa dikerjakan lagi.') + '</b> Jika kamu berhalangan, minta izin susulan ke gurumu.</div>' : t.jumlahSoal ? `${tombolMulai_(t, '', 'width:100%;min-height:48px;margin-top:12px;border-radius:12px', `act.kerjakanKuis('${t.id}')`, `${t.ujianSaya ? 'Lanjutkan kuis' : 'Mulai kuis'} (${t.jumlahSoal} soal${t.durasi ? ', ' + t.durasi + ' menit' : ''})`)}
+        <div class="small muted" style="margin-top:8px">${t.pakaiToken && !t.ujianSaya ? 'Perlu token dari guru untuk mulai. ' : ''}Hanya bisa dikirim sekali${adaSusulan_() ? ', sebelum kuis ditutup' : ''}. Jawaban tersimpan otomatis di perangkat ini.${lewat ? ' Pengiriman sekarang ditandai terlambat.' : ''}</div>`
         : '<div class="catatan">Soal kuis belum tersedia.</div>')
     : kotakUnggah_(t, lewat)}
     ${kotakTanya_('tugas', t.id)}
@@ -9856,15 +10003,22 @@ function renderPantauKuis(scroll){
   const nilai = sudah.filter(s => s.nilai !== '').map(s => +s.nilai).filter(n => !isNaN(n)), lewat = new Date(d.tugas.tenggat) < new Date();
   // yang masih bisa mengerjakan: belum mengumpulkan, belum diakhiri, dan waktunya belum habis
   const bisa = s => adaAkhiri_() && soal.length && !s.jawaban && s.nilai === '' && !s.diakhiri && (s.ujian ? !s.ujian.habis : !lewat || new Date(s.susulan || 0) > new Date());
-  const sisaSiswa = belum.filter(bisa);
+  const sisaSiswa = belumBuka_(d.tugas) ? [] : belum.filter(bisa);
   const kom = (S.g && S.g.komentarCepat) || [];
+  if (!d.tugas.aktif) { // belum ada yang bisa dipantau
+    main.innerHTML = `<div class="card" data-pantau="${d.tugas.id}"><h2>${esc(d.tugas.judul)}</h2><div class="muted small">${esc(d.tugas.kelas)} · ${soal.length} soal</div>
+      <div class="badges">${lencanaUjian_(d.tugas)}</div><p>${soal.length ? BELUM_AKTIF : 'Isi soalnya dulu, lalu tekan Aktifkan.'}</p>
+      <div class="row">${soal.length ? `<button class="btn" onclick="act.aktifkan('${d.tugas.id}')">Aktifkan</button>` : ''}<button class="btn sec" onclick="pindah_(() => act.kelolaSoal('${d.tugas.id}'))">Kelola soal</button></div></div>`;
+    return;
+  }
   main.innerHTML = `
     <div class="row" style="justify-content:flex-end;margin-bottom:12px">
       <div class="row" style="margin:0"><button class="btn sec sm" onclick="pindah_(() => act.kelolaSoal('${d.tugas.id}'))">Kelola soal</button><button class="btn sec sm" onclick="act.editTugas('${d.tugas.id}', true)">Edit tugas</button></div></div>
     <datalist id="dlKom">${kom.map(k => `<option value="${esc(k)}">`).join('')}</datalist>
     <div class="card" data-pantau="${d.tugas.id}"><div class="item-head"><h2>${esc(d.tugas.judul)}</h2><span class="badge pri" style="flex:none">Kuis online · ${soal.length} soal</span></div>
       ${d.tugas.asal ? `<div class="small">Remedial dari <b>${esc(d.tugas.asal)}</b>. Hanya siswa di bawah KKM yang melihat kuis ini, dan nilainya masuk otomatis ke tugas itu.</div>` : ''}
-      <div class="muted small">${esc(d.tugas.kelas)} · Tenggat ${tgl(d.tugas.tenggat)}${d.kuisTutup ? (lewat ? ' · sudah ditutup' : ' · ditutup otomatis saat tenggat') : ''}</div>
+      <div class="muted small">${esc(d.tugas.kelas)} · ${jadwalSoal_(d.tugas, d.tugas.tenggat)}${d.kuisTutup ? (lewat ? ' · sudah ditutup' : ' · ditutup otomatis') : ''}</div>
+      ${d.tugas.token ? `<div class="token-kotak"><div class="grow"><span class="small">Token untuk siswa</span><b>${esc(d.tugas.token)}</b></div><button class="btn sec sm" onclick="salin('${esc(d.tugas.token)}', 'Token tersalin')">Salin</button></div>` : ''}
       <div class="stats"><div class="s-ok"><b>${sudah.length}</b><span>Sudah mengerjakan</span></div>
         <div class="s-bad"><b>${belum.length}</b><span>Belum</span></div>
         <div class="s-pri"><b>${nilai.length ? angka(nilai.reduce((a, b) => a + b, 0) / nilai.length) : '-'}</b><span>Rata-rata</span></div></div>
@@ -10329,7 +10483,7 @@ function lembarAnalisis_(){
     { nama: 'Skor siswa', rows: [['No', 'Nama', 'Kelas', 'Kelompok'].concat(no, ['Skor', 'Nilai', 'Keterangan'])].concat(h.siswa.map((s, i) => [i + 1, s.nama, s.kelas, s.kel].concat(s.poin.map(p => p == null ? '' : +p.toFixed(2)), [+s.skor.toFixed(2), s.nilai, s.tuntas ? 'Tuntas' : 'Belum tuntas']))) }
   ];
 }
-const barisRemedial_ = t => !adaBaru_() ? '' : (t.kuis || t.remedial || []).map(r => `<div class="tng" style="padding:8px 0"><div class="grow"><b>${esc(r.judul)}</b><div class="small muted">Tenggat ${tgl(r.tenggat)} · ${r.jumlahSoal ? r.jumlahSoal + ' soal' : '<b style="color:var(--bad)">soal belum dibuat</b>'}</div></div>
+const barisRemedial_ = t => !adaBaru_() ? '' : (t.kuis || t.remedial || []).map(r => `<div class="tng" style="padding:8px 0"><div class="grow"><b>${esc(r.judul)}</b><div class="small muted">Tenggat ${tgl(r.tenggat)} · ${r.jumlahSoal ? r.jumlahSoal + ' soal' : '<b style="color:var(--bad)">soal belum dibuat</b>'}${r.aktif ? '' : ' · <b>belum aktif</b>'}</div></div>
     <button class="btn sec sm" onclick="pindah_(() => act.${r.jumlahSoal ? 'pantau' : 'kelolaSoal'}('${r.id}'))">${r.jumlahSoal ? 'Pantau' : 'Isi soal'}</button></div>`).join('')
   + `<div class="row"><button class="btn sec sm" onclick="pindah_(() => act.buatRemedial('${t.id}'))">Buat kuis remedial</button></div>`;
 /** Kartu remedial di halaman pantau: muncul setelah ada nilai di bawah KKM, atau kuis remedialnya sudah disiapkan. */
@@ -10499,6 +10653,12 @@ function acakUrutan(arr, benih){
   for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
   return a;
 }
+const ISIAN_TOKEN = '<label style="margin-top:14px">Token dari guru<input id="tkSiswa" class="token-isi" maxlength="12" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>';
+function bacaToken_(t){
+  if (!t.pakaiToken) return '';
+  const v = $('#tkSiswa').value.trim(); if (!v) throw new Error('Isi token dari gurumu dulu.');
+  return v;
+}
 /** Tempat menjawab satu soal. aksi = nama aksi yang menerima (id soal, nilai, baris); dipakai kuis dan latihan. */
 function isianSoal_(q, j, aksi){
   if (q.jenis === 'esai') return `<textarea class="isian1" rows="8" maxlength="5000" aria-label="Jawabanmu" placeholder="Tulis jawabanmu di sini" oninput="act.${aksi}('${q.id}', this.value)">${esc(j || '')}</textarea>`;
@@ -10528,7 +10688,7 @@ function renderKuisSiswa(){
         <button class="btn sec" style="width:100%;min-height:48px" onclick="go('tugas')">Keluar dari halaman ini</button></div></div>`;
     jamUjian_(); return;
   }
-  const urut = S.kuis.urut || (S.kuis.urut = acakUrutan(t.soal, S.user.id + t.id));
+  const urut = S.kuis.urut || (S.kuis.urut = t.acak ? acakUrutan(t.soal, S.user.id + t.id) : t.soal.slice());
   const i = Math.max(0, Math.min(urut.length - 1, S.kuis.i || 0)); S.kuis.i = i;
   const q = urut[i], akhir = i === urut.length - 1;
   main.innerHTML = `<div class="kuis1" id="kuisIsi">
@@ -11010,7 +11170,8 @@ function itemNotif_(d){
   d.tugas.forEach(t => {
     out.push({ key: 'tb:' + t.id, jenis: 'baru', judul: t.remedialDari ? 'Kuis remedial untukmu' : 'Tugas baru', isi: isi(t), tab: 'tugas', waktu: t.dibuat || t.tenggat });
     const sisa = new Date(t.tenggat) - kini;
-    if (t.jenis !== 'kelas' && statusSiswa_(t) === 'belum' && sisa > 0 && sisa < 864e5)
+    if (t.jenis === 'kuis' && t.buka && !belumBuka_(t) && statusSiswa_(t) === 'belum' && sisa > 0) out.push({ key: 'bk:' + t.id + ':' + t.buka, jenis: 'baru', judul: 'Kuis sudah dibuka', isi: isi(t), tab: 'tugas', waktu: t.buka });
+    if (t.jenis !== 'kelas' && statusSiswa_(t) === 'belum' && !belumBuka_(t) && sisa > 0 && sisa < 864e5)
       out.push({ key: 'tg:' + t.id, jenis: 'tenggat', judul: 'Tenggat kurang dari 24 jam', isi: isi(t), tab: 'tugas', waktu: t.tenggat });
     if (t.nilai !== '' && !t.remedialDari) out.push({ key: 'nl:' + t.id + ':' + t.nilai + (t.ulang && t.ulang.status === 'selesai' ? ':' + t.ulang.dikirim : ''), jenis: 'nilai', judul: 'Nilai keluar: ' + angka(+t.nilai), isi: isi(t), tab: 'nilai', waktu: t.waktu || t.tenggat });
   });
@@ -11143,6 +11304,8 @@ function bukaLencana(){
 
 /* ================= Latihan mandiri ================= */
 const bisaLatihan_ = t => (t.jenis === 'kuis' || t.jenis === 'latihan') && t.soal.length && t.soal.every(q => q.kunci != null);
+/** Latihan dari guru: belum dibuka, sudah lewat, atau bisa dikerjakan. */
+const lewatLatihan_ = t => !!t.tutupPada && +new Date(t.tutupPada) < kiniServer_();
 const semuaLatihan_ = d => (d.latihan || []).concat(d.tugas.filter(bisaLatihan_));
 function kartuLatihan_(d){
   const ls = semuaLatihan_(d);
@@ -11151,9 +11314,10 @@ function kartuLatihan_(d){
     <p class="small muted">Latihan dari guru dan kuis yang sudah lewat tenggat. Kerjakan sebanyak yang kamu mau, langsung tahu benar atau salah, dan <b>tidak mengubah nilai</b>.</p>
     ${ls.length ? ls.map(t => { const x = lat[t.id]; return `<div class="tng" style="padding:10px 0;border-top:1px solid var(--line)">
       <span class="ik" style="background:#ede9fe;color:#6d28d9">${ikon('tugas', 22)}</span>
-      <div class="grow"><b>${esc(t.judul)}</b><div class="small muted">${sebutMapel_(t)}${t.jenis === 'latihan' ? (x ? '' : '<b style="color:#0e7490">Baru</b> · ') + 'Latihan dari guru' : 'Kuis lama'} · ${t.soal.length} soal${x ? ` · terbaik ${angka(x.terbaik)} · ${x.kali}× latihan` : ''}</div>
+      <div class="grow"><b>${esc(t.judul)}</b><div class="small muted">${sebutMapel_(t)}${t.jenis === 'latihan' ? (x ? '' : '<b style="color:#0e7490">Baru</b> · ') + 'Latihan dari guru' : 'Kuis lama'} · ${t.soal.length || t.jumlahSoal} soal${t.jenis === 'latihan' && t.durasi ? ' · ' + t.durasi + ' menit' : ''}${x ? ` · terbaik ${angka(x.terbaik)} · ${x.kali}× latihan` : ''}</div>
+        ${t.jenis === 'latihan' && (t.buka || t.tutupPada) ? `<div class="small muted">${belumBuka_(t) ? 'Dibuka ' + tgl(t.buka) + (t.tutupPada ? ' · ' : '') : ''}${lewatLatihan_(t) ? '<b style="color:var(--bad)">Sudah lewat waktunya.</b> ' : ''}${t.tutupPada ? 'Ditutup ' + tgl(t.tutupPada) : ''}</div>` : ''}${t.jenis === 'latihan' && t.pakaiToken && !t.soal.length && !lewatLatihan_(t) ? '<div class="small muted">Perlu token dari guru</div>' : ''}
         ${t.deskripsi && t.jenis === 'latihan' ? `<div class="small" style="margin-top:2px">${esc(t.deskripsi)}</div>` : ''}${t.jenis === 'latihan' ? lampiranHTML(t) : ''}</div>
-      <button class="btn sec sm" onclick="act.mulaiLatihan('${t.id}')">Latihan</button></div>`; }).join('')
+      ${t.jenis !== 'latihan' ? `<button class="btn sec sm" onclick="act.mulaiLatihan('${t.id}')">Latihan</button>` : lewatLatihan_(t) ? '' : tombolMulai_(t, 'sec sm', '', `act.mulaiLatihan('${t.id}')`, 'Latihan')}</div>`; }).join('')
       : '<p class="small muted" style="margin:0">Belum ada. Latihan muncul saat guru membagikan latihan, atau setelah tenggat kuis lewat dan kamu sudah mengerjakannya.</p>'}</div>`;
 }
 function renderLatihan(){
@@ -11163,8 +11327,9 @@ function renderLatihan(){
     <div class="kepala" style="background:#0e7490"><div class="tng">
       <button class="btn" style="background:rgba(255,255,255,.14);width:44px;height:44px;padding:0;flex:none" aria-label="Keluar latihan" onclick="go('${L.t.kisi ? 'kisi' : 'materi'}')">✕</button>
       <div class="grow"><b>Latihan: ${esc(L.t.judul)}</b><div class="small" style="color:#cffafe">Tidak mengubah nilai · ${benar} benar sejauh ini</div></div>
+      ${L.akhir ? '<span class="uj-jam" id="latJam" role="timer"></span>' : ''}
       <span style="font-weight:700;background:rgba(255,255,255,.14);border-radius:10px;padding:8px 10px;flex:none">${L.i + 1}/${L.soal.length}</span></div></div>
-    <div class="badan">
+    <div class="badan" id="latIsi">
       <div class="small" style="font-weight:800;color:#0e7490">SOAL ${L.i + 1}</div>
       ${gambarSoal_(q)}<div class="tanya1">${esc(q.pertanyaan)}</div>
       ${pilih ? q.pilihan.map((p, k) => { const kls = !sudah ? '' : k === q.kunci ? 'benar' : k === j ? 'salah' : 'redup';
@@ -11176,8 +11341,16 @@ function renderLatihan(){
         ${akhir ? `<button class="btn ${sudah ? '' : 'sec'}" onclick="act.selesaiLatihan()">Lihat hasil</button>` : `<button class="btn ${sudah ? '' : 'sec'}" onclick="act.latihanKe(${L.i + 1})">${sudah ? 'Berikutnya' : 'Lewati'}</button>`}</div>
       ${nomorSoal_(L.soal.map(x => L.jawab[x.id] == null ? '' : x.jenis === 'esai' || poin_(x, L.jawab[x.id]) === 1 ? 'dijawab' : 'keliru'), L.i, 'latihanKe')}
     </div></div>`;
-  pasangGambar_();
+  pasangGambar_(); jamLatihan_();
 }
+/** Sisa waktu latihan. Saat habis, hasilnya langsung ditampilkan. */
+function jamLatihan_(){
+  const L = S.lat, el = $('#latJam'); if (!L || !L.akhir || !el) return;
+  const s = Math.max(0, Math.ceil((L.akhir - Date.now()) / 1000));
+  el.textContent = Math.floor(s / 60) + ':' + pad(s % 60); el.classList.toggle('gawat', s <= 60);
+  if (!s) { if (!$('#dlg').hidden) tutupLapis_(); toast('Waktu latihan habis.'); act.selesaiLatihan(true); }
+}
+setInterval(jamLatihan_, 1000);
 
 /* ================= Kartu belajar (flashcard) ================= */
 function uraiKartu(teks){
@@ -13217,15 +13390,35 @@ const act = {
     const dk = $('#tJenis') && $('#tJenis').value === 'kelas';
     if (!$('#tTenggat')) return;
     const lt = $('#tJenis').value === 'latihan';
-    $('#boxTenggat').hidden = lt; $('#lblKat').hidden = lt; $('#infoLatihan').hidden = !lt; $('#boxUjian').hidden = $('#tJenis').value !== 'kuis';
+    $('#boxTenggat').hidden = lt || ($('#tJenis').value === 'kuis' && adaAtur_()); $('#lblKat').hidden = lt; $('#infoLatihan').hidden = !lt; jenisAtur_('t', $('#tJenis').value);
     $('#lblTenggat').textContent = dk ? 'Tanggal pelaksanaan' : 'Tenggat';
     $('#tTenggat').value = localDT(dk ? new Date() : tenggatAwal_());
   },
+  ubahJenisEdit(){ const j = $('#eJenis').value; $('#eBoxTenggat').hidden = j === 'latihan' || (j === 'kuis' && adaAtur_()); jenisAtur_('e', j); },
+  aktifkan: id => jalan(async () => {
+    await pastikanGuru();
+    const t = S.g.tugas.find(x => x.id === id), dariPantau = !!$('[data-pantau]');
+    let sem = SEMESTER_AKTIF;
+    if (!await dialogIsi_('Aktifkan soal', `<div class="form"><p style="margin:0"><b>${esc(t.judul)}</b> · ${t.jumlahSoal} soal</p>${isianUjian_('k', t, t.jenis)}</div>`, async () => {
+      const v = bacaTenggat_('k', t.jenis, t.tenggat);
+      if (t.jenis === 'kuis' && v && new Date(v) <= new Date()) throw new Error('Waktu ditutup sudah lewat. Pilih waktu yang belum lewat.');
+      await call('ubahTugas', S.user.token, id, Object.assign(isiTugas_(t), bacaUjian_('k'), { tenggat: v ? new Date(v).toISOString() : '' }));
+      sem = v ? semesterDari_(v) : sem;
+    }, 'Aktifkan', () => ubahAtur_('k'))) return;
+    S.g = null; toast('Soal diaktifkan' + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : ''));
+    if (dariPantau) terimaPantau_(await call('monitor', S.user.token, id), []); else gTugas();
+  }),
+  nonaktifkan: id => jalan(async () => {
+    const t = S.g.tugas.find(x => x.id === id);
+    if (!await tanya(`Nonaktifkan "${t.judul}"? Siswa tidak bisa melihatnya sampai Anda mengaktifkannya lagi. Soalnya tetap tersimpan.`)) return;
+    await call('ubahTugas', S.user.token, id, Object.assign(isiTugas_(t), { aktif: false }));
+    toast('Soal dinonaktifkan'); gTugas();
+  }),
   buatTugas: btn => jalan(async () => {
     const ids = $$('#tKelas input:checked').map(i => i.value);
     const f = $('#tLamp').files[0];
     if (f && f.size > MAKS_MB * 1048576) throw new Error('Lampiran maksimal ' + MAKS_MB + ' MB.');
-    const v = $('#tJenis').value === 'latihan' ? localDT(new Date()) : $('#tTenggat').value, sem = v ? semesterDari_(v) : SEMESTER_AKTIF, lain = sem !== SEMESTER_AKTIF;
+    const v = bacaTenggat_('t', $('#tJenis').value), sem = v ? semesterDari_(v) : SEMESTER_AKTIF, lain = sem !== SEMESTER_AKTIF;
     if (lain && ids.length && !await tanya(`Tenggat ${tgl(v)} masuk semester ${namaSemester_(sem)}. Tugas ini akan tersimpan di semester itu, jadi tidak tampil di daftar semester ${namaSemester_(SEMESTER_AKTIF)}${sem > semesterKini_() ? ', dan siswa baru melihatnya saat semester itu dimulai' : ''}. Lanjutkan?`)) return;
     btn.disabled = true;
     try {
@@ -13248,7 +13441,7 @@ const act = {
       <div class="small muted">Kelas ${esc(k ? k.nama : '-')}</div>
       <label>Judul<input id="eJudul" value="${esc(t.judul)}"></label>
       <div class="dua-kol">
-        <label>Cara pengerjaan<select id="eJenis" ${t.remedialDari ? 'disabled' : ''} onchange="$('#eUjian').hidden = this.value !== 'kuis'">
+        <label>Cara pengerjaan<select id="eJenis" ${t.remedialDari ? 'disabled' : ''} onchange="act.ubahJenisEdit()">
           <option value="unggah" ${t.jenis === 'unggah' ? 'selected' : ''}>Siswa mengunggah file</option>
           <option value="kelas" ${t.jenis === 'kelas' ? 'selected' : ''}>Dikerjakan di kelas</option>
           <option value="kuis" ${t.jenis === 'kuis' ? 'selected' : ''}>Kuis online</option>
@@ -13256,8 +13449,8 @@ const act = {
         <label>Kategori nilai<select id="eKat">${pilihKat_().map(c => `<option value="${c[0]}" ${t.kategori === c[0] ? 'selected' : ''}>${c[1]}</option>`).join('')}</select></label>
       </div>
       <label>Petunjuk<textarea id="eDesk" rows="3">${esc(t.deskripsi)}</textarea></label>
-      <label>Tenggat / tanggal<input id="eTenggat" type="datetime-local" value="${localDT(new Date(t.tenggat))}"></label>
-      <div id="eUjian" ${t.jenis === 'kuis' ? '' : 'hidden'}>${isianUjian_('e', t)}</div>
+      <label id="eBoxTenggat">Tenggat / tanggal<input id="eTenggat" type="datetime-local" value="${localDT(new Date(t.tenggat))}"></label>
+      ${isianUjian_('e', t, t.jenis === 'latihan' ? 'latihan' : 'kuis')}
       <label>Tautan materi/video<input id="eTautan" type="url" value="${esc(t.tautan)}" placeholder="https://…"></label>
       <div><label style="margin:0 0 4px">Lampiran soal</label>
         ${t.lampiranNama ? `<div class="small" style="margin-bottom:6px">Sekarang: 📄 ${esc(t.lampiranNama)}
@@ -13266,7 +13459,7 @@ const act = {
     </div>`, async () => {
       const f = $('#eLamp').files[0];
       if (f && f.size > MAKS_MB * 1048576) throw new Error('Lampiran maksimal ' + MAKS_MB + ' MB.');
-      const v = $('#eTenggat').value;
+      const v = bacaTenggat_('e', $('#eJenis').value, t.tenggat);
       await call('ubahTugas', S.user.token, id, {
         judul: $('#eJudul').value, jenis: $('#eJenis').value, kategori: $('#eKat').value, deskripsi: $('#eDesk').value, ...bacaUjian_('e'),
         tenggat: v ? new Date(v).toISOString() : '', tautan: $('#eTautan').value.trim(),
@@ -13274,7 +13467,7 @@ const act = {
         lampiran: f ? (DEMO ? { nama: f.name, mime: f.type, base64: await bacaFile(f) } : { nama: f.name, mime: f.type, file: f }) : null
       });
       semTujuan = semesterDari_(v);
-    }, 'Simpan perubahan');
+    }, 'Simpan perubahan', () => act.ubahJenisEdit());
     if (!ok) return;
     toast('Tugas diperbarui' + (semTujuan !== SEMESTER_AKTIF ? ' dan pindah ke semester ' + namaSemester_(semTujuan) : ''));
     if (dariPantau){ S.g = await call('guruData', S.user.token); terimaPantau_(await call('monitor', S.user.token, id), []); }
@@ -13284,7 +13477,7 @@ const act = {
     const t = S.g.tugas.find(x => x.id === id);
     const lain = S.g.kelas.filter(k => k.id !== t.idKelas);
     let n = 0;
-    const ok = await dialogIsi_('Salin ke kelas lain', `<p class="small muted">Tugas <b>${esc(t.judul)}</b> akan disalin dengan petunjuk, lampiran, dan tenggat yang sama.</p>
+    const ok = await dialogIsi_('Salin ke kelas lain', `<p class="small muted">Tugas <b>${esc(t.judul)}</b> akan disalin dengan petunjuk, lampiran, dan tenggat yang sama.${t.jenis === 'kuis' || t.jenis === 'latihan' ? ' Jadwal dan tokennya juga sama, dan bisa diubah lewat Edit di kelas itu.' : ''}</p>
       <div class="pilih-kelas" id="mKelas">${lain.map(k => `<label><input type="checkbox" value="${k.id}" onchange="this.parentNode.classList.toggle('on', this.checked)">${esc(k.nama)}</label>`).join('')}</div>`, async () => {
       n = await call('salinTugas', S.user.token, id, $$('#mKelas input:checked').map(i => i.value));
     }, 'Salin');
@@ -13919,18 +14112,18 @@ const act = {
     await simpanLebar_(); simpanDraf_();
     await pastikanGuru();
     const lat = t.jenis === 'latihan', besar = ['uh', 'pts', 'pas'].indexOf(f.untuk) >= 0;
-    let n = 0, sem = '', judul = '', kisi = '';
+    let n = 0, sem = '', judul = '', kisi = '', nanti = false;
     const ok = await dialogIsi_('Bagikan ke siswa', `<div class="form">
       <label>Judul<input id="bJudul" maxlength="150" value="${esc(t.judul)}"></label>
       <div><label>Kelas</label><div class="pilih-kelas" id="bKelas">${S.g.kelas.map(k => { const on = f.kelas.indexOf(k.id) >= 0; return `<label class="${on ? 'on' : ''}"><input type="checkbox" value="${k.id}" ${on ? 'checked' : ''} onchange="this.parentNode.classList.toggle('on', this.checked)">${esc(k.nama)}</label>`; }).join('')}</div></div>
       ${lat ? '' : `<label>Nilai masuk ke<select id="bKat">${pilihKat_().map(k => `<option value="${k[0]}" ${k[0] === UNTUK_SOAL[f.untuk][1] ? 'selected' : ''}>${k[1]}</option>`).join('')}</select></label>
-      <label>Tenggat<input id="bTenggat" type="datetime-local" value="${localDT(tenggatAwal_())}"></label>
-      <div>${isianUjian_('b', { durasi: besar ? Math.max(15, Math.min(180, Math.ceil(isi.length * 2 / 5) * 5)) : '', ...KETAT })}</div>`}
+      ${adaAtur_() ? '' : `<label>Tenggat<input id="bTenggat" type="datetime-local" value="${localDT(tenggatAwal_())}"></label>`}`}
+      ${lat && !adaAtur_() ? '' : isianUjian_('b', lat ? {} : { durasi: besar ? Math.max(15, Math.min(180, Math.ceil(isi.length * 2 / 5) * 5)) : '', ...KETAT }, t.jenis)}
       ${f.kisi.length ? '<label style="display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:500"><input type="checkbox" id="bKisi" checked style="margin-top:3px"><span>Tampilkan kisi-kisi ke siswa di keterangan tugas</span></label>' : ''}</div>`, async () => {
-      const v = lat ? localDT(new Date()) : $('#bTenggat').value;
-      sem = v ? semesterDari_(v) : '';
+      const v = bacaTenggat_('b', t.jenis), atur = bacaUjian_('b');
+      nanti = atur.aktif === false; sem = v ? semesterDari_(v) : '';
       const kirim = () => call('buatKuis', S.user.token, { idKelasList: $$('#bKelas input:checked').map(i => i.value), jenis: t.jenis, kategori: lat ? 'Tugas' : $('#bKat').value, judul: $('#bJudul').value,
-        deskripsi: 'Materi: ' + f.materi + (f.kisi.length && $('#bKisi').checked ? '\n\nKisi-kisi:\n' + f.kisi.map(x => '• ' + x).join('\n') : ''), tautan: '', tenggat: v ? new Date(v).toISOString() : '', ...(lat ? {} : bacaUjian_('b')) }, isi.map(rapikanSoal_));
+        deskripsi: 'Materi: ' + f.materi + (f.kisi.length && $('#bKisi').checked ? '\n\nKisi-kisi:\n' + f.kisi.map(x => '• ' + x).join('\n') : ''), tautan: '', tenggat: v ? new Date(v).toISOString() : '', ...atur }, isi.map(rapikanSoal_));
       judul = $('#bJudul').value.trim();
       try { n = await kirim(); }
       catch(e){ // gambar draf yang lama tidak dipakai dihapus server; salinannya di perangkat dikirim lagi
@@ -13938,11 +14131,11 @@ const act = {
         for (const q of isi) if (GBR_SOAL[q.gambar]) q.gambar = await unggahGambarSoal_(GBR_SOAL[q.gambar]);
         n = await kirim();
       }
-    }, 'Bagikan');
+    }, 'Bagikan', () => ubahAtur_('b'));
     if (!ok) return;
     if ($('#kgKartu')) try { await kgSesudahSimpan_(judul, isi); } catch(e){ kisi = '. Kisi-kisinya belum tersimpan: ' + e.message; }
     clearTimeout(jamDraf_); store(kunciDraf_()); S.soalTugas = null; S.soalEdit = []; S.bso = null; S.g = null; main.innerHTML = '';
-    toast(`${isi.length} soal dibagikan ke ${n} kelas` + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : '') + kisi, !!kisi); go('tugas', true);
+    toast((nanti ? `${isi.length} soal disimpan untuk ${n} kelas, belum aktif` : `${isi.length} soal dibagikan ke ${n} kelas`) + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : '') + kisi, !!kisi); go('tugas', true);
   }),
   /* --- peringatan ujian --- */
   akhiriUjian: id => jalan(async () => {
@@ -14071,12 +14264,12 @@ const act = {
     let baru = '';
     const ok = await dialogIsi_('Buat kuis remedial', `<div class="form"><p class="small muted" style="margin:0">Kuis ini hanya muncul untuk siswa yang nilai <b>${esc(t.judul)}</b>-nya di bawah KKM, atau yang tidak mengerjakannya sampai tenggat. Bisa dibuat sekarang, sebelum nilainya keluar.</p>
       <label>Judul<input id="rJudul" value="${esc('Remedial: ' + t.judul)}"></label>
-      <label>Tenggat<input id="rTenggat" type="datetime-local" value="${localDT(x)}"></label>
-      ${isianUjian_('r', t)}
+      ${adaAtur_() ? '' : `<label>Tenggat<input id="rTenggat" type="datetime-local" value="${localDT(x)}"></label>`}
+      ${isianUjian_('r', { tenggat: x, durasi: t.durasi, pantau: t.pantau, batasKeluar: t.batasKeluar, acak: t.acak })}
       ${kz ? `<label style="display:flex;gap:10px;align-items:flex-start;color:var(--ink);font-weight:500"><input type="checkbox" id="rSalin" checked style="margin-top:3px"><span>Mulai dari salinan soal kuis ini<span class="small muted" style="display:block">Soalnya bisa diganti sebelum atau sesudah disimpan. Kunci kuis asal ditahan sampai siswa mengerjakan remedial.</span></span></label>` : ''}</div>`, async () => {
-      const v = $('#rTenggat').value;
+      const v = bacaTenggat_('r', 'kuis');
       baru = await call('buatRemedial', S.user.token, id, { judul: $('#rJudul').value, tenggat: v ? new Date(v).toISOString() : '', salin: !!($('#rSalin') && $('#rSalin').checked), ...bacaUjian_('r') });
-    }, 'Buat');
+    }, 'Buat', () => ubahAtur_('r'));
     if (!ok) return;
     S.g = null; toast('Kuis remedial dibuat'); act.kelolaSoal(baru);
   }),
@@ -14240,13 +14433,17 @@ const act = {
     let t = S.sdata.tugas.find(x => x.id === id);
     const simpan = 'kuis_' + S.user.id + '_' + id;
     if (t.ujian) {
-      if (!t.ujianSaya && !await modal('Mode ujian', `<ul style="margin:0;padding-left:20px;line-height:1.7">
+      const mulai = async kode => { if (t.pantau) layarPenuh_(); return call('mulaiKuis', S.user.token, id, kode); }; // layar penuh harus tepat setelah tombol ditekan
+      let r = null;
+      if (t.ujianSaya) r = await mulai();
+      else if (!await dialogIsi_(t.durasi || t.pantau ? 'Mode ujian' : 'Mulai kuis', `<ul style="margin:0;padding-left:20px;line-height:1.7">
         ${t.durasi ? `<li>Waktumu <b>${t.durasi} menit</b> sejak menekan Mulai, dan tetap berjalan walau aplikasi ditutup.</li><li>Saat waktu habis, jawaban dikirim otomatis.</li>` : ''}
         ${t.durasi && new Date(t.batas) - Date.now() < t.durasi * 6e4 ? `<li><b>Kuis ditutup ${tgl(t.batas)}</b>, jadi waktumu lebih pendek.</li>` : ''}
         ${t.pantau ? `<li><b>Jangan buka tab atau aplikasi lain.</b> Bila keluar, gurumu mendapat peringatan${t.batasKeluar ? `, dan ujianmu <b>${t.batasKeluar === 1 ? 'langsung terkunci' : `terkunci setelah ${t.batasKeluar} kali`}</b>. Hanya guru yang bisa membukanya` : ''}.</li><li><b>Jangan menyalin atau mengambil screenshot soal.</b> Nama dan NISN-mu tercetak di layar soal.</li><li>Pastikan baterai cukup dan matikan notifikasi.${navigator.wakeLock ? ' Layar dijaga tetap menyala.' : ' Sentuh layar sesekali supaya tidak mati sendiri.'} Mematikan layar dengan tombol daya juga tercatat keluar.</li>` : ''}
-        <li>${t.jumlahSoal} soal, hanya bisa dikirim sekali.</li></ul>`, 'Mulai', 'Nanti saja')) return;
-      if (t.pantau) layarPenuh_(); // harus tepat setelah tombol ditekan
-      const r = await call('mulaiKuis', S.user.token, id), lama = load(simpan + '_u'), sama = lama && lama.mulai === r.mulai;
+        <li>${t.jumlahSoal} soal, hanya bisa dikirim sekali.</li></ul>${t.pakaiToken ? ISIAN_TOKEN : ''}`, async () => {
+        try { r = await mulai(bacaToken_(t)); } catch (e) { if (document.fullscreenElement) document.exitFullscreen().catch(() => {}); throw e; }
+      }, 'Mulai')) return;
+      const lama = load(simpan + '_u'), sama = lama && lama.mulai === r.mulai;
       if (!sama) store(simpan, r.jawaban); // pengerjaan baru, atau pindah perangkat
       if (!t.soal.length) { S.sdata = await call('siswaData', S.user.token); t = S.sdata.tugas.find(x => x.id === id); }
       if (!t.soal.length) throw new Error('Soal belum bisa dimuat. Periksa sinyal, lalu coba lagi.');
@@ -14254,6 +14451,9 @@ const act = {
         keluar: Math.max(r.keluar, sama ? lama.keluar : 0), detik: Math.max(r.detik, sama ? lama.detik : 0), sejak: sama ? lama.sejak || 0 : 0 };
       U.terkunci = !!r.terkunci || lewatBatas_(U);
       simpanUjian_(U);
+    } else if (!t.soal.length) { // baru saja dibuka
+      S.sdata = await call('siswaData', S.user.token); t = S.sdata.tugas.find(x => x.id === id) || t;
+      if (!t.soal.length) throw new Error('Soal belum bisa dibuka. Coba lagi sebentar.');
     }
     S.kuis = { t: t, i: 0, kunciSimpan: simpan, jawab: load(simpan) || {} };
     setCrumb('Tugas Saya / ' + t.judul);
@@ -14339,15 +14539,23 @@ const act = {
       if (t) S.tabTugas = statusSiswa_(t);
       S.tanyaBuka = i.idSumber; go(i.tab); return;
     }
-    if (i) { if (i.tab === 'tugas') S.tabTugas = i.key.slice(0, 2) === 'ku' ? 'dinilai' : i.key.slice(0, 2) === 'tb' ? 'belum' : S.tabTugas; if (i.tab === 'tugas' || i.tab === 'beranda') S.fokusTugas = i.key.split(':')[1]; go(i.tab); } },
+    if (i) { if (i.tab === 'tugas') S.tabTugas = i.key.slice(0, 2) === 'ku' ? 'dinilai' : ['tb', 'bk'].includes(i.key.slice(0, 2)) ? 'belum' : S.tabTugas; if (i.tab === 'tugas' || i.tab === 'beranda') S.fokusTugas = i.key.split(':')[1]; go(i.tab); } },
   /* --- latihan mandiri --- */
-  mulaiLatihan(id){
+  mulaiLatihan: id => jalan(async () => {
     if (S.lat && S.lat.t.kisi && S.lat.t.id === id) return mulaiKisi_(S.lat.t.kisi);
-    const t = semuaLatihan_(S.sdata).find(x => x.id === id);
-    const soal = acak_(t.soal);
-    S.lat = { t: t, soal: soal, i: 0, jawab: {}, draf: {} };
+    let t = semuaLatihan_(S.sdata).find(x => x.id === id);
+    if (t.jenis === 'latihan') {
+      if (lewatLatihan_(t)) throw new Error('Waktu latihan ini sudah lewat.');
+      if (!t.soal.length) {
+        if (t.pakaiToken && !await dialogIsi_('Mulai latihan', `<p style="margin:0"><b>${esc(t.judul)}</b></p>${ISIAN_TOKEN}`, () => call('bukaLatihan', S.user.token, id, bacaToken_(t)), 'Mulai')) return;
+        S.sdata = await call('siswaData', S.user.token); t = semuaLatihan_(S.sdata).find(x => x.id === id);
+        if (!t || !t.soal.length) throw new Error('Soal belum bisa dibuka. Coba lagi sebentar.');
+      }
+    }
+    const jam = t.jenis === 'latihan' && t.durasi ? { akhir: Date.now() + t.durasi * 6e4 } : {};
+    S.lat = Object.assign({ t: t, soal: t.jenis === 'latihan' && !t.acak ? t.soal.slice() : acak_(t.soal), i: 0, jawab: {}, draf: {} }, jam);
     setCrumb('Materi / Latihan'); window.scrollTo(0, 0); renderLatihan();
-  },
+  }),
   jawabLatihan(k){ const L = S.lat; L.jawab[L.soal[L.i].id] = k; renderLatihan(); bunyi(poin_(L.soal[L.i], k) === 1 ? 'benar' : 'salah'); },
   periksaLatihan(){
     const L = S.lat, q = L.soal[L.i], j = L.draf[q.id];
@@ -14355,9 +14563,10 @@ const act = {
     act.jawabLatihan(j);
   },
   latihanKe(i){ S.lat.i = i; window.scrollTo(0, 0); renderLatihan(); },
-  selesaiLatihan: () => jalan(async () => {
+  selesaiLatihan: habis => jalan(async () => {
     const L = S.lat, kosong = L.soal.map((q, i) => L.jawab[q.id] == null ? i + 1 : 0).filter(Boolean);
-    if (kosong.length && !await tanya(`Masih ada ${kosong.length} soal yang belum dijawab: nomor ${kosong.slice(0, 15).join(', ')}${kosong.length > 15 ? ', dan lainnya' : ''}. Tetap lihat hasil?`)) return;
+    if (!habis && kosong.length && !await tanya(`Masih ada ${kosong.length} soal yang belum dijawab: nomor ${kosong.slice(0, 15).join(', ')}${kosong.length > 15 ? ', dan lainnya' : ''}. Tetap lihat hasil?`)) return;
+    if (S.lat !== L || !$('#latIsi')) return; // waktunya habis saat pertanyaan ini terbuka
     const dihitung = L.soal.filter(q => q.jenis !== 'esai'), salah = dihitung.filter(q => poin_(q, L.jawab[q.id]) < 1);
     const nilai = dihitung.length ? Math.round((dihitung.length - salah.length) / dihitung.length * 100) : 100;
     const lat = load('latihan_' + S.user.id) || {}, x = lat[L.t.id] || { kali: 0, terbaik: 0 };
