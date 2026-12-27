@@ -1040,6 +1040,22 @@ h2+.atur-baris>summary{border-top:0}
 .tgt-kotak .tng .grow b,body.gelap .tgt-kotak .tng .grow b{color:inherit;font-size:16px}
 .tgt-kotak .tgt-sisa{display:inline-block;margin-bottom:4px;padding:2px 9px;border-radius:99px;background:#fff;color:var(--tk-tombol);font-size:12.5px;font-weight:800}
 .tgt-kotak .btn,body.gelap .tgt-kotak .btn{background:#fff;color:var(--tk-tombol);box-shadow:0 3px 0 var(--tk-tua)}
+/* Kotak "Presensi & jurnal hari ini" di beranda guru dan formulirnya: hijau terang, sama di mode terang dan gelap */
+.card.pjh{background:#7be39d;color:#0b3a20;box-shadow:0 4px 0 #3fae66}
+#kPresensiJurnal,.panggung+.dash{margin-top:60px} /* panggung di atasnya bermargin bawah -44px */
+.pjh .judul-kartu{flex-wrap:wrap}.pjh .judul-kartu svg{color:#0b3a20}
+.pjh .pjh-ket{margin:0;color:#0b3a20}
+.pjh-sesi{display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center;background:#fff;color:#12291b;border-radius:18px;padding:14px;margin-top:10px}
+.pjh-sesi .grow{min-width:170px}.pjh-sesi .grow>b{display:block;font:800 19px/1.2 var(--judul)}
+.pjh-sesi .pjh-mapel{font-weight:700;color:#15603a}.pjh-sesi .pjh-jam{font-size:15px}
+.pjh-tanda{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.pjh-tanda span{font-size:12.5px;font-weight:700;padding:3px 10px;border-radius:99px;background:#fdeccb;color:#6d4300}.pjh-tanda .sudah{background:#d5f5e0;color:#0f5c2e}
+.pjh .btn,body.gelap .pjh .btn{background:#12703a;color:#fff;box-shadow:0 3px 0 #0a4a25}
+.pjh .btn.sec,body.gelap .pjh .btn.sec{background:#e4f8eb;color:#0f5c2e;box-shadow:0 3px 0 #a9dcbb}
+.pjh .lnk,body.gelap .pjh .lnk{color:#0b3a20;text-decoration:underline}
+.pjh-info{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;margin:0}
+.pjh-info div{background:#fff;color:#12291b;border-radius:14px;padding:10px 12px}.pjh-info dt{font-size:13px;color:#3d5a48}.pjh-info dd{margin:0;font-weight:800;overflow-wrap:anywhere}
+@media(max-width:599px){.pjh-info{grid-template-columns:repeat(2,minmax(0,1fr))}.pjh-sesi .btn{width:100%}}
 .nilai-kotak{width:60px;height:60px;border-radius:20px;font-size:23px;transform:rotate(-4deg)}
 .stats div,.stats button{border-radius:18px}.stats b{font-size:28px}
 .stats span{font-size:13px}
@@ -2655,7 +2671,8 @@ function dasbor(token, hariIni) {
   perhatian.sort(function (a, b) { return b.alasan.length - a.alasan.length; });
   const hk = hariDari_(hariIni);
   const jadwalHariIni = daftarJadwal_(kelasSaya_(u)).filter(function (j) { return j.hari === hk; }).map(function (j) {
-    return Object.assign(j, { presensi: pert.some(function (x) { return x.idKelas === j.idKelas && x.tanggal === hariIni; }) });
+    const p = pert.find(function (x) { return x.idKelas === j.idKelas && x.tanggal === hariIni; });
+    return Object.assign(j, { presensi: !!p, jurnal: !!(p && p.materi) });
   });
   return { perluDinilai: perluDinilai, mintaUlang: mintaUlang, tugasAktif: tugasAktif.slice(0, 6), kelas: kelasRingkas, perhatian: perhatian.slice(0, 20), jadwalHariIni: jadwalHariIni, tanya: tanyaKini_(token) };
 }
@@ -2671,7 +2688,7 @@ function daftarJadwal_(kelasList) {
   kelasList.forEach(function (k) { peta[k.id] = k; });
   return ST.rows('Jadwal').filter(function (j) { return peta[j.idKelas]; }).map(function (j) {
     const k = infoKelas_(peta[j.idKelas]);
-    return { id: j.id, idKelas: j.idKelas, kelas: k.nama, mapel: k.mapel, ekor: k.ekor, hari: +j.hari, mulai: j.mulai,
+    return { id: j.id, idKelas: j.idKelas, kelas: k.nama, namaKelas: k.namaKelas, mapel: k.mapel, ekor: k.ekor, hari: +j.hari, mulai: j.mulai,
       selesai: j.selesai, jamKe: j.jamKe || '', ruang: j.ruang || '', catatan: j.catatan || '', semester: j.semester || '' };
   }).sort(function (a, b) { return a.hari - b.hari || a.mulai.localeCompare(b.mulai); });
 }
@@ -5585,7 +5602,7 @@ function keluar(diam, yakin){
 }
 function go(tab, yakin, mundur){
   if (!yakin && adaUbah_()) return pindah_(() => go(tab, true));
-  S.waliUbah = false; S.binaUbah = ''; S.aprUbah = S.nrUbah = false; S.aturBuka = {};
+  S.presPulang = ''; S.waliUbah = false; S.binaUbah = ''; S.aprUbah = S.nrUbah = false; S.aturBuka = {};
   const kini = semesterKini_();
   if (kini !== S.semKini){ SEMESTER_AKTIF = S.semKini = kini; S.g = null; tampilSemester(); } // aplikasi masih terbuka saat semester berganti
   tinggalkanUjian_(); modeUjian_(false);
@@ -5654,9 +5671,39 @@ const kartuLab_ = tebal => `<button class="card kartu-lab" ${labTutup_() ? 'hidd
   <div class="grow"><b class="${tebal ? 'mt-tebal' : ''}">Lab Virtual</b><div class="small muted">Mikroskop, fotosintesis, uji makanan, dan praktikum lain</div></div><span class="muted" aria-hidden="true">›</span></div></button>`;
 
 /* ================= GURU: Beranda ================= */
+/** Presensi dan jurnal dicatat sekali per kelas per hari, jadi beberapa sesi kelas yang sama digabung: { ..., jamKe: '1–2, 5–6', pukul }. */
+function gabungSesi_(jadwal){
+  const per = new Map();
+  jadwal.forEach(j => { if (!per.has(j.idKelas)) per.set(j.idKelas, []); per.get(j.idKelas).push(j); });
+  return [...per.values()].map(l => Object.assign({}, l[0], { jamKe: [...new Set(l.map(j => j.jamKe).filter(Boolean))].join(', '),
+    pukul: l.map(j => `${j.mulai}–${j.selesai}`.replace(/:/g, '.')).join(' dan ') }));
+}
+/** Sesi terjadwal satu kelas pada satu tanggal, atau null bila hari itu tidak ada jadwalnya. */
+const sesiTanggal_ = (idKelas, tanggal) => gabungSesi_((S.g.jadwal || []).filter(j => j.idKelas === idKelas && j.hari === hariKe(tanggal) && (!j.semester || j.semester === semesterDari_(tanggal))))[0] || null;
+/** Kotak hijau paling atas: satu baris per kelas yang diajar hari ini, dibuat dari jadwal mengajar. */
+function kartuPresensiJurnal_(jadwalHariIni, adaJadwal){
+  if (SEMESTER_AKTIF && SEMESTER_AKTIF !== semesterKini_()) return '';
+  const sesi = gabungSesi_(jadwalHariIni), sisa = sesi.filter(j => !j.jurnal).length, libur = libur_(hariIni());
+  const tanda = (sudah, nama) => `<span class="${sudah ? 'sudah' : ''}">${sudah ? '✓ ' + nama + ' terisi' : nama + ' belum'}</span>`;
+  return `<div class="card pjh" id="kPresensiJurnal"><div class="judul-kartu">${ikon('presensi', 26)}Presensi &amp; Jurnal Hari Ini</div>
+    <p class="small pjh-ket">${tglHari(hariIni())}${sesi.length ? ' · ' + (sisa ? sisa + ' kelas belum lengkap' : 'semua sudah lengkap') : ''}</p>
+    ${libur && sesi.length ? `<p class="small pjh-ket" style="margin-top:6px"><b>Hari libur: ${esc(libur)}.</b> Lewati saja bila tidak mengajar.</p>` : ''}
+    ${sesi.map(j => `<div class="pjh-sesi"><div class="grow"><b>${esc(j.namaKelas)}</b>
+        ${j.mapel ? `<div class="pjh-mapel">${esc(j.mapel)}</div>` : ''}
+        <div class="pjh-jam">${j.jamKe ? `Jam ke-${esc(j.jamKe)} · ` : ''}Pukul ${esc(j.pukul)}</div>
+        <div class="pjh-tanda">${tanda(j.presensi, 'Presensi')}${tanda(j.jurnal, 'Jurnal')}</div></div>
+      <button class="btn ${j.jurnal ? 'sec' : ''}" onclick="act.isiHariIni('${j.idKelas}')">${j.jurnal ? 'Lihat / ubah' : j.presensi ? 'Isi jurnal' : 'Isi presensi &amp; jurnal'}</button></div>`).join('')
+      || `<p style="margin:10px 0 0">${adaJadwal ? 'Tidak ada jadwal mengajar hari ini.' : 'Isi jadwal mengajar dulu, supaya presensi dan jurnal muncul otomatis di sini setiap hari.'} <button class="lnk" onclick="go('jadwal')">${adaJadwal ? 'Lihat jadwal' : 'Isi jadwal'}</button></p>`}
+    ${adaJadwal ? `<p class="small pjh-ket" style="margin-top:12px">Ada hari yang terlewat? <button class="lnk" onclick="act.jurnalTerlewat()">Isi manual</button></p>` : ''}</div>`;
+}
+/* Aplikasi dibiarkan terbuka sampai berganti hari: Beranda digambar ulang supaya daftarnya untuk hari yang baru. */
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && S.user && S.user.role === 'guru' && S.tab === 'beranda' && $('#kPresensiJurnal') && S.berandaTgl !== hariIni()) go('beranda');
+});
 async function gBeranda(){
   const [g, d] = await Promise.all([call('guruData', S.user.token), call('dasbor', S.user.token, hariIni())]);
   S.g = g;
+  S.berandaTgl = hariIni();
   perbaruiProfil_(g);
   const jam = new Date().getHours();
   const salam = jam < 11 ? 'Selamat pagi' : jam < 15 ? 'Selamat siang' : jam < 18 ? 'Selamat sore' : 'Selamat malam';
@@ -5668,34 +5715,24 @@ async function gBeranda(){
   main.innerHTML = `
     ${panggung_(esc(S.user.nama.replace(/,.*$/, '')), salamTanggal_(salam), mapel.length ? 'Guru ' + esc(mapel.join(', ')) : 'Guru',
       berikut ? (menit(berikut.selesai) > new Date().getHours() * 60 + new Date().getMinutes() ? `Pukul ${esc(berikut.mulai)} ada kelas ${esc(berikut.kelas)}.` : `Presensi ${esc(berikut.kelas)} hari ini belum dicatat.`) : totalNilai ? `${totalNilai} file menunggu dinilai.` : 'Semua beres hari ini.', tamanGuru_(d.kelas))}
-    <div class="angka3">
-      <button style="background:#fde4f0;color:#9c1f62" onclick="${lompat('bNilai')}"><b data-naik>${totalNilai}</b>file perlu dinilai</button>
-      <button style="background:#e6eaff;color:#2a3a9e" onclick="${lompat('bTenggat')}"><b data-naik>${d.tugasAktif.length}</b>tugas aktif</button>
-      <button style="background:#fff0c4;color:#7a4b00" onclick="${lompat('bPerhatian')}"><b data-naik>${d.perhatian.length}</b>siswa perlu perhatian</button>
-    </div>
-    <div class="pintas">${[['presensi', 'Presensi'], ['tugas', 'Tugas'], ['umum', 'Umumkan'], ['materi', 'Materi']].map(x =>
-      `<button onclick="go('${x[0]}')"><span style="background:${WARNA_TAB[x[0]]}">${ikon(x[0], 28)}</span>${x[1]}</button>`).join('')}</div>
-    <div id="kTukin"></div>
-    <div class="card" id="kOnline">${isiOnline_()}</div>
+    ${kartuPresensiJurnal_(d.jadwalHariIni, !!(g.jadwal || []).length)}
     <div class="dash">
       <div>
         <div class="card"><div class="judul-kartu">${ikon('jadwal', 26)}Jadwal Hari Ini<span class="small muted" style="margin-left:auto;font-weight:500">${NAMA_HARI_UI[new Date().getDay() || 7]}</span></div>
           ${d.jadwalHariIni.length ? d.jadwalHariIni.map(j => `<div class="sesi-ringkas">
             <div class="jam">${esc(j.mulai)}–${esc(j.selesai)}</div>
             <div class="grow"><b>${esc(j.kelas)}</b>${j.ekor ? ' · ' + esc(j.ekor) : ''}<div class="small muted">${[j.jamKe ? 'Jam ke-' + esc(j.jamKe) : '', j.ruang ? esc(j.ruang) : ''].filter(Boolean).join(' · ')}</div></div>
-            ${j.presensi ? '<span class="badge solid-ok">Sudah presensi</span>' : `<button class="btn sm" onclick="act.kePresensi('${j.idKelas}')">Presensi</button>`}
+            ${j.presensi ? '<span class="badge solid-ok">Sudah presensi</span>' : ''}
           </div>`).join('') : `<p class="muted" style="margin:12px 0 0">Tidak ada jadwal mengajar hari ini. <button class="lnk" onclick="go('jadwal')">Atur jadwal</button></p>`}
         </div>
-    ${kartuTanyaGuru_(d.tanya)}
-    ${d.mintaUlang.length ? `<div class="card"><h2>Minta kirim ulang</h2>${d.mintaUlang.map(r => `<div class="baris">
-        <div class="grow"><b>${esc(r.nama)}</b> <span class="muted small">· ${esc(r.kelas)}</span><div class="muted small">${esc(r.judul)}</div><div class="ku-alasan">${esc(r.alasan)}</div></div>
-        <button class="btn sm" onclick="pindah_(() => act.pantau('${r.id}'))">Lihat</button></div>`).join('')}</div>` : ''}
     <div class="card" id="bNilai"><h2>Perlu dinilai</h2>
       ${d.perluDinilai.length ? d.perluDinilai.map(t => `<div class="baris">
         <div class="grow"><b>${esc(t.judul)}</b><div class="muted small">${esc(t.kelas)} · ${t.jumlah} file belum dinilai</div></div>
         <button class="btn sm" onclick="pindah_(() => act.pantau('${t.id}'))">Nilai</button></div>`).join('') : '<p class="muted">Semua kiriman sudah dinilai. 👍</p>'}
     </div>
-
+    ${d.mintaUlang.length ? `<div class="card"><h2>Minta kirim ulang</h2>${d.mintaUlang.map(r => `<div class="baris">
+        <div class="grow"><b>${esc(r.nama)}</b> <span class="muted small">· ${esc(r.kelas)}</span><div class="muted small">${esc(r.judul)}</div><div class="ku-alasan">${esc(r.alasan)}</div></div>
+        <button class="btn sm" onclick="pindah_(() => act.pantau('${r.id}'))">Lihat</button></div>`).join('')}</div>` : ''}
     <div class="card" id="bTenggat"><h2>Tenggat terdekat</h2>
       ${d.tugasAktif.length ? d.tugasAktif.map(t => {
         const pct = t.jumlahSiswa ? Math.round(t.jumlahKumpul / t.jumlahSiswa * 100) : 0;
@@ -5707,7 +5744,7 @@ async function gBeranda(){
     </div>
       </div>
       <div>
-        <div class="card"><div class="judul-kartu">${ikon('kelas', 26)}Kelas Anda</div>
+        <div class="card"><div class="judul-kartu">${ikon('kelas', 26)}Kelas Saya</div>
           ${d.kelas.length ? '<p class="muted small" style="margin:0">Lingkaran dan ' + TEMA_[idTema_()].guru + ' menunjukkan kehadiran bulan ini.</p>' + d.kelas.map(k => `<div class="kelas-k">
             ${cincin_(k.persenHadir, warnaKelas(k.id))}
             <div class="grow"><button class="lnk" onclick="act.keNilai('${k.id}')">${esc(k.nama)}</button>
@@ -5722,6 +5759,9 @@ async function gBeranda(){
         : '<p class="muted">Tidak ada siswa yang perlu perhatian khusus.</p>'}
       <p class="muted small" style="margin-top:8px">Kriteria: tidak mengumpulkan ≥ 2 tugas, alpa ≥ 2 kali bulan ini, atau nilai akhir di bawah KKM.</p>
     </div>
+    <div class="card" id="kOnline">${isiOnline_()}</div>
+    ${kartuTanyaGuru_(d.tanya)}
+    <div id="kTukin"></div>
         <details class="card data-guru"><summary>Data guru</summary><dl class="info">
           <dt>Nama Lengkap</dt><dd>${esc(S.user.nama)}</dd>
           <dt>Username</dt><dd>${esc(g.profil.username || '-')}</dd>
@@ -5732,7 +5772,14 @@ async function gBeranda(){
         </dl>
           <div class="row" style="margin-top:14px"><button class="btn sm" onclick="go('akun')">Ubah</button></div></details>
       </div>
-    </div>`;
+    </div>
+    <div class="angka3">
+      <button style="background:#fde4f0;color:#9c1f62" onclick="${lompat('bNilai')}"><b data-naik>${totalNilai}</b>file perlu dinilai</button>
+      <button style="background:#e6eaff;color:#2a3a9e" onclick="${lompat('bTenggat')}"><b data-naik>${d.tugasAktif.length}</b>tugas aktif</button>
+      <button style="background:#fff0c4;color:#7a4b00" onclick="${lompat('bPerhatian')}"><b data-naik>${d.perhatian.length}</b>siswa perlu perhatian</button>
+    </div>
+    <div class="pintas">${[['presensi', 'Presensi'], ['tugas', 'Tugas'], ['umum', 'Umumkan'], ['materi', 'Materi']].map(x =>
+      `<button onclick="go('${x[0]}')"><span style="background:${WARNA_TAB[x[0]]}">${ikon(x[0], 28)}</span>${x[1]}</button>`).join('')}</div>`;
   hitungNaik_();
   denyutOnline_();
   ingatTukin_();
@@ -6091,7 +6138,10 @@ async function gPresensi(idK){
     const r = S.pres = await call('presensiHari', S.user.token, id, S.presTgl);
     S.presBukti = {};
     r.siswa.forEach(x => { if (x.bukti) S.presBukti[x.id] = x.bukti; });
-    main.innerHTML = seg + chipsKelas(id, 'act.kelasPresensi') + `
+    const kelas = S.g.kelas.find(k => k.id === id), sesi = sesiTanggal_(id, S.presTgl);
+    main.innerHTML = seg + chipsKelas(id, 'act.kelasPresensi') + (sesi ? `
+      <div class="card pjh"><p class="small pjh-ket" style="margin-bottom:8px">Terisi otomatis dari jadwal mengajar</p><dl class="pjh-info">
+        ${[['Kelas', kelas.namaKelas], ['Mapel', kelas.mapel || '-'], ['Jam ke-', sesi.jamKe || '-'], ['Pukul', sesi.pukul]].map(x => `<div><dt>${x[0]}</dt><dd>${esc(x[1])}</dd></div>`).join('')}</dl></div>` : '') + `
       <div class="card"><div class="row" style="justify-content:space-between">
         <div><h2 style="margin:0">${tglHari(S.presTgl)}</h2>
           <div class="small">${r.sudah ? '<span style="color:var(--ok)">✓ Presensi sudah tercatat</span>' : '<span class="muted">Belum dicatat</span>'}</div></div>
@@ -6118,10 +6168,7 @@ async function gPresensi(idK){
       </div>
       <div class="savebar"><span class="small muted">${esc(S.g.kelas.find(k => k.id === id).nama)}</span>
         <button class="btn" onclick="act.simpanPresensi()">Simpan presensi &amp; jurnal</button></div>`;
-    if (!r.jurnal.jamKe){
-      const jd = (S.g.jadwal || []).find(x => x.idKelas === id && x.hari === hariKe(S.presTgl) && x.jamKe);
-      if (jd) $('#jJam').value = jd.jamKe;
-    }
+    if (!r.jurnal.jamKe && sesi) $('#jJam').value = sesi.jamKe;
     S.presAwal = isiPresensi_();
     hitungHISA();
   } else if (S.presMode === 'semester'){
@@ -13439,6 +13486,9 @@ const act = {
   kelasNilai: id => pindah_(() => gNilai(id)),
   keNilai(id){ S.nilaiKelas = id; S.nilaiMode = 'akhir'; go('nilai'); },
   kePresensi(id){ S.presKelas = id; S.presMode = 'hari'; S.presTgl = hariIni(); go('presensi'); },
+  /** Dari kotak hijau di Beranda; sesudah disimpan kembali ke Beranda, supaya kelas berikutnya bisa langsung diisi. */
+  isiHariIni(id){ act.kePresensi(id); S.presPulang = id + '|' + S.presTgl; },
+  jurnalTerlewat(){ S.presMode = 'rekap'; S.presBulan = hariIni().slice(0, 7); go('presensi'); },
   bukaPresensi: ubah => pindah_(() => { Object.assign(S, ubah); return gPresensi(); }),
   kelasPresensi: id => act.bukaPresensi({ presKelas: id }),
   tanggalPresensi: el => jalan(async () => {
@@ -13462,7 +13512,9 @@ const act = {
     const isi = isiPresensi_();
     await call('simpanPresensi', S.user.token, S.presKelas, S.presTgl,
       { absen, jurnal: { jamKe: $('#jJam').value, materi: $('#jMateri').value, catatan: $('#jCatatan').value } });
-    S.presAwal = isi; toast('Presensi & jurnal tersimpan'); gPresensi();
+    S.presAwal = isi; toast('Presensi & jurnal tersimpan');
+    const pulang = S.presPulang === S.presKelas + '|' + S.presTgl; S.presPulang = '';
+    if (pulang) go('beranda'); else gPresensi();
   }),
   hapusPresensi: () => jalan(async () => {
     if (!await tanya('Hapus presensi dan jurnal tanggal ini?')) return;
