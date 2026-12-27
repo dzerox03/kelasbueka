@@ -518,7 +518,7 @@ function paHtml_(bagian, dok){
 const paKunci_ = () => 'perangkat_' + S.user.id;
 /** Sebelum SQL-nya dijalankan, dokumen disimpan di perangkat ini; sesudahnya dipindahkan sendiri ke akun. */
 /** Jenis yang ditolak database lama ("Data tidak valid"); disimpan di perangkat dulu. */
-const PA_BARU = ['kalender', 'atp'];
+const PA_BARU = ['kalender', 'atp', 'kisi'];
 async function paMuat_(){
   const lokal = load(paKunci_()) || [];
   let list;
@@ -559,7 +559,7 @@ async function paHapus_(id){
 }
 
 /* ================= Halaman ================= */
-const PA_TAB = [['atp', 'CP & ATP'], ['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
+const PA_TAB = [['atp', 'CP & ATP'], ['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['asesmen', 'Asesmen'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
 /* Buku catatan konseling dan anekdot siswa ada di berkas sendiri. */
 const BERKAS_CATATAN = 'catatan.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaCatatan_(){
@@ -574,6 +574,7 @@ async function tampilPerangkat_(){
 const paNama_ = x => x.jenis === 'program' ? `${x.data.mapel} kelas ${x.data.tingkat}` : x.jenis === 'atp' ? `${x.data.mapel} Fase ${x.data.fase}` : x.data.judul;
 function paGambar_(){
   const t = S.pa.tab, list = S.pa.list.filter(x => x.jenis === t), chip = `<div class="chips kelas-bar">${PA_TAB.map(x => `<button class="chip ${x[0] === t ? 'on' : ''}" aria-pressed="${x[0] === t}" onclick="aksiPa.tab('${x[0]}')">${x[1].replace('&', '&amp;')}</button>`).join('')}</div>`;
+  if (t === 'asesmen') return kgHalaman_(chip); // lihat kisi-guru.js
   if (t === 'kalender') { main.innerHTML = chip + paGambarKalender_(); return; }
   if (t === 'catatan') { main.innerHTML = chip + '<div id="ctIsi"><p class="muted">Memuat catatan…</p></div>'; jalan(bukaCatatan_); return; }
   const KET = {

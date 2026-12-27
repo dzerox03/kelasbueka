@@ -6057,7 +6057,7 @@ function keluar(diam, yakin){
   if (!diam && !yakin && adaUbah_()) return pindah_(() => keluar(false, true));
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
-  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.ct = null; S.ctKelas = ''; store('tugas_sesi');
+  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; S.ct = null; S.ctKelas = ''; store('tugas_sesi');
   cacheCfg_('akun', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
@@ -9637,9 +9637,25 @@ function renderLaporan(){
 
 /* ================= GURU: Perangkat Ajar ================= */
 const BERKAS_PULIH = 'pulih.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
-const BERKAS_PERANGKAT = 'perangkat.js?v=5'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PERANGKAT = 'perangkat.js?v=6'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_KISI_GURU = 'kisi-guru.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+/** Kisi-kisi guru memakai CP, tujuan, dan pembuat dokumen dari Perangkat Ajar. */
+let prosesKisi_;
+function muatKisiGuru_(pesan = 'Kisi-kisi belum bisa dimuat.'){ // satu kali muat, walau editor digambar ulang selagi berkasnya diambil
+  if (!prosesKisi_) prosesKisi_ = (async () => { await muatSkrip_(BERKAS_PERANGKAT, pesan); await muatSkrip_(BERKAS_KISI_GURU, pesan); })().catch(e => { prosesKisi_ = null; throw e; });
+  return prosesKisi_;
+}
+/** Menggambar kisi-kisi di bawah editor soal. Kegagalannya tidak mengganggu soal yang sedang diisi. */
+async function kisiOtomatis_(){
+  if (!$('#kgKotak')) return;
+  try { await muatKisiGuru_(); if ($('#kgKotak')) await kgEditor_(); }
+  catch(e){ const k = $('#kgKotak'); if (k) k.innerHTML = '<div class="card"><h2>Kisi-kisi soal</h2><p class="small">Kisi-kisi belum bisa dimuat. Periksa koneksi internet.</p><button class="btn sec sm" onclick="kisiOtomatis_()">Coba lagi</button></div>'; }
+}
+let jamKisi_;
+main.addEventListener('input', () => { if ($('#kgKotak')) { clearTimeout(jamKisi_); jamKisi_ = setTimeout(() => { if ($('#kgKotak')) { bacaSoalEditor(); kisiOtomatis_(); } }, 900); } });
+main.addEventListener('change', e => { if ($('#kgKotak') && e.target.closest('.soal-ed')) { clearTimeout(jamKisi_); jamKisi_ = setTimeout(() => { if ($('#kgKotak')) { bacaSoalEditor(); kisiOtomatis_(); } }, 300); } });
 async function gPerangkat(){
-  await muatSkrip_(BERKAS_PERANGKAT, 'Perangkat Ajar belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
+  await muatKisiGuru_('Perangkat Ajar belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
   if (S.user && S.tab === 'ajar') await tampilPerangkat_();
 }
 
@@ -10006,11 +10022,13 @@ function renderSoalEditor(scroll){
       ${baru ? `<div class="row gbr-alat" style="margin-top:8px">${q.gambar ? `<label class="mt-ukur">Ukuran<input type="range" min="20" max="100" step="5" value="100" data-ukur="${i}" aria-label="Ukuran gambar soal ${i + 1}" oninput="act.soalUkur(${i}, this)"><b></b></label><button class="btn sec sm" onclick="act.soalPotong(${i})">Potong</button>` : ''}<label class="btn sec sm" style="margin:0;cursor:pointer">${q.gambar ? 'Ganti gambar' : '+ Gambar'}<input type="file" accept="image/*" hidden onchange="act.soalGambar(${i}, this)"></label>${q.gambar ? `<button class="btn danger sm" onclick="act.soalGambarHapus(${i})">Hapus gambar</button>` : ''}</div>` : ''}
       ${isiSoalEd_(q, i)}
     </div>`).join('') || '<div class="card"><p class="muted">Belum ada soal. Tambahkan satu per satu, ambil dari bank soal, atau tempel dari teks.</p></div>'}
+    <div id="kgKotak"></div>
     ${t.draf ? `<div class="savebar"><span class="small muted" id="bsoTerisi"></span><button class="btn" onclick="act.bagikanSoal()">Lanjut bagikan</button></div>`
       : `<div class="savebar"><span class="small muted">${list.length} soal</span><button class="btn" onclick="act.simpanSoal()">Simpan soal</button></div>`}`;
   if (t.draf) simpanDraf_();
   pasangGambar_(); pesanTemplate_(); $$('.soal-ed img[data-gbr]').forEach(img => { img.complete && img.src ? ukurAwal_(img) : img.addEventListener('load', () => ukurAwal_(img), { once: true }); });
   if (scroll != null) window.scrollTo(0, scroll);
+  kisiOtomatis_();
 }
 /** Mengurai soal dari teks, contoh:
  *  1. Pertanyaan …
@@ -10067,13 +10085,13 @@ function renderBank(){
   const B = S.bank, topik = [...new Set(B.list.map(q => q.topik))].sort((a, b) => a.localeCompare(b, 'id'));
   main.innerHTML = `
     <div class="card" id="bankSoal"><h2>${B.editor ? 'Ambil dari bank soal' : 'Bank soal'}</h2>
-      <p class="muted small">Setiap soal kuis dan latihan yang Anda simpan masuk ke sini otomatis. Topiknya memakai judul tugas.</p>
+      <p class="muted small">Setiap soal kuis dan latihan yang Anda simpan masuk ke sini otomatis. Topiknya memakai judul tugas.${B.editor ? '' : ' Pilih beberapa soal, lalu tekan <b>Asesmen</b> untuk membuat naskah dan kisi-kisinya.'}</p>
       <div class="form"><input id="bkCari" type="search" value="${esc(B.cari || '')}" placeholder="Cari kata dalam soal" aria-label="Cari soal" oninput="S.bank.cari=this.value;S.bank.batas=40;isiBank_()">
         <div class="dua-kol"><select id="bkTopik" aria-label="Topik" onchange="S.bank.topik=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua topik</option>${topik.map(t => `<option ${B.topik === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
           <select aria-label="Jenis soal" onchange="S.bank.jenis=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua jenis</option>${Object.keys(JENIS_SOAL).map(k => `<option value="${k}" ${B.jenis === k ? 'selected' : ''}>${JENIS_SOAL[k]}</option>`).join('')}</select></div></div>
       <div id="bkIsi"></div></div>
     <div class="savebar"><span class="small muted" id="bkInfo"></span>${B.editor ? '<button class="btn" onclick="act.bankPakai()">Tambahkan</button>'
-      : '<button class="btn sec" onclick="act.bankTopik()">Ganti topik</button><button class="btn danger" onclick="act.bankHapus()">Hapus</button>'}</div>`;
+      : '<button class="btn" aria-label="Jadikan asesmen" onclick="act.bankAsesmen()">Asesmen</button><button class="btn sec" aria-label="Ganti topik" onclick="act.bankTopik()">Topik</button><button class="btn danger" onclick="act.bankHapus()">Hapus</button>'}</div>`;
   isiBank_();
 }
 function isiBank_(){
@@ -13819,7 +13837,9 @@ const act = {
     await simpanLebar_();
     const list = S.soalEdit.filter(q => !soalKosong_(q)).map(rapikanSoal_);
     const n = await call('simpanSoal', S.user.token, S.soalTugas.id, list);
-    toast(n + ' soal tersimpan');
+    let kisi = '';
+    if ($('#kgKartu')) try { await kgSesudahSimpan_(S.soalTugas.judul, S.soalEdit.filter(q => !soalKosong_(q))); } catch(e){ kisi = '. Kisi-kisinya belum tersimpan: ' + e.message; }
+    toast(n + ' soal tersimpan' + kisi, !!kisi);
     S.g = null; S.soalAwal = JSON.stringify(S.soalEdit);
     if (S.soalTugas.jenis === 'latihan') go('tugas'); else act.pantau(S.soalTugas.id);
   }),
@@ -13899,7 +13919,7 @@ const act = {
     await simpanLebar_(); simpanDraf_();
     await pastikanGuru();
     const lat = t.jenis === 'latihan', besar = ['uh', 'pts', 'pas'].indexOf(f.untuk) >= 0;
-    let n = 0, sem = '';
+    let n = 0, sem = '', judul = '', kisi = '';
     const ok = await dialogIsi_('Bagikan ke siswa', `<div class="form">
       <label>Judul<input id="bJudul" maxlength="150" value="${esc(t.judul)}"></label>
       <div><label>Kelas</label><div class="pilih-kelas" id="bKelas">${S.g.kelas.map(k => { const on = f.kelas.indexOf(k.id) >= 0; return `<label class="${on ? 'on' : ''}"><input type="checkbox" value="${k.id}" ${on ? 'checked' : ''} onchange="this.parentNode.classList.toggle('on', this.checked)">${esc(k.nama)}</label>`; }).join('')}</div></div>
@@ -13911,6 +13931,7 @@ const act = {
       sem = v ? semesterDari_(v) : '';
       const kirim = () => call('buatKuis', S.user.token, { idKelasList: $$('#bKelas input:checked').map(i => i.value), jenis: t.jenis, kategori: lat ? 'Tugas' : $('#bKat').value, judul: $('#bJudul').value,
         deskripsi: 'Materi: ' + f.materi + (f.kisi.length && $('#bKisi').checked ? '\n\nKisi-kisi:\n' + f.kisi.map(x => '• ' + x).join('\n') : ''), tautan: '', tenggat: v ? new Date(v).toISOString() : '', ...(lat ? {} : bacaUjian_('b')) }, isi.map(rapikanSoal_));
+      judul = $('#bJudul').value.trim();
       try { n = await kirim(); }
       catch(e){ // gambar draf yang lama tidak dipakai dihapus server; salinannya di perangkat dikirim lagi
         if (!/belum terunggah/.test(e.message)) throw e;
@@ -13919,8 +13940,9 @@ const act = {
       }
     }, 'Bagikan');
     if (!ok) return;
+    if ($('#kgKartu')) try { await kgSesudahSimpan_(judul, isi); } catch(e){ kisi = '. Kisi-kisinya belum tersimpan: ' + e.message; }
     clearTimeout(jamDraf_); store(kunciDraf_()); S.soalTugas = null; S.soalEdit = []; S.bso = null; S.g = null; main.innerHTML = '';
-    toast(`${isi.length} soal dibagikan ke ${n} kelas` + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : '')); go('tugas', true);
+    toast(`${isi.length} soal dibagikan ke ${n} kelas` + (sem !== SEMESTER_AKTIF ? ', tersimpan di semester ' + namaSemester_(sem) : '') + kisi, !!kisi); go('tugas', true);
   }),
   /* --- peringatan ujian --- */
   akhiriUjian: id => jalan(async () => {
@@ -14032,6 +14054,7 @@ const act = {
       () => call('ubahBank', S.user.token, ids, $('#bkNama').value))) return;
     S.bank.list = await call('dataBank', S.user.token); S.bank.pilih = new Set(); S.bank.topik = ''; renderBank(); toast('Topik diperbarui');
   }),
+  bankAsesmen: () => jalan(async () => { if (!S.bank.pilih.size) throw new Error('Pilih soalnya dulu.'); await muatKisiGuru_(); aksiKg.dariBank(); }),
   bankHapus: () => jalan(async () => {
     const ids = [...S.bank.pilih]; if (!ids.length) throw new Error('Pilih soalnya dulu.');
     if (!await tanya(`Hapus ${ids.length} soal dari bank? Kuis yang sudah memakai soal ini tidak berubah.`)) return;
