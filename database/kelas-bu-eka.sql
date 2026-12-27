@@ -401,6 +401,9 @@ create table if not exists public.kuis_susulan (
   sampai    timestamptz not null,
   primary key (id_tugas, id_siswa)
 );
+-- tutup = guru mengakhiri kuis untuk siswa ini; sampai = waktu ditutup, dan tidak ada izin susulan
+alter table public.kuis_susulan add column if not exists tutup boolean not null default false;
+-- [akhir: tutup]
 alter table public.kuis_susulan enable row level security;
 revoke all on public.kuis_susulan from public, anon, authenticated;
 -- pengerjaan kuis mode ujian: waktu mulai, jawaban sementara, dan catatan keluar halaman
@@ -680,6 +683,7 @@ begin
               'dijawab', coalesce(public._iso(r.dijawab), ''), 'dikirim', coalesce(public._iso(r.dikirim), '')) order by r.dibuat), '[]'::jsonb)
              from public.kirim_ulang r join public.tugas t on t.id = r.id_tugas join public.kelas k on k.id = t.id_kelas
              where k.id_guru = p_guru and t.tenggat between v_a and v_b),
+    'Akhiri', true, -- guru bisa mengakhiri kuis siswa
     'Versi', 5, -- kemampuan database, dibaca aplikasi
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
@@ -795,6 +799,7 @@ begin
               'status', r.status, 'alasan', r.alasan, 'dibuat', public._iso(r.dibuat), 'catatan', r.catatan,
               'dijawab', coalesce(public._iso(r.dijawab), ''), 'dikirim', coalesce(public._iso(r.dikirim), ''))), '[]'::jsonb)
              from public.kirim_ulang r where r.id_siswa = s.id_user),
+    'Akhiri', true,
     'Versi', 5,
     'Materi', (select coalesce(jsonb_agg(jsonb_build_object('id', m.id, 'idGuru', m.id_guru, 'judul', m.judul,
               'deskripsi', m.deskripsi, 'kelas', to_jsonb(m.kelas)::text, 'fileId', m.file_path, 'fileNama', m.file_nama,
@@ -1596,10 +1601,10 @@ begin
   return i;
 end $$;
 
--- batas waktu satu siswa: tenggat, atau izin susulannya bila lebih lama
+-- batas waktu satu siswa: tenggat, izin susulannya bila lebih lama, atau saat guru mengakhiri kuisnya
 create or replace function public._batas_kuis(t public.tugas, p_siswa uuid)
 returns timestamptz language sql stable security definer set search_path = public as $$
-  select greatest(t.tenggat, max(i.sampai)) from public.kuis_susulan i where i.id_tugas = t.id and i.id_siswa = p_siswa
+  select case when bool_or(i.tutup) then max(i.sampai) else greatest(t.tenggat, max(i.sampai)) end from public.kuis_susulan i where i.id_tugas = t.id and i.id_siswa = p_siswa
 $$;
 
 -- Kuis remedial berlaku untuk siswa yang nilai tugas asalnya di bawah KKM, atau yang tidak mengerjakannya sampai batas waktu.
@@ -2497,12 +2502,37 @@ create or replace function public.data_susulan(p_token text)
 returns jsonb language plpgsql stable security definer set search_path = public as $$
 declare s public.sesi := public._sesi(p_token);
 begin
-  return (select coalesce(jsonb_agg(jsonb_build_object('idTugas', i.id_tugas, 'idSiswa', i.id_siswa, 'sampai', public._iso(i.sampai))), '[]'::jsonb)
+  return (select coalesce(jsonb_agg(jsonb_build_object('idTugas', i.id_tugas, 'idSiswa', i.id_siswa, 'sampai', public._iso(i.sampai), 'tutup', i.tutup::text)), '[]'::jsonb)
             from public.kuis_susulan i join public.tugas t on t.id = i.id_tugas join public.kelas k on k.id = t.id_kelas
            where case when s.peran = 'guru' then k.id_guru = s.id_user else i.id_siswa = s.id_user end);
 end $$;
 
 -- p_sampai kosong = izin dicabut
+-- Guru mengakhiri kuis untuk satu siswa, atau untuk semua yang belum selesai bila p_siswa null. Jawaban yang sudah
+-- tersimpan dinilai; siswa yang belum mulai tidak bisa mulai lagi. Dibuka lagi dengan atur_susulan.
+create or replace function public.akhiri_ujian(p_token text, p_tugas uuid, p_siswa uuid)
+returns jsonb language plpgsql security definer set search_path = public as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas := public._cek_tugas(s.id_user, p_tugas); x uuid; m public.kuis_mulai; ada boolean; v_akhir timestamptz; n int := 0; v_tutup int := 0;
+begin
+  if t.jenis <> 'kuis' then raise exception 'Tugas ini bukan kuis.'; end if;
+  for x in select sw.id from public.siswa sw where sw.id_kelas = public._induk(t.id_kelas) and (p_siswa is null or sw.id = p_siswa)
+              and (t.remedial_dari is null or public._ikut_remedial(sw.id, t)) loop
+    select * into m from public.kuis_mulai where id_tugas = p_tugas and id_siswa = x for update;
+    ada := found and (t.durasi > 0 or t.pantau);
+    continue when exists (select 1 from public.kumpul where id_tugas = p_tugas and id_siswa = x and (jawaban is not null or nilai is not null));
+    if ada then
+      v_akhir := least(now(), public._akhir_ujian(t, m));
+      perform public._simpan_kuis(t, x, m.jawaban, v_akhir);
+      n := n + 1;
+    end if;
+    insert into public.kuis_susulan (id_tugas, id_siswa, sampai, tutup) values (p_tugas, x, least(now(), public._batas_kuis(t, x)), true)
+    on conflict (id_tugas, id_siswa) do update set sampai = excluded.sampai, tutup = true;
+    v_tutup := v_tutup + 1;
+  end loop;
+  if p_siswa is not null and v_tutup = 0 then raise exception 'Siswa ini sudah selesai atau tidak ada di kelas ini.'; end if;
+  return jsonb_build_object('dinilai', n, 'ditutup', v_tutup);
+end $$;
+
 create or replace function public.atur_susulan(p_token text, p_tugas uuid, p_siswa uuid, p_sampai timestamptz)
 returns boolean language plpgsql security definer set search_path = public as $$
 declare s public.sesi := public._sesi(p_token, 'guru'); t public.tugas;
@@ -2518,8 +2548,8 @@ begin
   -- waktu ujiannya sudah habis tetapi belum pernah terkirim: mulai lagi dari awal
   delete from public.kuis_mulai m where m.id_tugas = p_tugas and m.id_siswa = p_siswa and t.durasi > 0 and m.mulai + make_interval(mins => t.durasi) < now()
     and not exists (select 1 from public.kumpul c where c.id_tugas = p_tugas and c.id_siswa = p_siswa and c.jawaban is not null);
-  insert into public.kuis_susulan values (p_tugas, p_siswa, p_sampai)
-  on conflict (id_tugas, id_siswa) do update set sampai = excluded.sampai;
+  insert into public.kuis_susulan (id_tugas, id_siswa, sampai) values (p_tugas, p_siswa, p_sampai)
+  on conflict (id_tugas, id_siswa) do update set sampai = excluded.sampai, tutup = false;
   return true;
 end $$;
 
@@ -3336,7 +3366,7 @@ begin
               'login', 'kenali_perangkat', 'logout', 'ganti_sandi', 'tambah_guru', 'simpan_komentar', 'data_guru', 'data_guru_semester', 'data_siswa',
               'tambah_kelas', 'tambah_mapel', 'ubah_kelas', 'simpan_setelan', 'hapus_kelas', 'tambah_siswa', 'ubah_siswa', 'pindah_siswa', 'hapus_siswa', 'hapus_semua_siswa', 'reset_sandi',
               'buat_tugas', 'ubah_tugas', 'salin_tugas', 'hapus_tugas', 'simpan_nilai', 'simpan_remedial', 'atur_kelompok', 'atur_rubrik',
-              'simpan_presensi', 'hapus_presensi', 'data_rekap_manual', 'simpan_rekap_manual', 'simpan_jadwal', 'hapus_jadwal', 'salin_jadwal', 'simpan_soal', 'kirim_kuis', 'data_susulan', 'atur_susulan',
+              'simpan_presensi', 'hapus_presensi', 'data_rekap_manual', 'simpan_rekap_manual', 'simpan_jadwal', 'hapus_jadwal', 'salin_jadwal', 'simpan_soal', 'kirim_kuis', 'data_susulan', 'atur_susulan', 'akhiri_ujian',
               'mulai_kuis', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'catat_curang', 'kunci_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
               'simpan_pengumuman', 'hapus_pengumuman', 'simpan_materi', 'hapus_materi', 'simpan_sikap', 'hapus_sikap',
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
