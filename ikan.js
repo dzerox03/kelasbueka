@@ -105,7 +105,9 @@ function levelIkan_(n){
 }
 /** diambil dari belakang: soal perairan ini yang belum pernah dijawab benar, lalu soal umum, lalu perairan lain, lalu yang sudah */
 function antreIkan_(id){
-  const s = new Set(dataIkan_().ikanSudah), belum = q => !s.has(sidikSoal_(q[0])), lain = [].concat(...Object.keys(SOAL_PERAIRAN).filter(k => k !== id).map(k => SOAL_PERAIRAN[k]));
+  const s = new Set(dataIkan_().ikanSudah), belum = q => !s.has(sidikSoal_(q[0])), paket = soalPaket_('ikan');
+  if (paket) return acak_(paket.filter(q => !belum(q))).concat(acak_(paket.filter(belum)));
+  const lain = [].concat(...Object.keys(SOAL_PERAIRAN).filter(k => k !== id).map(k => SOAL_PERAIRAN[k]));
   return acak_(SOAL_IKAN.filter(q => !belum(q))).concat(...[lain, SOAL_IKAN_UMUM, SOAL_PERAIRAN[id]].map(b => acak_(b.filter(belum))));
 }
 function catatSoalIkan_(tanya){

@@ -16,7 +16,7 @@ const PULIH_TABEL = {
   wali_catatan: { acuan: { id_kelas: 'kelas', id_siswa: 'siswa' } },
   catatan_siswa: { acuan: { id_siswa: 'siswa' } },
   tanya: { acuan: { id_kelas: 'kelas', id_siswa: 'siswa', id_tugas: 'tugas', id_materi: 'materi' } },
-  kisi: { acuan: {} }, bank_soal: { acuan: {} }, perangkat_ajar: { acuan: {} },
+  kisi: { acuan: {} }, bank_soal: { acuan: {} }, paket_game: { acuan: {} }, perangkat_ajar: { acuan: {} },
   soal: { anak: true, acuan: { id_tugas: 'tugas' } },
   kumpul: { anak: true, acuan: { id_tugas: 'tugas', id_siswa: 'siswa' } },
   kuis_susulan: { anak: true, acuan: { id_tugas: 'tugas', id_siswa: 'siswa' } },
@@ -48,7 +48,8 @@ const PULIH_KELOMPOK = [
   ['perangkat_ajar', 'Perangkat Ajar', r => [(r.data && (r.data.judul || r.data.mapel)) || r.jenis, r.jenis]],
   ['kisi', 'Kisi-kisi', r => [r.judul, 'Bab ' + r.bab]],
   ['jadwal', 'Jadwal mengajar'], ['sikap', 'Catatan sikap'], ['wali_catatan', 'Pembinaan dan prestasi di Wali Kelas'],
-  ['catatan_siswa', 'Catatan konseling dan anekdot'], ['tanya', 'Pertanyaan siswa'], ['bank_soal', 'Bank soal']
+  ['catatan_siswa', 'Catatan konseling dan anekdot'], ['tanya', 'Pertanyaan siswa'], ['bank_soal', 'Bank soal'],
+  ['paket_game', 'Paket game', r => [r.nama, r.soal.length + ' soal']]
 ];
 const pulihKelas_ = (r, d) => (d.kelas.find(k => k.id === r.id_kelas) || {}).nama || 'Kelas tidak dikenal';
 

@@ -214,6 +214,22 @@ create table if not exists public.lab_kerja (
 alter table public.lab_kerja enable row level security;
 -- praktikum Lab Virtual yang tampil bagi siswa kelas ini: null = semua, [] = tidak ada, selain itu daftar kodenya
 alter table public.kelas add column if not exists lab jsonb;
+-- game yang tampil bagi siswa kelas ini: null = semua, [] = hanya paket game, selain itu daftar kodenya
+alter table public.kelas add column if not exists game jsonb;
+-- paket game: satu kumpulan soal guru untuk beberapa game sekaligus, dibagikan ke kelas utama yang dipilih
+create table if not exists public.paket_game (
+  id       uuid primary key default gen_random_uuid(),
+  id_guru  uuid not null references public.guru(id) on delete cascade,
+  nama     text not null,
+  kelas    uuid[] not null default '{}',
+  game     jsonb not null default '[]'::jsonb,
+  soal     jsonb not null default '[]'::jsonb, -- [pertanyaan, benar], [pertanyaan, 'Benar'/'Salah', lawannya], atau [pertanyaan, benar, salah, salah]
+  aktif    boolean not null default true,
+  dibuat   timestamptz not null default now()
+);
+create index if not exists paket_game_guru on public.paket_game (id_guru);
+alter table public.paket_game enable row level security;
+revoke all on public.paket_game from public, anon, authenticated;
 revoke all on public.skor_game, public.soal_game from public, anon, authenticated;
 revoke all on public.guru, public.kelas, public.siswa, public.tugas, public.kumpul,
               public.pertemuan, public.absen, public.sesi, public.jadwal, public.pengumuman,
@@ -2152,7 +2168,7 @@ begin
     when p_tabel = 'tanya' then kls || ' and ' || sis || ' and (x.id_tugas is null or ' || tgs || ') and (x.id_materi is null or exists (select 1 from public.materi m where m.id = x.id_materi and m.id_guru = $1))'
     when p_tabel = 'tanya_balas' then 'exists (select 1 from public.tanya q join public.kelas k on k.id = q.id_kelas where q.id = x.id_tanya and k.id_guru = $1)'
     when p_tabel = 'materi_isi' then 'exists (select 1 from public.materi m where m.id = x.id_materi and m.id_guru = $1)'
-    when p_tabel in ('materi', 'bank_soal', 'kisi', 'perangkat_ajar', 'tukin', 'gambar_soal', 'materi_gambar') then 'x.id_guru = $1'
+    when p_tabel in ('materi', 'bank_soal', 'paket_game', 'kisi', 'perangkat_ajar', 'tukin', 'gambar_soal', 'materi_gambar') then 'x.id_guru = $1'
   end;
 end $$;
 
@@ -2180,7 +2196,7 @@ begin
   for r in select e.key, e.value from jsonb_each(p_id) e loop
     if r.key = 'nis' then
       select coalesce(jsonb_agg(z), '[]'::jsonb) into v from jsonb_array_elements_text(r.value) z where not exists (select 1 from public.siswa x where x.nis = z);
-    elsif r.key in ('kelas', 'siswa', 'tugas', 'materi', 'pertemuan', 'jadwal', 'pengumuman', 'sikap', 'wali_catatan', 'kisi', 'perangkat_ajar', 'bank_soal', 'tanya', 'catatan_siswa') then
+    elsif r.key in ('kelas', 'siswa', 'tugas', 'materi', 'pertemuan', 'jadwal', 'pengumuman', 'sikap', 'wali_catatan', 'kisi', 'perangkat_ajar', 'bank_soal', 'paket_game', 'tanya', 'catatan_siswa') then
       execute format('select coalesce(jsonb_agg(z), ''[]''::jsonb) from jsonb_array_elements_text($1) z where not exists (select 1 from public.%I x where x.id = z::uuid)', r.key) into v using r.value;
     else raise exception 'Tabel tidak dikenal.';
     end if;
@@ -2230,7 +2246,7 @@ declare v jsonb := '{}'::jsonb; isi jsonb; semua jsonb := '[]'::jsonb; n text;
 begin
   foreach n in array array['guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen',
     'jadwal', 'pengumuman', 'materi', 'sikap', 'skor_game', 'soal_game', 'wali_kelas', 'wali_biodata',
-    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'catatan_siswa', 'materi_isi', 'pelanggaran',
+    'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'lab_kerja', 'bank_soal', 'paket_game', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'perangkat_ajar', 'catatan_siswa', 'materi_isi', 'pelanggaran',
     'pelanggaran_jenis', 'gambar_soal', 'materi_gambar'] loop
     continue when to_regclass('public.' || n) is null;
     if n not in ('gambar_soal', 'materi_gambar') then -- gambar hanya ada di lembar pemulihan
@@ -2532,7 +2548,10 @@ begin
   if s.peran = 'siswa' then select id_kelas into v from public.siswa where id = s.id_user;
   else perform public._cek_kelas(s.id_user, v); v := public._induk(v); end if;
   select * into k from public.kelas where id = v;
-  return jsonb_build_object('papan', k.papan_skor,
+  return case when s.peran = 'siswa' then jsonb_build_object('game', k.game,
+      'paket', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nama', p.nama, 'game', p.game, 'soal', p.soal) order by p.dibuat desc), '[]'::jsonb)
+                  from public.paket_game p where p.id_guru = k.id_guru and p.aktif and v = any(p.kelas)))
+    else '{}'::jsonb end || jsonb_build_object('papan', k.papan_skor,
     'soal', coalesce((select g.soal from public.soal_game g where g.id_kelas = v), '[]'::jsonb),
     'siswa', (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nama', x.nama, 'avatar', x.avatar,
         'skor', (select coalesce(jsonb_object_agg(g.game, jsonb_build_object('terbaik', g.terbaik, 'kali', g.kali, 'terakhir', public._iso(g.terakhir))), '{}'::jsonb)
@@ -2596,6 +2615,81 @@ begin
     perform public._cek_kelas(s.id_user, i);
     update public.kelas set lab = v where id = public._induk(i);
   end loop;
+  return true;
+end $$;
+
+-- Game per kelas dan paket game (halaman guru)
+create or replace function public.data_paket(p_token text)
+returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  return jsonb_build_object(
+    'kelas', (select coalesce(jsonb_object_agg(k.id, k.game), '{}'::jsonb) from public.kelas k where k.id_guru = s.id_user and k.induk is null),
+    'paket', (select coalesce(jsonb_agg(jsonb_build_object('id', p.id, 'nama', p.nama, 'kelas', p.kelas, 'game', p.game, 'soal', p.soal, 'aktif', p.aktif) order by p.dibuat desc), '[]'::jsonb)
+                from public.paket_game p where p.id_guru = s.id_user));
+end $$;
+
+create or replace function public._cek_daftar_game(p_game jsonb)
+returns void language plpgsql immutable set search_path = public as $$
+begin
+  if jsonb_typeof(p_game) is distinct from 'array' or jsonb_array_length(p_game) > 50 then raise exception 'Daftar game tidak valid.'; end if;
+  if exists (select 1 from jsonb_array_elements(p_game) e where jsonb_typeof(e) <> 'string' or e #>> '{}' !~ '^[a-z]{2,12}$') then raise exception 'Daftar game tidak valid.'; end if;
+end $$;
+
+create or replace function public.atur_game(p_token text, p_kelas jsonb, p_game jsonb)
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); i uuid; v jsonb := nullif(p_game, 'null'::jsonb);
+begin
+  if jsonb_typeof(coalesce(p_kelas, 'null'::jsonb)) <> 'array' or jsonb_array_length(p_kelas) = 0 then raise exception 'Pilih minimal satu kelas.'; end if;
+  if v is not null then perform public._cek_daftar_game(v); end if;
+  for i in select x::uuid from jsonb_array_elements_text(p_kelas) x loop
+    perform public._cek_kelas(s.id_user, i);
+    update public.kelas set game = v where id = public._induk(i);
+  end loop;
+  return true;
+end $$;
+
+-- p_id kosong = paket baru
+create or replace function public.simpan_paket(p_token text, p_id uuid, p_data jsonb)
+returns uuid language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru'); v_nama text := trim(coalesce(p_data->>'nama', '')); v_kelas uuid[] := '{}'; v_soal jsonb := coalesce(p_data->'soal', '[]'::jsonb);
+        q jsonb; n int := 0; i uuid; v_id uuid;
+begin
+  if v_nama = '' or length(v_nama) > 80 then raise exception 'Nama paket wajib diisi, paling panjang 80 huruf.'; end if;
+  perform public._cek_daftar_game(p_data->'game');
+  if jsonb_array_length(p_data->'game') = 0 then raise exception 'Pilih minimal satu game.'; end if;
+  if jsonb_typeof(v_soal) <> 'array' or jsonb_array_length(v_soal) > 100 then raise exception 'Soal tidak valid atau lebih dari 100.'; end if;
+  for q in select * from jsonb_array_elements(v_soal) loop
+    n := n + 1;
+    if jsonb_typeof(q) <> 'array' or jsonb_array_length(q) not between 2 and 4
+       or exists (select 1 from jsonb_array_elements(q) with ordinality e(v, o)
+                   where jsonb_typeof(v) <> 'string' or trim(v #>> '{}') = '' or length(v #>> '{}') > case when o = 1 then 250 else 80 end)
+       or (select count(distinct lower(v)) from jsonb_array_elements_text(q) with ordinality e(v, o) where o > 1) <> jsonb_array_length(q) - 1 then
+      raise exception 'Soal nomor % belum benar. Pertanyaan paling panjang 250 huruf, jawaban 80 huruf, dan jawabannya harus berbeda.', n;
+    end if;
+  end loop;
+  for i in select x::uuid from jsonb_array_elements_text(coalesce(p_data->'kelas', '[]'::jsonb)) x loop
+    perform public._cek_kelas(s.id_user, i);
+    v_kelas := array_append(array_remove(v_kelas, public._induk(i)), public._induk(i));
+  end loop;
+  if p_id is null then
+    if (select count(*) from public.paket_game where id_guru = s.id_user) >= 60 then raise exception 'Paket game sudah 60. Hapus paket lama dulu.'; end if;
+    insert into public.paket_game (id_guru, nama, kelas, game, soal, aktif)
+    values (s.id_user, v_nama, v_kelas, p_data->'game', v_soal, coalesce((p_data->>'aktif')::boolean, true)) returning id into v_id;
+  else
+    update public.paket_game set nama = v_nama, kelas = v_kelas, game = p_data->'game', soal = v_soal, aktif = coalesce((p_data->>'aktif')::boolean, aktif)
+     where id = p_id and id_guru = s.id_user returning id into v_id;
+    if v_id is null then raise exception 'Paket game tidak ditemukan.'; end if;
+  end if;
+  return v_id;
+end $$;
+
+create or replace function public.hapus_paket(p_token text, p_id uuid)
+returns boolean language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token, 'guru');
+begin
+  delete from public.paket_game where id = p_id and id_guru = s.id_user;
+  if not found then raise exception 'Paket game tidak ditemukan.'; end if;
   return true;
 end $$;
 
@@ -3964,6 +4058,7 @@ begin
   delete from public.kelas where id_guru = g;
   delete from public.materi where id_guru = g;
   delete from public.bank_soal where id_guru = g;
+  delete from public.paket_game where id_guru = g;
   update public.guru set komentar_cepat = null where id = g;
   insert into public.kelas (nama, id_guru, mapel) values ('X Demo', g, 'Biologi') returning id into k;
   for i in 1..5 loop
@@ -4043,7 +4138,7 @@ begin
   for f in select format('public.%I', c.relname) t from pg_class c join pg_namespace n on n.oid = c.relnamespace where n.nspname = 'public' and c.relkind = 'r' and c.relname in (
       'guru', 'kelas', 'siswa', 'tugas', 'soal', 'kumpul', 'pertemuan', 'absen', 'jadwal', 'pengumuman', 'materi', 'sikap', 'sesi', 'gagal_login', 'perangkat',
       'skor_game', 'soal_game', 'lab_kerja', 'wali_kelas', 'wali_biodata', 'wali_harian', 'wali_catatan', 'tanya', 'tanya_balas', 'tukin', 'deskripsi_rapor', 'kuis_susulan', 'riwayat_kelas', 'aktif_siswa',
-      'bank_soal', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar', 'catatan_siswa', 'pato_ruang', 'pato_main', 'pato_chat') loop
+      'bank_soal', 'paket_game', 'gambar_soal', 'kuis_mulai', 'kirim_ulang', 'rekap_manual', 'kisi', 'materi_isi', 'materi_gambar', 'perangkat_ajar', 'catatan_siswa', 'pato_ruang', 'pato_main', 'pato_chat') loop
     execute format('alter table %s enable row level security', f.t);
     execute format('revoke all on %s from public, anon, authenticated', f.t);
   end loop;
@@ -4055,7 +4150,7 @@ begin
               'simpan_presensi', 'hapus_presensi', 'data_rekap_manual', 'simpan_rekap_manual', 'simpan_jadwal', 'hapus_jadwal', 'salin_jadwal', 'simpan_soal', 'kirim_kuis', 'data_susulan', 'atur_susulan', 'akhiri_ujian',
               'mulai_kuis', 'buka_latihan', 'catat_kuis', 'selesaikan_kuis', 'pantau_ujian', 'catat_curang', 'kunci_ujian', 'buka_kunci', 'nilai_esai', 'buat_kuis', 'buat_remedial', 'data_bank', 'ubah_bank', 'hapus_bank', 'simpan_gambar', 'ambil_gambar',
               'simpan_pengumuman', 'hapus_pengumuman', 'simpan_materi', 'hapus_materi', 'simpan_sikap', 'hapus_sikap',
-              'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'simpan_soal_game', 'atur_papan_skor',
+              'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'data_paket', 'atur_game', 'simpan_paket', 'hapus_paket', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
               'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online', 'pato_buat', 'pato_gabung', 'pato_sinkron', 'pato_aksi', 'pato_guru',
               'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_catatan_siswa', 'simpan_catatan_siswa', 'hapus_catatan_siswa', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',

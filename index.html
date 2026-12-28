@@ -1104,6 +1104,7 @@ h2+.atur-baris>summary{border-top:0}
 .selesai .centang{animation:letup .5s both var(--pegas)}
 .rayakan{display:block;width:130px;height:auto;margin:-6px auto 10px;animation:sapa .6s both var(--pegas)}
 .savebar{background:var(--bg);border:0}
+.savebar.bk-bar{flex-wrap:wrap;gap:8px}.bk-bar #bkInfo{flex:1 0 100%}.bk-bar .btn{flex:1 1 auto;padding:10px 12px}
 #dlg .card{border-radius:26px;animation:letup .3s both var(--pegas)}
 #toast{border-radius:18px;padding:12px 18px;font-weight:700;background:var(--side);transform:translate(-50%,30px);transition:opacity .2s,transform .35s var(--pegas)}
 #toast.show{transform:translate(-50%,0)}
@@ -1142,6 +1143,17 @@ h2+.atur-baris>summary{border-top:0}
 .item-head>.btn{flex:none}
 @media(max-width:420px){.item-head:has(>.btn:not(.sm)){flex-wrap:wrap}}
 
+/* game per kelas dan paket game */
+.gp-kelas{width:100%;display:flex;align-items:center;gap:12px;text-align:left;font:inherit;color:inherit;cursor:pointer}.gp-kelas .grow>*{display:block}.gp-kelas .grow .small+.small{margin-top:4px}
+.gp-ubah{color:var(--pri);font-weight:700;flex:none}
+.gp-saklar{display:flex;gap:12px;align-items:flex-start;margin:0;color:var(--ink);font-weight:400;cursor:pointer}.gp-saklar input{width:22px;height:22px;margin:2px 0 0;flex:none}.gp-saklar span span{display:block}
+.gp-potret{display:block;width:64px;height:40px;border-radius:10px;overflow:hidden;flex:none}.gp-potret svg{display:block;width:100%;height:100%}
+.gp-game{display:flex;gap:12px;align-items:center;margin:0;padding:9px 0;border-top:1px solid var(--line);color:var(--ink);font-weight:400;cursor:pointer}.gp-game input{width:22px;height:22px;margin:0;flex:none}.gp-game b,.gp-game small{display:block}.gp-game small{font-size:13px;line-height:1.35;color:var(--muted)}
+.gp-awas,.gp-game small.gp-awas{color:var(--bad);font-weight:600}
+.gp-deret{display:flex;flex-wrap:wrap;gap:10px;margin-top:10px}.gp-deret>span{display:block;width:76px;text-align:center}.gp-deret .gp-potret{width:76px;height:48px;border-radius:12px}.gp-deret small{display:block;font-size:12px;line-height:1.2;margin-top:4px;color:var(--muted)}.gp-deret .usai small{color:var(--ok);font-weight:700}.gp-deret .usai small::before{content:"✓ "}
+.gp-soal{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--line)}.gp-soal .grow{min-width:0;overflow-wrap:anywhere}.gp-aksi{display:flex;gap:6px;flex:none}
+.gp-kartu{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer}.gp-kartu .item-head b{font:700 19px/1.25 var(--judul)}.gp-kartu .badge{flex:none}
+.gp-judul{margin:0 0 10px}.petak small.gp-usai{color:var(--ok);font-weight:700}
 /* tombol melayang chat WhatsApp ke guru (siswa); disembunyikan saat kuis dan game */
 #chatWa{position:fixed;right:16px;bottom:24px;z-index:22}
 #chatWa a{display:flex;align-items:center;gap:8px;height:54px;padding:0 18px 0 14px;border-radius:27px;background:#0b7a43;color:#fff;font-weight:800;text-decoration:none;white-space:nowrap;box-shadow:0 6px 16px rgba(10,50,30,.35)}
@@ -1718,9 +1730,10 @@ body.gelap #latarGame{filter:brightness(.62) saturate(.9)}
 
 const KOLOM = {
   Guru:      ['id', 'username', 'nama', 'email', 'hash', 'salt', 'komentarCepat', 'avatar', 'foto'],
-  Kelas:     ['id', 'nama', 'idGuru', 'mapel', 'kkm', 'bobot', 'papanSkor', 'induk', 'lab'], // lab: praktikum Lab Virtual yang tampil (kosong = semua); induk: id kelas utama, diisi pada mapel tambahan
+  Kelas:     ['id', 'nama', 'idGuru', 'mapel', 'kkm', 'bobot', 'papanSkor', 'induk', 'lab', 'game'], // game: game yang tampil (kosong = semua); lab: praktikum Lab Virtual yang tampil (kosong = semua); induk: id kelas utama, diisi pada mapel tambahan
   SkorGame:  ['id', 'idSiswa', 'game', 'terbaik', 'kali', 'terakhir'],
   SoalGame:  ['id', 'idKelas', 'soal'],
+  PaketGame: ['id', 'idGuru', 'nama', 'kelas', 'game', 'soal', 'aktif'],
   Siswa:     ['id', 'nis', 'nama', 'idKelas', 'hash', 'salt', 'wajibGanti', 'avatar', 'foto', 'adaFoto'],
   Tugas:     ['id', 'idKelas', 'judul', 'deskripsi', 'tenggat', 'dibuat', 'jenis', 'kategori', 'lampiranId', 'lampiranNama', 'lampiranUrl', 'tautan', 'durasi', 'pantau', 'batasKeluar', 'remedialDari', 'kelompok', 'rubrik', 'aktif', 'buka', 'tutup', 'acak', 'token', 'pakaiToken'], // aktif s.d. token: pengaturan kuis dan latihan, lihat aturSoal_
   Kumpul:    ['id', 'idTugas', 'idSiswa', 'fileId', 'namaFile', 'url', 'waktu', 'nilai', 'komentar', 'remedial', 'jawaban', 'skorEsai', 'oleh', 'rubrik'],
@@ -4145,9 +4158,40 @@ function dataGame(token, idKelas) {
   const papan = k.papanSkor !== 'false', sg = ST.rows('SoalGame').find(function (x) { return x.idKelas === idKelas; });
   const skor = {};
   ST.rows('SkorGame').forEach(function (x) { (skor[x.idSiswa] = skor[x.idSiswa] || {})[x.game] = { terbaik: +x.terbaik, kali: +x.kali, terakhir: x.terakhir }; });
-  return { papan: papan, soal: sg ? json_(sg.soal, []) : [],
+  const paket = guru ? {} : { game: k.game ? JSON.parse(k.game) : null, paket: ST.rowsMentah('PaketGame').map(bacaPaket_).filter(function (p) { return p.aktif && p.kelas.indexOf(idKelas) >= 0; }).reverse() };
+  return Object.assign(paket, { papan: papan, soal: sg ? json_(sg.soal, []) : [],
     siswa: siswaKini_(idKelas).filter(function (s) { return guru || s.id === u.id || (papan && skor[s.id]); })
-      .map(function (s) { return { id: s.id, nama: s.nama, avatar: s.avatar || '', skor: skor[s.id] || {} }; }) };
+      .map(function (s) { return { id: s.id, nama: s.nama, avatar: s.avatar || '', skor: skor[s.id] || {} }; }) });
+}
+/** Game per kelas dan paket game (mode demo; aturan lengkapnya ada di database). */
+function bacaPaket_(p) { return { id: p.id, idGuru: p.idGuru, nama: p.nama, kelas: json_(p.kelas, []), game: json_(p.game, []), soal: json_(p.soal, []), aktif: String(p.aktif) === 'true' }; }
+function dataPaket(token) {
+  const u = auth_(token, 'guru'), h = {};
+  ST.rows('Kelas').forEach(function (k) { if (k.idGuru === u.id && !k.induk) h[k.id] = k.game ? JSON.parse(k.game) : null; });
+  return { kelas: h, paket: ST.rowsMentah('PaketGame').map(bacaPaket_).filter(function (p) { return p.idGuru === u.id; }).reverse() };
+}
+function aturGame(token, idKelas, game) {
+  const u = auth_(token, 'guru');
+  if (!idKelas.length) err_('Pilih minimal satu kelas.');
+  idKelas.forEach(function (id) {
+    const utama = induk_(cekKelas_(u, id).id);
+    ST.update('Kelas', ST.rows('Kelas').find(function (x) { return x.id === utama; })._row, { game: game ? JSON.stringify(game) : '' });
+  });
+  return true;
+}
+function simpanPaket(token, id, d) {
+  const u = auth_(token, 'guru'), isi = { nama: str_(d.nama), kelas: JSON.stringify(d.kelas), game: JSON.stringify(d.game), soal: JSON.stringify(d.soal), aktif: String(d.aktif) };
+  if (!isi.nama) err_('Nama paket wajib diisi.');
+  d.kelas.forEach(function (k) { cekKelas_(u, k); });
+  if (!id) { id = ST.uid(); ST.append('PaketGame', [Object.assign({ id: id, idGuru: u.id }, isi)]); return id; }
+  const r = ST.rowsMentah('PaketGame').find(function (x) { return x.id === id && x.idGuru === u.id; });
+  if (!r) err_('Paket game tidak ditemukan.');
+  ST.update('PaketGame', r._row, isi); return id;
+}
+function hapusPaket(token, id) {
+  const u = auth_(token, 'guru');
+  ST.remove('PaketGame', ST.rowsMentah('PaketGame').filter(function (x) { return x.id === id && x.idGuru === u.id; }).map(function (x) { return x._row; }));
+  return true;
 }
 function simpanSoalGame(token, kelas, soal) {
   const u = auth_(token, 'guru');
@@ -4767,6 +4811,10 @@ const API = {
     });
     return d;
   },
+  dataPaket: t => perluPaket_(rpc('data_paket', { p_token: t })),
+  aturGame: (t, kelas, game) => perluPaket_(rpc('atur_game', { p_token: t, p_kelas: kelas, p_game: game })),
+  simpanPaket: (t, id, d) => perluPaket_(rpc('simpan_paket', { p_token: t, p_id: id, p_data: d })),
+  hapusPaket: (t, id) => perluPaket_(rpc('hapus_paket', { p_token: t, p_id: id })),
   async simpanSoalGame(t, kelas, soal) { return rpc('simpan_soal_game', { p_token: t, p_kelas: kelas, p_soal: soal }); },
   async aturPapanSkor(t, k, aktif) { return rpc('atur_papan_skor', { p_token: t, p_kelas: k, p_aktif: aktif }); },
   async resetDataDemo(t) { const r = await rpc('reset_data_demo', { p_token: t }); SNAP = null; return r; },
@@ -4845,7 +4893,7 @@ const API = {
     };
     try { await ambil('kelas'); } catch (e) { if (tanpaFungsi_(e)) return null; throw e; }
     const antre = Object.keys(PULIH_TABEL).filter(n => n !== 'kelas');
-    await Promise.all([1, 2, 3, 4].map(async () => { while (antre.length) { const n = antre.shift(); await ambil(n).catch(e => { if (n !== 'catatan_siswa' || !/tidak dikenal/i.test(e.message)) throw e; }); } })); // catatan_siswa: database yang belum menjalankan catatan-siswa.sql
+    await Promise.all([1, 2, 3, 4].map(async () => { while (antre.length) { const n = antre.shift(); await ambil(n).catch(e => { if ((n !== 'catatan_siswa' && n !== 'paket_game') || !/tidak dikenal/i.test(e.message)) throw e; }); } })); // database yang belum menjalankan catatan-siswa.sql atau atur-game.sql
     return rows;
   },
   async unggahBukti(t, idKelas, idSiswa, tanggal, f) {
@@ -5544,6 +5592,7 @@ function jejak_(tempat, ganti){
 function kembali_(){
   if ($('#kuisIsi')) return act.keluarKuis();
   if ($('#bankSoal') && S.bank.editor) return act.bankBatal();
+  if ($('#pgForm')) return go('game');
   if ($('#anButir')) return pindah_(() => S.an.dariDaftar ? act.bukaAnalisis() : act.pantau(S.an.id));
   if ($('#edSoal') && S.soalTugas.draf) return pindah_(() => act.buatSoal());
   if ($('#edSoal') && S.soalTugas.jenis !== 'latihan') return pindah_(() => act.pantau(S.soalTugas.id));
@@ -5605,6 +5654,7 @@ function dialogIsi_(judul, isi, simpan, ok, siap){
   return p;
 }
 /** Pesan yang jelas bila file SQL terbaru belum dijalankan. */
+const perluPaket_ = p => p.catch(e => { throw tanpaFungsi_(e) ? new Error('Fitur ini perlu pembaruan database. Jalankan file atur-game.sql di Supabase, lalu buka lagi halaman ini. Sementara itu, semua game tampil di semua kelas.') : e; });
 const perluSql_ = p => p.catch(e => { throw tanpaFungsi_(e) ? new Error('Database perlu diperbarui dulu. Jalankan file kelas-bu-eka.sql di Supabase, lalu coba lagi.') : e; });
 const TERHAPUS_SISWA = 'deskripsi rapor, pertanyaan ke guru, skor game, pekerjaan Lab Virtual, serta data orang tua, pembinaan di Wali Kelas, dan catatan konseling, bila ada';
 /** Konfirmasi hapus yang menyebutkan isinya. rincian = [[jumlah, keterangan]]; bila ada isinya, guru harus mengetik HAPUS. */
@@ -5932,7 +5982,7 @@ const keTSV = rows => rows.map(r => r.map(v => String(v == null ? '' : v).replac
    Penyimpanan dan unduhan tidak termasuk: keduanya tetap diselesaikan. */
 let LANGKAH = 0;
 const BACA_ = new Set(['guruData', 'daftarSemester', 'dasbor', 'siswaData', 'daftarSiswa', 'fotoKelas', 'monitor', 'rekapNilai', 'rekapKumpul', 'daftarRemedial', 'deskripsiRapor', 'dataDeskripsi',
-  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataAjar', 'dataCatatan', 'dataTerhapus']);
+  'presensiHari', 'rekapPresensi', 'rekapSemester', 'laporanOrtu', 'dataSikap', 'dataGame', 'dataPaket', 'dataWali', 'dataDiri', 'dataBank', 'dataKisi', 'dataKetik', 'isiKetik', 'bahanTukin', 'dataTukin', 'dataAjar', 'dataCatatan', 'dataTerhapus']);
 function call(fn, ...args){
   busy(true);
   const langkah = LANGKAH, lewat = () => BACA_.has(fn) && langkah !== LANGKAH;
@@ -6116,7 +6166,7 @@ function setCrumb(hal){
 }
 /* Perubahan yang belum disimpan: tanya dulu sebelum halaman diganti */
 const isiPresensi_ = () => JSON.stringify([$$('.hisa button.on').map(b => b.dataset.s), $$('.ket').map(i => i.value), S.presBukti, ['#jJam', '#jMateri', '#jCatatan'].map(s => $(s).value)]);
-const adaUbah_ = () => !!(S.waliUbah || S.paUbah || ($('#bankSoal') && S.bank.editor && !S.soalTugas.draf && JSON.stringify(S.soalEdit) !== S.soalAwal) || ($('#jMateri') && isiPresensi_() !== S.presAwal) || ($('#dlKom') && Object.keys(catatDraf_()).length) || deskUbah_() || soalUbah_() || remedialUbah_().length || tulisUbah_() || isianUbah_());
+const adaUbah_ = () => !!(S.waliUbah || S.paUbah || ($('#bankSoal') && S.bank.editor && !S.bank.paket && !S.soalTugas.draf && JSON.stringify(S.soalEdit) !== S.soalAwal) || ($('#jMateri') && isiPresensi_() !== S.presAwal) || ($('#dlKom') && Object.keys(catatDraf_()).length) || deskUbah_() || soalUbah_() || remedialUbah_().length || tulisUbah_() || (S.pg && paketUbah_()) || isianUbah_());
 /* Formulir bertanda data-jaga (tugas baru, pengumuman, materi, KKM & bobot): apakah ada ketikan atau berkas yang belum disimpan */
 const isianUbah_ = () => $$('#main [data-jaga] input, #main [data-jaga] textarea').some(i => i.type === 'file' ? i.files.length : i.type === 'checkbox' ? i.closest('[data-jaga=semua]') && i.checked !== i.defaultChecked
   : i.type !== 'datetime-local' && i.value !== i.defaultValue);
@@ -6135,7 +6185,7 @@ function keluar(diam, yakin){
   if (!diam && !yakin && adaUbah_()) return pindah_(() => keluar(false, true));
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
-  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; S.ct = null; S.ctKelas = ''; store('tugas_sesi');
+  S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.paket = S.pg = S.pgBaru = S.paketG = null; S.tabGame = ''; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; S.ct = null; S.ctKelas = ''; store('tugas_sesi');
   cacheCfg_('akun', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
@@ -6155,7 +6205,7 @@ function go(tab, yakin, mundur){
     ? {beranda: gBeranda, jadwal: gJadwal, umum: gUmum, tugas: gTugas, materi: gMateri, kisi: gKisi, tanya: gTanya, presensi: gPresensi, lab: vLab, game: gGame, nilai: gNilai, sikap: gSikap, laporan: gLaporan, wali: gWali, ajar: gPerangkat, tukin: gTukin, kelas: gKelas, akun: vAkun}
     : {beranda: sBeranda, tugas: sTugas, materi: sMateri, kisi: sKisi, lab: vLab, game: sGame, nilai: sNilai, akun: vAkun};
   if (S.user.role === 'siswa' && S.user.wajibGanti) return tampilWajibGanti();
-  S.tab = tab; S.game = null; S.lab = null; LANGKAH++; jejak_(tab, mundur); tutupPanggung_();
+  S.tab = tab; S.game = null; S.lab = null; S.pg = null; if (tab !== 'game') S.paket = null; LANGKAH++; jejak_(tab, mundur); tutupPanggung_();
   main.classList.remove('diam'); main.innerHTML = MUAT_;
   r[tab]().then(() => setTimeout(() => { if (S.tab === tab) main.classList.add('diam'); }, 900), e => {
     if (S.user && S.tab === tab && $('#main > .muat')) main.innerHTML = kartuGagal_(e); else toast(e.message, true);
@@ -9806,7 +9856,7 @@ function renderLaporan(){
 }
 
 /* ================= GURU: Perangkat Ajar ================= */
-const BERKAS_PULIH = 'pulih.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PULIH = 'pulih.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const BERKAS_PERANGKAT = 'perangkat.js?v=6'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const BERKAS_KISI_GURU = 'kisi-guru.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 /** Kisi-kisi guru memakai CP, tujuan, dan pembuat dokumen dari Perangkat Ajar. */
@@ -10262,13 +10312,14 @@ function renderBank(){
   const B = S.bank, topik = [...new Set(B.list.map(q => q.topik))].sort((a, b) => a.localeCompare(b, 'id'));
   main.innerHTML = `
     <div class="card" id="bankSoal"><h2>${B.editor ? 'Ambil dari bank soal' : 'Bank soal'}</h2>
-      <p class="muted small">Setiap soal kuis dan latihan yang Anda simpan masuk ke sini otomatis. Topiknya memakai judul tugas.${B.editor ? '' : ' Pilih beberapa soal, lalu tekan <b>Asesmen</b> untuk membuat naskah dan kisi-kisinya.'}</p>
+      ${B.paket && B.lewat ? `<p class="small muted">${B.lewat} soal tidak ditampilkan karena tidak bisa dipakai di game: esai, pilihan ganda kompleks, soal bergambar, atau jawaban yang menunjuk pilihan lain.</p>` : ''}
+      <p class="muted small">Setiap soal kuis dan latihan yang Anda simpan masuk ke sini otomatis. Topiknya memakai judul tugas.${B.editor ? '' : ' Pilih beberapa soal, lalu tekan <b>Asesmen</b> untuk membuat naskah dan kisi-kisinya, atau <b>Game</b> untuk membuat paket game.'}</p>
       <div class="form"><input id="bkCari" type="search" value="${esc(B.cari || '')}" placeholder="Cari kata dalam soal" aria-label="Cari soal" oninput="S.bank.cari=this.value;S.bank.batas=40;isiBank_()">
         <div class="dua-kol"><select id="bkTopik" aria-label="Topik" onchange="S.bank.topik=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua topik</option>${topik.map(t => `<option ${B.topik === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
           <select aria-label="Jenis soal" onchange="S.bank.jenis=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua jenis</option>${Object.keys(JENIS_SOAL).map(k => `<option value="${k}" ${B.jenis === k ? 'selected' : ''}>${JENIS_SOAL[k]}</option>`).join('')}</select></div></div>
       <div id="bkIsi"></div></div>
-    <div class="savebar"><span class="small muted" id="bkInfo"></span>${B.editor ? '<button class="btn" onclick="act.bankPakai()">Tambahkan</button>'
-      : '<button class="btn" aria-label="Jadikan asesmen" onclick="act.bankAsesmen()">Asesmen</button><button class="btn sec" aria-label="Ganti topik" onclick="act.bankTopik()">Topik</button><button class="btn danger" onclick="act.bankHapus()">Hapus</button>'}</div>`;
+    <div class="savebar bk-bar"><span class="small muted" id="bkInfo"></span>${B.editor ? `<button class="btn" onclick="act.${B.paket ? 'pgPakaiBank' : 'bankPakai'}()">Tambahkan</button>`
+      : '<button class="btn" aria-label="Jadikan asesmen" onclick="act.bankAsesmen()">Asesmen</button><button class="btn" aria-label="Jadikan paket game" onclick="act.bankGame()">Game</button><button class="btn sec" aria-label="Ganti topik" onclick="act.bankTopik()">Topik</button><button class="btn danger" onclick="act.bankHapus()">Hapus</button>'}</div>`;
   isiBank_();
 }
 function isiBank_(){
@@ -11593,7 +11644,9 @@ const kunciGame_ = () => 'game_' + S.user.id;
 function catatGame_(game, skor){
   const st = load(kunciGame_()) || {}, x = st[game] || { kali: 0, terbaik: 0 };
   const rekor = skor > x.terbaik;
-  x.kali++; x.terbaik = Math.max(x.terbaik, skor); st[game] = x; store(kunciGame_(), st);
+  x.kali++; x.terbaik = Math.max(x.terbaik, skor); st[game] = x;
+  if (S.paket) { st.paket = st.paket || {}; (st.paket[S.paket.id] = st.paket[S.paket.id] || {})[game] = 1; }
+  store(kunciGame_(), st);
   call('kirimSkor', S.user.token, game, skor).then(() => { S.dgameW = 0; }).catch(() => {}); // papan skor kelas
   return { rekor: rekor && x.kali > 1, terbaik: x.terbaik };
 }
@@ -11613,8 +11666,8 @@ async function muatGame_(){
   if (lokal && (lokal.tebak || lokal.rantai || lokal.imun)) { gabungLama_(lokal); store(kunciGame_(), lokal); }
   if (!S.sdata) S.sdata = await call('siswaData', S.user.token);
   if (S.dgame && Date.now() - S.dgameW < 20000) return;
-  try { S.dgame = await call('dataGame', S.user.token); S.dgame.siswa.forEach(x => gabungLama_(x.skor)); S.dgameW = Date.now(); }
-  catch (e) { if (!S.user) throw e; S.dgame = { gagal: true, papan: true, soal: [], siswa: [] }; return; }
+  try { S.dgame = await call('dataGame', S.user.token); S.dgame.siswa.forEach(x => gabungLama_(x.skor)); S.dgameW = Date.now(); store('game_tampil_' + S.user.id, { game: S.dgame.game, paket: S.dgame.paket }); }
+  catch (e) { if (!S.user) throw e; S.dgame = Object.assign({ gagal: true, papan: true, soal: [], siswa: [] }, load('game_tampil_' + S.user.id)); return; } // tanpa sinyal: pengaturan guru yang terakhir diketahui
   // skor yang tercatat di HP tetapi belum sampai ke server (misalnya saat sinyal hilang)
   const saya = S.dgame.siswa.find(x => x.id === S.user.id), st = load(kunciGame_()) || {};
   Object.keys(NAMA_GAME).forEach(g => {
@@ -11639,21 +11692,86 @@ const PETAK_GAME = [
   ['ikan', '#0369a1', 'Makan yang kecil, hindari yang besar'],
   ['patogen', '#6d28d9', 'Main bersama teman, temukan penyamar']
 ];
+/* ---------- Paket game: satu kumpulan soal guru untuk beberapa game sekaligus ----------
+   Syarat soal tiap game. min: jumlah soal paling sedikit; t, j: panjang terbanyak pertanyaan dan jawaban; kata: jawaban satu kata sampai sekian huruf;
+   pasang: pertanyaan dan jawaban saja; bs: menerima pernyataan benar/salah. Game yang tidak ada di sini memakai isinya sendiri. */
+const GAME_PAKET = {
+  tts: { min: 6, t: 250, kata: 11, ket: 'Jawaban satu kata, 3 sampai 11 huruf' },
+  kata: { min: 3, t: 250, kata: 13, ket: 'Jawaban satu kata, 3 sampai 13 huruf' },
+  lari: { min: 3, t: 120, j: 30, ket: 'Soal sampai 120 huruf, jawaban sampai 30 huruf, dengan dua pengecoh' },
+  kilat: { min: 3, t: 200, j: 60, bs: true, ket: 'Pernyataan benar/salah, atau soal dengan dua pengecoh. Soal sampai 200 huruf' },
+  memori: { min: 6, t: 90, j: 40, pasang: true, ket: 'Soal sampai 90 huruf, jawaban sampai 40 huruf dan tidak sama' },
+  kebun: { min: 3, t: 250, j: 80, ket: 'Soal dengan dua pengecoh' },
+  pertahanan: { min: 3, t: 200, j: 60, ket: 'Soal sampai 200 huruf, dengan dua pengecoh' },
+  ikan: { min: 3, t: 200, j: 60, ket: 'Soal sampai 200 huruf, dengan dua pengecoh' }
+};
+/** Soal paket yang cocok untuk satu game, dalam bentuk yang dipakai game itu. */
+function soalUntuk_(g, soal){
+  const A = GAME_PAKET[g], ada = {}, hasil = []; if (!A) return hasil;
+  soal.forEach(q => {
+    const bs = q.length === 3, w = q[1].trim().toUpperCase();
+    if (q[0].length > A.t || (A.j && q.slice(1).some(x => x.length > A.j))) return;
+    const x = A.kata ? (!bs && /^[A-Z]{3,}$/.test(w) && w.length <= A.kata && !q[0].toUpperCase().includes(w) ? [w, q[0]] : null)
+      : A.pasang ? (bs ? null : [q[1], q[0]]) : q.length === 4 || (bs && A.bs) ? q : null;
+    if (x && !ada[x[0].toLowerCase()]) { ada[x[0].toLowerCase()] = 1; hasil.push(x); }
+  });
+  return hasil;
+}
+const bisaPaket_ = (g, soal) => !GAME_PAKET[g] || soalUntuk_(g, soal).length >= GAME_PAKET[g].min;
+const gamePaket_ = p => PETAK_GAME.map(x => x[0]).filter(g => p.game.includes(g) && bisaPaket_(g, p.soal));
+/** soal paket yang sedang dibuka siswa untuk satu game; null = di luar paket */
+const soalPaket_ = g => S.paket ? soalUntuk_(g, S.paket.soal) : null;
+const materiPaket_ = g => S.paket ? [{ id: 'p' + S.paket.id.replace(/\W/g, '').slice(0, 12), nama: S.paket.nama, ikon: '🎯', soal: soalPaket_(g) }] : null;
+/* game yang biasanya diawali daftar materi; di dalam paket langsung dimulai */
+const MULAI_MATERI = { tts: id => mulaiTTS(id), kata: id => mulaiTebak(id), lari: id => pilihAvatar(id), memori: id => mulaiMemori(id), kilat: id => mulaiKilat(id) };
+const sudahPaket_ = p => ((load(kunciGame_()) || {}).paket || {})[p.id] || {};
+const gameTampil_ = () => { const l = S.dgame && S.dgame.game; return PETAK_GAME.filter(x => !l || l.includes(x[0])); };
+const bukaGame_ = id => S.paket ? S.paket.game.includes(id) : gameTampil_().some(x => x[0] === id);
+const petakGame_ = ([id, warna, ket], st, usai) => `<button class="petak" onclick="act.mainGame('${id}')"><span class="g-gambar" style="background:linear-gradient(160deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),${warna}">${sampul_(id)}</span>
+      <span class="g-isi"><b>${NAMA_GAME[id]}</b>${ket ? `<small>${ket}</small>` : ''}${usai != null ? (usai ? '<small class="gp-usai">✓ Sudah dimainkan</small>' : '<small class="muted">Belum dimainkan</small>') : st[id] && st[id].kali ? `<small>${gambarBintang_(bintang_(id, st[id].terbaik))} ${st[id].terbaik}</small>` : '<small class="muted">Belum dimainkan</small>'}</span></button>`;
+function kartuPaket_(p){
+  const g = gamePaket_(p), sudah = sudahPaket_(p), n = g.filter(x => sudah[x]).length;
+  return `<button class="card gp-kartu" onclick="act.bukaPaket('${p.id}')"><span class="item-head"><b>${esc(p.nama)}</b><span class="badge ${n === g.length ? 'ok' : 'info'}">${n === g.length ? 'Selesai' : n ? n + ' dari ' + g.length + ' game' : 'Baru'}</span></span>
+    <span class="gp-deret">${g.map(x => `<span class="${sudah[x] ? 'usai' : ''}"><span class="gp-potret" style="background:${PETAK_GAME.find(y => y[0] === x)[1]}" aria-hidden="true">${sampul_(x)}</span><small>${NAMA_GAME[x]}</small></span>`).join('')}</span></button>`;
+}
+/** Halaman satu paket: game pilihan guru, semuanya memakai soal yang sama. */
+function sPaket_(){
+  const p = S.paket, g = gamePaket_(p), sudah = sudahPaket_(p), n = g.filter(x => sudah[x]).length;
+  S.paketHal = 'halaman'; S.game = null;
+  setCrumb(S.label.game + ' / ' + p.nama.replace(/ \/ /g, '/'));
+  main.innerHTML = `<div class="card"><h2>${esc(p.nama)}</h2><p class="small muted" style="margin:0 0 10px">${n === g.length ? 'Semua game di paket ini sudah kamu mainkan. Boleh diulang kapan saja.' : 'Mainkan semua game di bawah ini. Soalnya dipilih gurumu.'}</p>
+      <div class="bar" role="img" aria-label="${n} dari ${g.length} game sudah dimainkan"><i style="display:block;height:100%;border-radius:inherit;background:var(--ok);width:${g.length ? n / g.length * 100 : 0}%"></i></div></div>
+    <div class="grid-game">${PETAK_GAME.filter(x => g.includes(x[0])).map(x => petakGame_(GAME_PAKET[x[0]] ? [x[0], x[1], ''] : x, null, !!sudah[x[0]])).join('')}</div>`;
+}
+/** Tombol di layar hasil saat bermain di dalam paket. */
+function tombolPaket_(id){
+  const g = gamePaket_(S.paket), sudah = sudahPaket_(S.paket), i = g.indexOf(id), lanjut = g.slice(i + 1).concat(g.slice(0, i)).find(x => !sudah[x]), gaya = 'width:100%;min-height:50px;border-radius:14px;margin-top:10px';
+  return `${lanjut ? `<button class="btn" style="${gaya}" onclick="act.mainGame('${lanjut}')">Lanjut: ${NAMA_GAME[lanjut]}</button>` : ''}
+    <button class="btn ${lanjut ? 'sec' : ''}" style="${gaya}" onclick="act.mainGame('${id}')">Main lagi</button>`;
+}
 const BERKAS_GRAFIS = 'grafis.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function sGame(){
   await Promise.all([muatGame_(), muatSkrip_(BERKAS_GRAFIS, 'Game belum bisa dimuat.')]);
   S.game = null;
-  const st = load(kunciGame_()) || {}, d = S.dgame, guru = d.soal.length >= 3;
+  const st = load(kunciGame_()) || {}, d = S.dgame, guru = d.soal.length >= 3, paket = (d.paket || []).filter(p => gamePaket_(p).length);
+  if (S.paket && S.paketHal === 'main') { // baru keluar dari game di dalam paket
+    S.paket = paket.find(p => p.id === S.paket.id) || null;
+    if (S.paket) return sPaket_();
+    toast('Paket ini sudah ditutup gurumu.');
+  }
+  S.paket = null;
+  const petak = gameTampil_(), nama = petak.map(x => x[0]), semua = petak.length === PETAK_GAME.length;
   const topik = S.topikGame && (S.topikGame !== 'guru' || guru) ? S.topikGame : 'semua'; S.topikGame = topik;
   const daftar = TOPIK_GAME.concat(guru ? [['guru', 'Dari guru']] : []);
-  const total = Object.keys(NAMA_GAME).reduce((a, g) => a + (st[g] ? bintang_(g, st[g].terbaik) : 0), 0);
-  main.innerHTML = `<div class="card"><div class="item-head"><h2>Pilih permainan</h2><b style="white-space:nowrap">${total}/${Object.keys(NAMA_GAME).length * 3} <span style="color:#d97706">★</span></b></div>
+  const total = nama.reduce((a, g) => a + (st[g] ? bintang_(g, st[g].terbaik) : 0), 0);
+  const pilihTopik = semua || ['pertahanan', 'patogen', 'kebun'].some(g => nama.includes(g));
+  main.innerHTML = `${paket.length ? `<h2 class="gp-judul">Paket dari guru</h2>${paket.map(kartuPaket_).join('')}` : ''}
+    ${petak.length ? `<div class="card"><div class="item-head"><h2>Pilih permainan</h2><b style="white-space:nowrap">${total}/${petak.length * 3} <span style="color:#d97706">★</span></b></div>
       <p class="small muted">Belajar sambil bermain. Skor tidak masuk nilai.</p>
-      <label for="gTopik" style="margin-top:0">Topik</label>
-      <select id="gTopik" onchange="S.topikGame=this.value">${daftar.map(t => `<option value="${t[0]}" ${t[0] === topik ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select>
-      <div class="small muted" style="margin-top:6px">Teka-teki silang, Lari Sel, Tebak Kata, Kartu Memori, dan Benar atau Salah punya pilihan materi sendiri. Labirin Sel, Pasang Organ, Rantai Makanan, Pilah Makhluk Hidup, dan Ikan Lapar memakai isi sendiri. Di Detektif Patogen, topiknya dipilih pembuat ruang. Kebun Mini memakai soal campuran.</div></div>
-    <div class="grid-game">${PETAK_GAME.map(([id, warna, ket]) => `<button class="petak" onclick="act.mainGame('${id}')"><span class="g-gambar" style="background:linear-gradient(160deg,rgba(255,255,255,.35),rgba(255,255,255,0) 55%),${warna}">${sampul_(id)}</span>
-      <span class="g-isi"><b>${NAMA_GAME[id]}</b><small>${ket}</small>${st[id] && st[id].kali ? `<small>${gambarBintang_(bintang_(id, st[id].terbaik))} ${st[id].terbaik}</small>` : '<small class="muted">Belum dimainkan</small>'}</span></button>`).join('')}</div>
+      ${pilihTopik ? `<label for="gTopik" style="margin-top:0">Topik</label>
+      <select id="gTopik" onchange="S.topikGame=this.value">${daftar.map(t => `<option value="${t[0]}" ${t[0] === topik ? 'selected' : ''}>${esc(t[1])}</option>`).join('')}</select>` : ''}
+      ${semua ? '<div class="small muted" style="margin-top:6px">Teka-teki silang, Lari Sel, Tebak Kata, Kartu Memori, dan Benar atau Salah punya pilihan materi sendiri. Labirin Sel, Pasang Organ, Rantai Makanan, Pilah Makhluk Hidup, dan Ikan Lapar memakai isi sendiri. Di Detektif Patogen, topiknya dipilih pembuat ruang. Kebun Mini memakai soal campuran.</div>' : ''}</div>
+    <div class="grid-game">${petak.map(x => petakGame_(x, st)).join('')}</div>` : paket.length ? '' : '<div class="card"><h2>Belum ada game</h2><p class="muted" style="margin:0">Gurumu belum membuka game untuk kelasmu.</p></div>'}
     <div class="card" style="margin-top:14px"><div class="item-head"><h2>Papan skor kelas</h2>${d.gagal || !d.papan ? '' : pilihPapan_(S.papanS || '', "S.papanS=this.value;$('#papanIsi').innerHTML=isiPapan_(S.dgame,this.value,S.user.id,10)")}</div>
       ${d.gagal ? '<p class="small muted" style="margin:0">Papan skor belum bisa dimuat. Game tetap bisa dimainkan.</p>' : !d.papan ? '<p class="small muted" style="margin:0">Papan skor sedang dimatikan guru.</p>' : `<div id="papanIsi">${isiPapan_(d, S.papanS || '', S.user.id, 10)}</div>`}</div>`;
   if (S.bukaPato) { S.bukaPato = false; act.mainGame('patogen'); }
@@ -11701,7 +11819,8 @@ function siapKanvas_(cv, W, H){
   const c = cv.getContext('2d'); c.setTransform(dpr, 0, 0, dpr, 0, 0); return c;
 }
 function kepalaGame_(judul, ket, warna, kanan, kembali){
-  return `<div class="g-kepala" style="--w:${warna}"><button aria-label="${kembali ? 'Kembali ke pilihan materi' : 'Kembali ke daftar game'}" onclick="${kembali || "go('game')"}">${kembali ? '‹' : '✕'}</button>
+  if (S.paket && Object.keys(MULAI_MATERI).some(g => kembali === `act.mainGame('${g}')`)) kembali = ''; // di dalam paket tidak ada daftar materi
+  return `<div class="g-kepala" style="--w:${warna}"><button aria-label="${kembali ? 'Kembali ke pilihan materi' : S.paket ? 'Kembali ke paket' : 'Kembali ke daftar game'}" onclick="${kembali || "go('game')"}">${kembali ? '‹' : '✕'}</button>
     <div class="grow"><b>${judul}</b><div class="small" id="gKet">${ket}</div></div>${tombolSuara_()}${kanan || ''}</div>`;
 }
 const bintangBesar_ = n => `<div class="hs-bintang" role="img" aria-label="${n} dari 3 bintang">${[1, 2, 3].map(i => `<svg viewBox="0 0 80 80" class="${i <= n ? 'dapat' : ''}">${simbol_('bintang', 0, 0, 80)}</svg>`).join('')}</div>`;
@@ -11713,8 +11832,8 @@ function layarSelesai_(id, judul, skor, ket, tambahan, tombol){
       <div class="angka-besar">${skor}</div><div>${ket}</div>
       <div class="small muted" style="margin-top:6px">${r.rekor ? '<b style="color:var(--ok)">Rekor baru!</b>' : 'Skor terbaikmu ' + r.terbaik}</div></div>
     ${tambahan || ''}
-    ${tombol || `<button class="btn" style="width:100%;min-height:52px;border-radius:14px" onclick="act.mainGame('${id}')">Main lagi</button>`}
-    <button class="btn sec" style="width:100%;min-height:48px;border-radius:14px;margin-top:10px" onclick="go('game')">Pilih game lain</button></div>`;
+    ${(S.paket && (MULAI_MATERI[id] || !tombol) && tombolPaket_(id)) || tombol || `<button class="btn" style="width:100%;min-height:52px;border-radius:14px" onclick="act.mainGame('${id}')">Main lagi</button>`}
+    <button class="btn sec" style="width:100%;min-height:48px;border-radius:14px;margin-top:10px" onclick="go('game')">${S.paket ? 'Kembali ke paket' : 'Pilih game lain'}</button></div>`;
 }
 const daftarIstilah_ = (judul, list) => list.length ? `<div class="card" style="text-align:left"><b>${judul}</b>${list.map(x =>
   `<div class="small" style="padding:8px 0;border-top:1px solid var(--line);margin-top:6px"><b>${esc(x[0])}</b><br><span class="muted">${esc(x[1])}</span></div>`).join('')}</div>` : '';
@@ -11779,6 +11898,7 @@ const selKata_ = k => k.kata.split('').map((_, i) => (k.r + (k.d ? i : 0)) + ','
    ttsSudah[materi] = kata yang sudah terjawab, ttsTamat[materi] = berapa kali semua soal materi itu habis. */
 const BERKAS_TTS = 'tts-soal.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 function materiTTS_(){
+  if (S.paket) return materiPaket_(document.body.dataset.game === 'kata' ? 'kata' : 'tts');
   const guru = kataGuru_();
   return SOAL_TTS.concat(guru.length >= 6 ? [{ id: 'guru', nama: 'Dari guru', ikon: '👩‍🏫', soal: guru }] : []);
 }
@@ -11992,6 +12112,7 @@ const LAJU_LARI = {
   cepat: { nama: 'Cepat', ket: 'Menantang', awal: 25, maks: 48, tambah: .35, gerbang: 19 }
 };
 function materiLari_(){
+  if (S.paket) return materiPaket_(document.body.dataset.game === 'kilat' ? 'kilat' : 'lari');
   const guru = soalGuru_();
   return (guru.length >= 3 ? [{ id: 'guru', nama: 'Dari guru', ikon: '👩‍🏫', soal: guru }] : []).concat(SOAL_MATERI);
 }
@@ -12180,8 +12301,12 @@ function lukaLari_(teks){
 }
 /* ---------- Kendali ---------- */
 const aksiGame = {
+  bukaPaket(id){ S.paket = S.dgame.paket.find(p => p.id === id); sPaket_(); window.scrollTo(0, 0); },
   mainGame(id){
+    if (!bukaGame_(id)) return toast('Game ini belum dibuka gurumu.', true);
+    if (S.paket) S.paketHal = 'main';
     setCrumb('Game'); jejak_('game/'); S.game = null; bukaPanggung_(id); window.scrollTo(0, 0);
+    if (S.paket && MULAI_MATERI[id]) return MULAI_MATERI[id](materiPaket_(id)[0].id);
     ({ tts: pilihTTS, lari: pilihLari, kata: pilihTebak, organ: pilihOrgan, ekosistem: pilihRantai, memori: pilihMemori, kilat: pilihKilat, pilah: mulaiPilah, kebun: mulaiKebun, pertahanan: bukaImun, labirin: mulaiLabirin, ikan: bukaIkan, patogen: bukaPatogen })[id]();
   },
   ttsBaru: () => jalan(async () => {
@@ -12444,6 +12569,7 @@ const barisMateri_ = (m, n, ket, aksi) => `<button onclick="${aksi}('${m.id}')">
   <small>${ket}</small><i class="bar"><i style="width:${Math.round(n / m.soal.length * 100)}%"></i></i></span><span class="muted" aria-hidden="true">›</span></button>`;
 /** materi "Dari guru" berisi soal game dari guru dan kartu belajar, muncul bila cukup untuk satu permainan */
 function materiMemori_(){
+  if (S.paket) return materiPaket_('memori');
   const ada = {}, guru = soalGuru_().map(q => [q[1], q[0]]).concat(kataGuru_()).filter(k => { const w = k[0].toUpperCase(); return !ada[w] && (ada[w] = 1); });
   return SOAL_TTS.concat(guru.length >= PASANG_MEMORI ? [{ id: 'guru', nama: 'Dari guru', ikon: '👩‍🏫', soal: guru }] : []);
 }
@@ -12535,7 +12661,9 @@ function soalKilat_(){
     const s = new Set(dataKilat_(load(kunciGame_()) || {}, G.m.id).sudah), lama = q => s.has(sidikSoal_(q[0]));
     G.antre = acak_(G.m.soal).sort((a, b) => lama(b) - lama(a));
   }
-  const q = G.antre.pop(), betul = Math.random() < .5;
+  const q = G.antre.pop();
+  if (q.length === 3) { G.q = q; G.betul = q[1] === 'Benar'; G.tampil = ''; return; } // pernyataan benar/salah dari paket guru
+  const betul = Math.random() < .5;
   G.q = q; G.betul = betul; G.tampil = betul ? q[1] : q[2 + Math.floor(Math.random() * 2)];
 }
 /** mencatat soal yang dijawab tepat; bila semua soal materi habis, hitungan dimulai lagi */
@@ -12557,7 +12685,7 @@ function renderKilat(){
   const G = S.game;
   main.innerHTML = `<div class="g-tebak bermain">${kepalaGame_(esc(G.m.nama), '', '#c2410c', `<span class="g-skor">${G.skor}</span>`, "act.mainGame('kilat')")}
     <div class="bar kl-waktu"><span id="klWaktu"></span></div>
-    <div class="kl-tumpuk"><div class="kilat" id="klKartu"><p>${esc(G.q[0])}</p><b>${esc(G.tampil)}</b></div></div>
+    <div class="kl-tumpuk"><div class="kilat" id="klKartu"><p ${G.q[0].length > 120 ? 'style="font-size:16px"' : ''}>${esc(G.q[0])}</p><b ${G.tampil.length > 24 ? 'style="font-size:22px"' : ''}>${esc(G.tampil)}</b></div></div>
     <div class="small kl-info">${G.info || '<span class="muted">Geser kanan jika benar, kiri jika salah</span>'}</div>
     <div class="berdua kl-jawab"><button class="btn danger" onclick="act.kilatJawab(false)">✗ Salah</button><button class="btn ok" onclick="act.kilatJawab(true)">✓ Benar</button></div></div>`;
   const k = $('#klKartu'); let x0 = null;
@@ -12806,8 +12934,8 @@ function dataKebun_(){
 }
 /** Soal acak: yang belum pernah terjawab benar didahulukan; setelah semuanya terjawab, mulai lagi dari awal. */
 function soalKebun_(k){
-  const guru = soalGuru_(), bank = S.topikGame === 'guru' && guru.length ? guru
-    : SOAL_KEBUN.split('\n').map(b => b.trim()).filter(b => b && b[0] !== '#').map(b => b.split('|')).concat(guru);
+  const guru = soalGuru_(), bank = soalPaket_('kebun') || (S.topikGame === 'guru' && guru.length ? guru
+    : SOAL_KEBUN.split('\n').map(b => b.trim()).filter(b => b && b[0] !== '#').map(b => b.split('|')).concat(guru));
   let sisa = bank.filter(q => k.sudah.indexOf(q[0]) < 0);
   if (!sisa.length) { k.sudah = k.sudah.filter(t => !bank.some(q => q[0] === t)); sisa = bank; }
   return acak_(sisa);
@@ -12956,7 +13084,7 @@ function renderKebun(){
 }
 
 /* ---------- Pertahanan Tubuh (isi permainan ada di imun.js, soalnya di imun-soal.js) ---------- */
-const BERKAS_IMUN = ['imun-soal.js?v=1', 'imun.js?v=4']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_IMUN = ['imun-soal.js?v=1', 'imun.js?v=5']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaImun(){
   S.game = null;
   const tunggu = BERKAS_IMUN.map(b => muatSkrip_(b, 'Pertahanan Tubuh belum bisa dimuat.')).filter(Boolean);
@@ -12974,7 +13102,7 @@ async function bukaImun(){
 
 /* ---------- Ikan Lapar ---------- */
 /* Permainannya ada di ikan.js, soalnya di ikan-soal.js. */
-const BERKAS_IKAN = ['ikan-soal.js?v=2', 'ikan.js?v=4']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_IKAN = ['ikan-soal.js?v=2', 'ikan.js?v=5']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaIkan(){
   S.game = null;
   const tunggu = BERKAS_IKAN.map(b => muatSkrip_(b, 'Ikan Lapar belum bisa dimuat.')).filter(Boolean);
@@ -13015,7 +13143,7 @@ function bacaUndangan_(){
 }
 function undanganPato_(){
   if (!S.undangPato || !S.user || S.user.role !== 'siswa' || S.user.wajibGanti || $('#kuisIsi') || adaUbah_()) return;
-  S.bukaPato = true; go('game', true); // sGame membukakan gamenya setelah daftarnya siap
+  S.bukaPato = true; S.paket = null; go('game', true); // sGame membukakan gamenya setelah daftarnya siap
 }
 window.addEventListener('hashchange', bacaUndangan_);
 
@@ -13183,16 +13311,22 @@ function uraiSoalGame(teks){
     return [t].concat(j);
   });
 }
+const BERKAS_PAKET = 'paket-game.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function gGame(idK){
   await pastikanGuru();
+  const tab = `<div class="seg">${[['', 'Skor & soal'], ['atur', 'Atur per kelas'], ['paket', 'Paket game']].map(t => `<button class="${(S.tabGame || '') === t[0] ? 'on' : ''}" onclick="S.tabGame='${t[0]}';go('game')">${t[1]}</button>`).join('')}</div>`;
+  if (S.tabGame) {
+    await Promise.all([muatSkrip_(BERKAS_PAKET, 'Halaman ini belum bisa dimuat.'), muatSkrip_(BERKAS_GRAFIS, 'Halaman ini belum bisa dimuat.')]);
+    return S.tabGame === 'atur' ? gAturGame_(tab) : gPaket_(tab);
+  }
   if (idK) S.gameKelas = idK;
   const id = pilihKelas('gameKelas', kelasUtama_());
-  if (!id) { main.innerHTML = '<div class="card"><p class="muted">Belum ada kelas.</p></div>'; return; }
+  if (!id) { main.innerHTML = tab + '<div class="card"><p class="muted">Belum ada kelas.</p></div>'; return; }
   const d = S.dgameG = await call('dataGame', S.user.token, id); d.siswa.forEach(x => gabungLama_(x.skor));
   const main_ = d.siswa.filter(s => jumlahMain_(s.skor)), belum = d.siswa.filter(s => !jumlahMain_(s.skor));
   const gameSaja = s => Object.keys(s.skor).filter(g => NAMA_GAME[g]), akhir = s => gameSaja(s).map(g => s.skor[g].terakhir).sort().pop();
   const kelas = kelasUtama_();
-  main.innerHTML = chipsKelas(id, 'gGame', kelas) + `
+  main.innerHTML = tab + chipsKelas(id, 'gGame', kelas) + `
     <div class="card"><h2>Soal game dari guru</h2>
       <p class="small muted">Soal ini muncul di Kebun Mini dan Pertahanan Tubuh. Siswa bisa memilih topik <b>Dari guru</b> untuk bermain dengan soal ini saja (minimal 3 soal). Di <b>Lari Sel</b>, <b>Benar atau Salah</b>, dan <b>Kartu Memori</b>, soal ini menjadi materi tersendiri bernama Dari guru (Kartu Memori minimal 6 soal dengan jawaban berbeda).</p>
       <label for="sgTeks">Satu soal per baris: <b>pertanyaan = jawaban benar / jawaban salah / jawaban salah</b></label>
@@ -14285,7 +14419,16 @@ const act = {
     bacaSoalEditor(); S.bank = { list: list, pilih: new Set(), editor: true };
     window.scrollTo(0, 0); renderBank();
   }),
-  bankBatal(){ window.scrollTo(0, 0); renderSoalEditor(0); },
+  bankBatal(){ window.scrollTo(0, 0); if (S.bank.paket) renderPaket_(); else renderSoalEditor(0); },
+  bankGame: () => jalan(async () => {
+    const pilih = S.bank.list.filter(q => S.bank.pilih.has(q.id)); if (!pilih.length) throw new Error('Pilih soalnya dulu.');
+    await muatSkrip_(BERKAS_PAKET, 'Paket game belum bisa dimuat.');
+    const soal = [].concat(...pilih.map(pgDariBank_)), lewat = pilih.filter(q => !pgDariBank_(q).length).length;
+    if (!soal.length) throw new Error('Soal yang dipilih tidak bisa dipakai di game. Pilih soal pilihan ganda, benar/salah, isian, atau menjodohkan tanpa gambar.');
+    if (soal.length > PAKET_MAKS.soal) throw new Error(`Satu paket paling banyak ${PAKET_MAKS.soal} soal. Kurangi dulu pilihannya.`);
+    S.pgBaru = soal; S.pgSemua = false; S.tabGame = 'paket'; go('game');
+    if (lewat) toast(lewat + ' soal dilewati karena tidak bisa dipakai di game.');
+  }),
   bankPilih(el){ S.bank.pilih[el.checked ? 'add' : 'delete'](el.value); infoBank_(); },
   bankSemua(){ const l = bankTampil_(), semua = l.every(q => S.bank.pilih.has(q.id)); l.forEach(q => S.bank.pilih[semua ? 'delete' : 'add'](q.id)); isiBank_(); },
   bankAcak: () => jalan(async () => {

@@ -50,7 +50,7 @@ const levelBuka_ = st => { let n = 1; while (st.imunLevel[n]) n++; return n; };
 const bankImun_ = topik => topik === 'guru' && soalGuru_().length >= 3 ? soalGuru_() : SOAL_IMUN[topik] || soalGuru_().concat(...Object.values(SOAL_IMUN));
 /** soal diacak; yang belum pernah dijawab benar didahulukan (diambil dari belakang) */
 function antreImun_(){
-  const s = new Set(dataImun_().imunSudah), sudah = q => s.has(sidikSoal_(q[0])), bank = bankImun_(S.topikGame);
+  const s = new Set(dataImun_().imunSudah), sudah = q => s.has(sidikSoal_(q[0])), bank = soalPaket_('pertahanan') || bankImun_(S.topikGame);
   return acak_(bank.filter(sudah)).concat(acak_(bank.filter(q => !sudah(q))));
 }
 function catatSoalImun_(tanya){
