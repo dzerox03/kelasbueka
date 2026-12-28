@@ -9,6 +9,6 @@ database dibuat baru dari `database/kelas-bu-eka.sql`, dan situs asli tidak dise
   pergantian semester, cadangan dan pemulihan. Satu uji saja: `node uji.js cadangan`.
 
 Menjalankan sendiri: siapkan PostgreSQL 16, lalu di folder ini `npm ci`, `npx playwright install chromium`, dan
-`PG=postgres://postgres:sandi@127.0.0.1:5432/postgres npm test`. Database `kbe_uji` di server itu dibuat ulang setiap kali.
+`PG=postgres://postgres:sandi@127.0.0.1:5432/postgres npm test`. Database `kbe_uji` di server itu dibuat ulang setiap kali (nama lain: `NAMA_DB=...`, supaya beberapa uji bisa berjalan bersamaan).
 
 Menu baru ikut diuji sendiri. Fitur penting baru sebaiknya diberi satu uji di `uji.js`.

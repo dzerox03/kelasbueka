@@ -1,7 +1,7 @@
 /* Service worker Kelas Bu Eka: aplikasi bisa dipasang, dibuka saat sinyal lemah,
    dan memeriksa tugas/nilai baru secara berkala (jika browser mengizinkan). */
-const VERSI = 'kbe-v59';
-const INTI = ['./', './index.html', './lab.js?v=6', './lab-sma.js?v=3', './lab-amati.js?v=1', './lab-bedah.js?v=1', './tts-soal.js?v=2', './lari-soal.js?v=2', './kisi-soal.js?v=1', './template-soal.js?v=1', './perangkat.js?v=6', './kisi-guru.js?v=1', './catatan.js?v=1', './pulih.js?v=3', './rantai-soal.js?v=1', './imun-soal.js?v=1', './imun.js?v=5', './ikan-soal.js?v=2', './ikan.js?v=5', './paket-game.js?v=1', './patogen-soal.js?v=1', './patogen.js?v=2', './patogen-robot.js?v=1', './grafis.js?v=3', './suara.js?v=5', './kebun-soal.js?v=1', './organ.js?v=4', './logo-bu-eka.jpg', './ikon-bu-eka.png', './bu-eka.webp', './bu-eka-stiker.webp', './ikon-192.png', './manifest.webmanifest'];
+const VERSI = 'kbe-v60';
+const INTI = ['./', './index.html', './lab.js?v=6', './lab-sma.js?v=3', './lab-amati.js?v=1', './lab-bedah.js?v=1', './tts-soal.js?v=2', './lari-soal.js?v=2', './kisi-soal.js?v=1', './template-soal.js?v=1', './perangkat.js?v=6', './kisi-guru.js?v=1', './catatan.js?v=1', './pulih.js?v=3', './rantai-soal.js?v=1', './imun-soal.js?v=1', './imun.js?v=5', './ikan-soal.js?v=2', './ikan.js?v=5', './paket-game.js?v=1', './patogen-soal.js?v=1', './patogen.js?v=3', './patogen-robot.js?v=1', './grafis.js?v=3', './suara.js?v=5', './kebun-soal.js?v=1', './organ.js?v=4', './logo-bu-eka.jpg', './ikon-bu-eka.png', './bu-eka.webp', './bu-eka-stiker.webp', './ikon-192.png', './manifest.webmanifest'];
 const CDN = ['cdn.jsdelivr.net', 'cdnjs.cloudflare.com', 'fonts.googleapis.com', 'fonts.gstatic.com'];
 const CDN_INTI = ['https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js']; // sama dengan di index.html
 const CFG = 'kbe-cfg';
@@ -120,15 +120,29 @@ function hitung(d) {
 async function cekBaru() {
   const cfg = await bacaCfg('akun');
   if (!cfg || !cfg.token) return;
-  const ambil = fn => fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
+  const ambil = (fn, isi) => fetch(cfg.url.replace(/\/+$/, '') + '/rest/v1/rpc/' + fn, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', apikey: cfg.key, Authorization: 'Bearer ' + cfg.key },
-    body: JSON.stringify({ p_token: cfg.token })
+    body: JSON.stringify(Object.assign({ p_token: cfg.token }, isi))
   });
-  const [res, tj] = await Promise.all([ambil('data_siswa'), ambil('data_tanya').catch(() => null)]);
-  if (!res.ok) return;
-  const data = await res.json();
-  data.Tanya = tj && tj.ok ? await tj.json() : []; // fungsi data_tanya mungkin belum ada di database
+  // hanya bagian yang berubah sejak pemeriksaan sebelumnya yang diunduh (lihat bedaMinta_ di aplikasi)
+  const simpan = await bacaCfg('dasar'), dasar = simpan && simpan.token === cfg.token ? simpan : { token: cfg.token, data: {}, tanda: {} };
+  let data;
+  const h = await ambil('baca_hemat', { p_apa: 'data', p_data: { bagian: ['Tugas', 'Kumpul', 'Pengumuman', 'Tanya'] }, p_tanda: dasar.tanda });
+  if (h.ok) {
+    const r = await h.json();
+    r.hapus.concat(Object.keys(r.data)).forEach(k => { delete dasar.tanda[k]; });
+    r.hapus.forEach(k => { delete dasar.data[k]; });
+    data = Object.assign(dasar.data, r.data); Object.assign(dasar.tanda, r.tanda);
+    const kini = await bacaCfg('akun');
+    if (!kini || kini.token !== cfg.token) return; // sudah keluar
+    await tulisCfg('dasar', dasar);
+  } else if (h.status === 404) { // database belum mengenal baca_hemat
+    const [res, tj] = await Promise.all([ambil('data_siswa'), ambil('data_tanya').catch(() => null)]);
+    if (!res.ok) return;
+    data = await res.json();
+    data.Tanya = tj && tj.ok ? await tj.json() : []; // fungsi data_tanya mungkin belum ada di database
+  } else return;
   const items = hitung(data);
   const kirim = await bacaCfg('terkirim');
   const sudah = new Set(kirim || []);

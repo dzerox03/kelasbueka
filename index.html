@@ -4455,7 +4455,7 @@ const SB = DEMO ? null : supabase.createClient(KONFIG.SUPABASE_URL, KONFIG.SUPAB
 
 async function rpc(fn, params) {
   // pengambilan data dibatasi 25 detik supaya halaman tidak menunggu selamanya; penyimpanan tidak dibatasi
-  const batas = /^(data_|siswa_online|foto_kelas|pato_sinkron)/.test(fn) ? new AbortController() : null, jam = batas && setTimeout(() => batas.abort(), 25000);
+  const batas = /^(data_|baca_hemat|siswa_online|foto_kelas|pato_sinkron)/.test(fn) ? new AbortController() : null, jam = batas && setTimeout(() => batas.abort(), 25000);
   const minta = SB.rpc(fn, params);
   const { data, error } = await (batas ? minta.abortSignal(batas.signal) : minta);
   clearTimeout(jam);
@@ -4515,6 +4515,36 @@ async function unggah(u, f) {
   if (error) throw new Error(/size|large|413/i.test(error.message || '') ? 'Ukuran file melebihi ' + CONFIG.MAKS_FILE_MB + ' MB.' : (error.message || 'Gagal mengunggah file.'));
 }
 
+/* Hemat kuota database: perangkat mengirim sidik data yang sudah dimilikinya, server hanya membalas bagian yang berubah.
+   dasar = { data, tanda } hasil pengambilan sebelumnya; hasilnya dasar yang baru, yang lama tidak diubah. */
+async function bedaMinta_(t, apa, param, dasar) {
+  const r = await rpc('baca_hemat', { p_token: t, p_apa: apa, p_data: param || {}, p_tanda: (dasar && dasar.tanda) || {} });
+  const b = { data: Object.assign({}, dasar && dasar.data), tanda: Object.assign({}, dasar && dasar.tanda), ubah: !dasar || r.hapus.length > 0 || Object.keys(r.data).length > 0 };
+  r.hapus.concat(Object.keys(r.data)).forEach(k => { delete b.tanda[k]; });
+  r.hapus.forEach(k => { delete b.data[k]; });
+  Object.assign(b.data, r.data); Object.assign(b.tanda, r.tanda);
+  return b;
+}
+/** Menyatukan lagi daftar yang dipecah server: "Kumpul|<id tugas>" menjadi Kumpul. */
+function susun_(pecahan) {
+  const data = {}, nama = Object.keys(pecahan);
+  nama.filter(k => k.indexOf('|') < 0).forEach(k => { data[k] = pecahan[k]; });
+  nama.filter(k => k.indexOf('|') > 0).forEach(k => { const n = k.split('|')[0]; data[n] = data[n].concat(pecahan[k]); });
+  return data;
+}
+/** Data selain data utama, dengan salinan di perangkat. lama = pengambilan biasa bila databasenya belum mengenal baca_hemat. */
+async function hemat_(t, apa, param, lama) {
+  if (S.tanpaHemat) return lama();
+  const u = S.user, kunci = u && 'hemat|' + u.id + '|' + apa + '|' + JSON.stringify(param || {});
+  try {
+    const b = await bedaMinta_(t, apa, param, kunci && await simpanan_.ambil(kunci));
+    const hasil = JSON.parse(JSON.stringify(b.data)); // pemanggil boleh mengubah isinya
+    if (kunci && b.ubah && S.user === u) simpanan_.tambah(kunci, { data: b.data, tanda: b.tanda }).then(() => { if (!S.user) simpanan_.kosongkan(); });
+    return hasil;
+  } catch (e) { if (!tanpaFungsi_(e)) throw e; S.tanpaHemat = true; return lama(); }
+}
+const hematIsi_ = (t, apa, param, lama) => hemat_(t, apa, param, () => lama().then(isi => ({ isi }))).then(d => d.isi);
+
 /** Tanya jawab dimuat terpisah: bila gagal atau fungsinya belum ada di database, bagian lain tetap berjalan. */
 async function muatTanya_(tanyaLama) {
   if (S.tanpaTanya) return null;
@@ -4559,7 +4589,8 @@ const simpanan_ = (() => {
     const t = (await buka()).transaction('data', mode), q = fn(t.objectStore('data'));
     return new Promise((res, rej) => { t.oncomplete = () => res(q.result); t.onerror = t.onabort = () => rej(t.error); });
   })()]).catch(() => undefined); // penyimpanan penuh atau diblokir: aplikasi tetap jalan tanpa salinan
-  return { ambil: k => jalankan('readonly', s => s.get(k)), simpan: (k, v) => jalankan('readwrite', s => { s.clear(); return s.put(v, k); }), kosongkan: () => jalankan('readwrite', s => s.clear()) };
+  return { ambil: k => jalankan('readonly', s => s.get(k)), simpan: (k, v) => jalankan('readwrite', s => { s.delete(IDBKeyRange.upperBound('hemat|', true)); return s.put(v, k); }), // data utama hanya satu; id akun selalu lebih kecil dari 'hemat|'
+    tambah: (k, v) => jalankan('readwrite', s => s.put(v, k)), kosongkan: () => jalankan('readwrite', s => s.clear()) };
 })();
 
 /* SNAP.bagian = data per semester ("2026-1", atau "semua"); SNAP.data = gabungannya.
@@ -4598,13 +4629,26 @@ async function ambilData_(u, kunci, tanda) {
   }
   return { data: await rpc('data_guru', { p_token: u.token }) };
 }
+/** Data utama beserta tanya jawab, izin susulan, dan rekap manual: satu permintaan, atau empat permintaan di database lama. */
+async function ambilUtama_(u, kunci, lama) {
+  if (!S.tanpaHemat) {
+    try {
+      const dasar = await bedaMinta_(u.token, 'data', { semester: kunci === 'semua' ? '' : kunci }, lama && lama.dasar);
+      const data = siapkanData_(susun_(dasar.data));
+      if (u.role !== 'guru') S.selisihJam = data.Jam ? new Date(data.Jam) - Date.now() : 0;
+      return { data: data, dasar: { data: dasar.data, tanda: dasar.tanda }, tanda: '', tanya: data.Tanya, susulan: data.Susulan, manual: data.RekapManual };
+    } catch (e) { if (!tanpaFungsi_(e)) throw e; S.tanpaHemat = true; }
+  }
+  const [d, tanya, susulan, manual] = await Promise.all([ambilData_(u, kunci, lama && lama.tanda), muatTanya_(lama ? lama.tanya : null), muatSusulan_(lama ? lama.susulan : null), muatManual_(lama ? lama.manual : null)]);
+  return { data: d.data ? siapkanData_(d.data) : lama.data, tanda: d.tanda || '', tanya: tanya, susulan: susulan, manual: manual };
+}
 async function ambilBagian_(u, kunci) {
   const versi = VERSI_DATA, ada = SNAP && SNAP.bagian[kunci], lama = ada || await simpanan_.ambil(u.id + '|' + kunci) || await simpanan_.ambil(u.id + '|semua');
   try {
-    const [d, tanya, susulan, manual] = await Promise.all([ambilData_(u, kunci, lama && lama.tanda), muatTanya_(lama ? lama.tanya : null), muatSusulan_(lama ? lama.susulan : null), muatManual_(lama ? lama.manual : null)]);
+    const d = await ambilUtama_(u, kunci, lama);
     if (S.user !== u) return;
     if (S.tanpaSemester) kunci = 'semua';
-    const b = { data: d.data ? siapkanData_(d.data) : lama.data, tanda: d.tanda || '', tanya: tanya, susulan: susulan, manual: manual, diambil: Date.now(), waktu: versi === VERSI_DATA ? Date.now() : 0 };
+    const b = Object.assign(d, { diambil: Date.now(), waktu: versi === VERSI_DATA ? Date.now() : 0 });
     if (!SNAP) SNAP = { bagian: {} };
     // bagian lain yang sudah basi atau tumpang tindih dibuang, supaya data yang sudah dihapus tidak muncul lagi
     Object.keys(SNAP.bagian).forEach(k => { if (kunci === 'semua' || k === 'semua' || !SNAP.bagian[k].waktu) delete SNAP.bagian[k]; });
@@ -4723,7 +4767,7 @@ const API = {
   async nilaiEsai(t, id, siswa, skor) { await rpc('nilai_esai', { p_token: t, p_tugas: id, p_siswa: siswa, p_skor: skor }); await segarkan_(); return monitor(t, id); },
   async buatKuis(t, d, soal) { const n = await perluSql_(rpc('buat_kuis', { p_token: t, p_data: d, p_soal: soal })); basi(); return n; },
   async buatRemedial(t, id, d) { const r = await perluSql_(rpc('buat_remedial', { p_token: t, p_tugas: id, p_data: d })); basi(); return r; },
-  dataBank: t => perluSql_(rpc('data_bank', { p_token: t })),
+  dataBank: t => perluSql_(hematIsi_(t, 'bank', null, () => rpc('data_bank', { p_token: t }))),
   ubahBank: (t, ids, topik) => rpc('ubah_bank', { p_token: t, p_ids: ids, p_topik: topik }),
   hapusBank: (t, ids) => rpc('hapus_bank', { p_token: t, p_ids: ids }),
   simpanGambar: (t, data) => perluSql_(rpc('simpan_gambar', { p_token: t, p_data: data })),
@@ -4783,15 +4827,15 @@ const API = {
     const id = await (x.isi === undefined ? rpc('simpan_materi', { p_token: t, p_data: x }) : perluSql_(rpc('simpan_ketik', { p_token: t, p_data: x }))); basi(); return id;
   },
   // null = databasenya belum mendukung materi yang diketik
-  dataKetik: t => rpc('data_ketik', { p_token: t }).catch(e => { if (tanpaFungsi_(e)) return null; throw e; }),
-  isiKetik: (t, id) => rpc('data_ketik_isi', { p_token: t, p_id: id }),
+  dataKetik: t => hemat_(t, 'ketik', null, () => rpc('data_ketik', { p_token: t })).catch(e => { if (tanpaFungsi_(e)) return null; throw e; }),
+  isiKetik: (t, id) => hemat_(t, 'ketik_isi', { id: id }, () => rpc('data_ketik_isi', { p_token: t, p_id: id })),
   simpanGambarMateri: (t, data) => perluSql_(rpc('simpan_gambar_materi', { p_token: t, p_data: data })),
   ambilGambarMateri: (t, ids) => rpc('ambil_gambar_materi', { p_token: t, p_ids: ids }),
   // game
   // server membatasi nama lama 'organ' sampai 300 poin, jadi skor Pasang Organ berlevel disimpan dengan nama 'pasang'
   async kirimSkor(t, game, skor) { return rpc('kirim_skor', { p_token: t, p_game: game === 'organ' ? 'pasang' : game, p_skor: skor }); },
   async dataLab(t) {
-    try { return await rpc('data_lab', { p_token: t }); }
+    try { return await hemat_(t, 'lab', null, () => rpc('data_lab', { p_token: t })); }
     catch (e) {
       if (!tanpaFungsi_(e)) throw e;
       const d = await rpc('data_game', { p_token: t, p_kelas: null }), saya = d.siswa.find(x => x.id === S.user.id), skor = {};
@@ -4803,7 +4847,7 @@ const API = {
   dataLabKelas: t => rpc('data_lab_kelas', { p_token: t }),
   aturLab: (t, kelas, lab) => perluSql_(rpc('atur_lab', { p_token: t, p_kelas: kelas, p_lab: lab })),
   async dataGame(t, k) {
-    const d = await rpc('data_game', { p_token: t, p_kelas: k || null });
+    const d = await hemat_(t, 'game', { kelas: k || null }, () => rpc('data_game', { p_token: t, p_kelas: k || null }));
     d.siswa.forEach(({ skor }) => {
       const a = skor.organ, b = skor.pasang;
       if (b) skor.organ = a ? { terbaik: Math.max(a.terbaik, b.terbaik), kali: a.kali + b.kali, terakhir: a.terakhir > b.terakhir ? a.terakhir : b.terakhir } : b;
@@ -4811,7 +4855,7 @@ const API = {
     });
     return d;
   },
-  dataPaket: t => perluPaket_(rpc('data_paket', { p_token: t })),
+  dataPaket: t => perluPaket_(hemat_(t, 'paket', null, () => rpc('data_paket', { p_token: t }))),
   aturGame: (t, kelas, game) => perluPaket_(rpc('atur_game', { p_token: t, p_kelas: kelas, p_game: game })),
   simpanPaket: (t, id, d) => perluPaket_(rpc('simpan_paket', { p_token: t, p_id: id, p_data: d })),
   hapusPaket: (t, id) => perluPaket_(rpc('hapus_paket', { p_token: t, p_id: id })),
@@ -4826,9 +4870,17 @@ const API = {
   waGuru: t => rpc('wa_guru', { p_token: t }),
   simpanWaGuru: (t, wa) => rpc('simpan_wa_guru', { p_token: t, p_wa: wa }),
   detakSiswa: t => rpc('detak_siswa', { p_token: t }),
-  siswaOnline: t => rpc('siswa_online', { p_token: t }),
+  async siswaOnline(t) {
+    if (!S.tanpaHemat) try {
+      const d = (S.dasarOnline = await bedaMinta_(t, 'online', null, S.dasarOnline)).data, on = new Set(d.on), kelas = {};
+      ST.rowsMentah('Kelas').forEach(k => { kelas[k.id] = k.nama; });
+      return ST.rowsMentah('Siswa').filter(x => on.has(x.id) || d.off[x.id]).map(x => ({ id: x.id, nama: x.nama, avatar: x.avatar, idKelas: x.idKelas, kelas: kelas[x.idKelas] || '',
+        online: on.has(x.id), detik: on.has(x.id) ? 0 : Math.max(0, d.jam - d.off[x.id]) })).sort((a, b) => a.kelas.localeCompare(b.kelas) || a.nama.localeCompare(b.nama));
+    } catch (e) { if (!tanpaFungsi_(e)) throw e; S.tanpaHemat = true; }
+    return rpc('siswa_online', { p_token: t });
+  },
   patoGuru: t => rpc('pato_guru', { p_token: t }),
-  async fotoKelas(t, k) { return await rpc('foto_kelas', { p_token: t, p_kelas: k }); },
+  fotoKelas: (t, k) => hemat_(t, 'foto', { kelas: k }, () => rpc('foto_kelas', { p_token: t, p_kelas: k })),
   async hapusMateri(t, id) { await rpc('hapus_materi', { p_token: t, p_id: id }); basi(); return true; },
   // Tanya Bu Eka
   kirimTanya: (t, sumber, id, isi) => ubahTanya_(t, 'kirim_tanya', { p_sumber: sumber, p_id: id, p_isi: isi }),
@@ -4843,7 +4895,7 @@ const API = {
   async simpanSikap(t, d) { const id = await rpc('simpan_sikap', { p_token: t, p_data: d }); basi(); return id; },
   async hapusSikap(t, id) { await rpc('hapus_sikap', { p_token: t, p_id: id }); basi(); return true; },
   // wali kelas
-  dataWali: t => rpc('data_wali', { p_token: t }),
+  dataWali: t => hemat_(t, 'wali', null, () => rpc('data_wali', { p_token: t })),
   aturWali: (t, k) => rpc('atur_wali', { p_token: t, p_kelas: k || null }),
   simpanInfoWali: (t, info) => rpc('simpan_info_wali', { p_token: t, p_info: info }),
   simpanBiodata: (t, id, d) => rpc('simpan_biodata', { p_token: t, p_siswa: id, p_data: d }),
@@ -4854,16 +4906,16 @@ const API = {
   // laporan tukin
   async bahanTukin(t, b) { await snap(SEGAR, semesterPeriode_(b)); return bahanTukin(t, b); },
   // siswa: bila file SQL-nya belum dijalankan, halamannya tampil kosong
-  dataKisi: t => S.user.role === 'guru' ? perluSql_(rpc('data_kisi', { p_token: t })) : rpc('data_kisi', { p_token: t }).catch(e => { if (tanpaFungsi_(e)) return []; throw e; }),
+  dataKisi: t => S.user.role === 'guru' ? perluSql_(hematIsi_(t, 'kisi', null, () => rpc('data_kisi', { p_token: t }))) : hematIsi_(t, 'kisi', null, () => rpc('data_kisi', { p_token: t })).catch(e => { if (tanpaFungsi_(e)) return []; throw e; }),
   simpanKisi: (t, d) => perluSql_(rpc('simpan_kisi', { p_token: t, p_data: d })),
   hapusKisi: (t, id) => rpc('hapus_kisi', { p_token: t, p_id: id }),
   dataTukin: (t, b) => rpc('data_tukin', { p_token: t, p_bulan: b }),
   simpanTukin: (t, bagian, d) => rpc('simpan_tukin', { p_token: t, p_bagian: bagian, p_data: d }),
   // perangkat ajar
-  dataAjar: t => rpc('data_ajar', { p_token: t }),
+  dataAjar: t => hematIsi_(t, 'ajar', null, () => rpc('data_ajar', { p_token: t })),
   simpanAjar: (t, d) => rpc('simpan_ajar', { p_token: t, p_data: d }),
   hapusAjar: (t, id) => rpc('hapus_ajar', { p_token: t, p_id: id }),
-  dataCatatan: (t, k) => rpc('data_catatan_siswa', { p_token: t, p_kelas: k }),
+  dataCatatan: (t, k) => hematIsi_(t, 'catatan', { kelas: k }, () => rpc('data_catatan_siswa', { p_token: t, p_kelas: k })),
   simpanCatatan: (t, d) => rpc('simpan_catatan_siswa', { p_token: t, p_data: d }),
   hapusCatatan: (t, id) => rpc('hapus_catatan_siswa', { p_token: t, p_id: id }),
   // lain-lain
@@ -6122,7 +6174,7 @@ function masuk(u){
     : [['beranda','Beranda','rumah'],['presensi','Presensi','presensi'],['tugas','Tugas','tugas'],['nilai','Nilai','nilai'],['menu','Menu','menu']])
     .map(m => `<button data-tab="${m[0]}">${ikon(m[2], 24)}<span>${m[1]}</span></button>`).join('');
   $$('#navBawah button').forEach(b => b.onclick = () => b.dataset.tab === 'menu' ? bukaMenu_() : go(b.dataset.tab));
-  S.online = null; S.onlineSemua = false; S.tanpaOnline = false; S.galatOnline = false; S.tanpaTanya = false; S.tanpaSusulan = false; S.tanpaManual = false; S.tanpaSemester = false; S.luring = 0; S.cobaLagi = 0; tampilLuring_(); S.tanyaBuka = ''; S.drafTanya = {}; S.tabTanya = ''; S.tanyaFilter = '';
+  S.online = null; S.dasarOnline = null; S.tanpaHemat = false; S.onlineSemua = false; S.tanpaOnline = false; S.galatOnline = false; S.tanpaTanya = false; S.tanpaSusulan = false; S.tanpaManual = false; S.tanpaSemester = false; S.luring = 0; S.cobaLagi = 0; tampilLuring_(); S.tanyaBuka = ''; S.drafTanya = {}; S.tabTanya = ''; S.tanyaFilter = '';
   S.tanpaAturLab = false; S.labCek = 0; S.labAtur = null; S.tabLab = '';
   if (u.role === 'siswa') { denyutOnline_(); terapLab_(); ambilLab_(); }
   if (!DEMO && load('dikenal_' + u.id) !== 1) API.kenaliPerangkat(u.token).then(() => store('dikenal_' + u.id, 1), () => {});
@@ -6186,7 +6238,7 @@ function keluar(diam, yakin){
   if (S.user && !diam) call('logout', S.user.token).catch(() => {});
   tinggalkanUjian_(); modeUjian_(false); S.ujian = null; S.ujianCoba = null; S.bank = null; S.bso = null; S.peringatan = null; S.kabarUjian = null; tampilPeringatan_();
   S.user = null; S.g = null; S.im = null; S.online = null; S.notif = null; S.lencana = null; S.dgame = null; S.sdata = null; S.diri = undefined; S.waGuru = undefined; S.dok = null; S.foto = null; S.tugasCari = S.tugasStatus = ''; gambarWa_(); S.game = null; S.paket = S.pg = S.pgBaru = S.paketG = null; S.tabGame = ''; S.lab = null; S.lat = null; S.kisi = null; S.ketik = null; S.tulis = null; S.materiKelas = ''; S.kisiAtur = null; S.kisiBuka = ''; S.kisiKelas = ''; S.w = null; S.waliUbah = S.paUbah = false; S.pa = S.paEdit = S.kg = S.kgKisi = null; S.kgCari = ''; S.ct = null; S.ctKelas = ''; store('tugas_sesi');
-  cacheCfg_('akun', null);
+  cacheCfg_('akun', null); cacheCfg_('dasar', null);
   SNAP = null; SNAP_PROSES = null; S.luring = 0; tampilLuring_(); LANGKAH++;
   if (!DEMO) simpanan_.kosongkan();
   $('#vApp').hidden = true; $('#vLogin').hidden = false; main.innerHTML = '';
@@ -6385,8 +6437,8 @@ async function gBeranda(){
 }
 
 /* ================= Siswa online =================
-   Siswa: kirim tanda aktif tiap 45 detik selama aplikasi terbuka di layar.
-   Guru: daftar disegarkan tiap 30 detik di Beranda dan Kelas & Siswa. */
+   Siswa: kirim tanda aktif tiap 90 detik selama aplikasi terbuka di layar.
+   Guru: daftar disegarkan tiap 60 detik di Beranda dan Kelas & Siswa. */
 let jamOnline_ = 0;
 function denyutOnline_(){
   clearTimeout(jamOnline_);
@@ -6394,7 +6446,7 @@ function denyutOnline_(){
   if (!u || document.hidden || S.tanpaOnline) return;
   const guru = u.role === 'guru';
   if (guru && S.tab !== 'beranda' && S.tab !== 'kelas') return;
-  jamOnline_ = setTimeout(denyutOnline_, guru ? 30000 : 45000);
+  jamOnline_ = setTimeout(denyutOnline_, guru ? 60000 : 90000);
   // tanpa call(): berjalan di latar, jadi tidak menampilkan tanda memuat atau pesan galat
   const fn = guru ? 'siswaOnline' : 'detakSiswa';
   Promise.resolve().then(() => (DEMO ? window : API)[fn](u.token)).then(r => {
@@ -10570,7 +10622,7 @@ function kartuRemedial_(d){
 }
 
 /* ---------- Peringatan ujian di tempat guru: siswa yang keluar dari halaman ujian ----------
-   Diperiksa tiap 10 detik selama aplikasi guru terbuka dan ada kuis berpantau yang belum lewat tenggat.
+   Diperiksa tiap 10 detik selama aplikasi guru terbuka dan ada kuis berpantau yang sudah dibuka dan belum lewat tenggat.
    S.kabarUjian = { idTugas|idSiswa: jumlah pelanggaran yang sudah dikabarkan }, S.tutupUjian = yang sudah ditutup guru */
 const kunciUjian_ = x => x.idTugas + '|' + x.idSiswa;
 const jumlahLanggar_ = x => x.keluar + (x.salin || 0) + (x.tangkap || 0);
@@ -10578,7 +10630,7 @@ const ketLanggar_ = x => [x.keluar ? `keluar ${x.keluar}×` : '', x.salin ? `men
 async function denyutUjian_(){
   const u = S.user;
   if (!u || u.role !== 'guru' || document.hidden || S.denyutUjian || (!DEMO && !SNAP) || !adaEsai_()) return;
-  if (!ST.rowsMentah('Tugas').some(t => t.jenis === 'kuis' && String(t.pantau) === 'true' && Date.now() - new Date(t.tenggat) < 864e5)) { if (S.peringatan) { S.peringatan = null; tampilPeringatan_(); } return; }
+  if (!ST.rowsMentah('Tugas').some(t => t.jenis === 'kuis' && String(t.pantau) === 'true' && String(t.aktif) !== 'false' && !(t.buka && new Date(t.buka) - Date.now() > 6e5) && Date.now() - new Date(t.tenggat) < 864e5)) { if (S.peringatan) { S.peringatan = null; tampilPeringatan_(); } return; }
   S.denyutUjian = true;
   try {
     const list = DEMO ? pantauUjian(u.token) : await API.pantauUjian(u.token);
@@ -13120,7 +13172,7 @@ async function bukaIkan(){
 
 /* ---------- Detektif Patogen: main bersama dengan kode ruang ---------- */
 /* Permainannya ada di patogen.js, latihan dengan robot di patogen-robot.js, soalnya di patogen-soal.js dan imun-soal.js. */
-const BERKAS_PATOGEN = ['imun-soal.js?v=1', 'patogen-soal.js?v=1', 'patogen.js?v=2', 'patogen-robot.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PATOGEN = ['imun-soal.js?v=1', 'patogen-soal.js?v=1', 'patogen.js?v=3', 'patogen-robot.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaPatogen(){
   S.game = null;
   const tunggu = BERKAS_PATOGEN.map(b => muatSkrip_(b, 'Detektif Patogen belum bisa dimuat.')).filter(Boolean);

@@ -12,6 +12,38 @@ const uji = {
     assert.deepStrictEqual(fungsi, [], 'fungsi dalam terbuka');
   },
 
+  async 'hemat kuota'() {
+    const masuk = async (r, u, k) => (await rpc('login', { p_peran: r, p_user: u, p_sandi: k })).token, g = await masuk(...GURU), g2 = await masuk('guru', 'guru2', 'guru1234'), w = await masuk(...SISWA);
+    const hemat = (t, apa, data, tanda) => rpc('baca_hemat', { p_token: t, p_apa: apa, p_data: data || {}, p_tanda: tanda || {} }), kelas = (await q("select id from kelas where nama = 'XI Contoh 1'"))[0].id;
+    const urut = x => [...x].map(y => JSON.stringify(y)).sort(), satukan = d => { const h = {}; for (const k in d) { const n = k.split('|')[0]; h[n] = Array.isArray(d[k]) ? (h[n] || []).concat(d[k]) : d[k]; } return h; };
+    // isinya sama persis dengan fungsi lama, dan pengambilan kedua hampir kosong
+    for (const [t, lama] of [[g, await rpc('data_guru_semester', { p_token: g, p_semester: '2026-1' }).then(x => x.data)], [w, await rpc('data_siswa', { p_token: w })]]) {
+      const r = await hemat(t, 'data', { semester: '2026-1' }), d = satukan(r.data);
+      lama.Tanya = await rpc('data_tanya', { p_token: t }); lama.Susulan = await rpc('data_susulan', { p_token: t }); lama.RekapManual = await rpc('data_rekap_manual', { p_token: t }); delete lama.Jam; delete d.Jam;
+      assert.deepStrictEqual(Object.keys(d).sort(), Object.keys(lama).sort()); for (const k in lama) Array.isArray(lama[k]) ? assert.deepStrictEqual(urut(d[k]), urut(lama[k]), k) : assert.deepStrictEqual(d[k], lama[k], k);
+      assert(JSON.stringify(await hemat(t, 'data', { semester: '2026-1' }, r.tanda)).length < 700, 'data yang sama dikirim ulang');
+    }
+    // satu nilai berubah: hanya kiriman tugas itu; tugas dihapus: kuncinya disebut
+    const awal = await hemat(g, 'data', { semester: '2026-1' }), k = (await q("select c.id, id_tugas from kumpul c join tugas t on t.id = c.id_tugas where judul = 'Tugas 16 kelas 1' limit 1"))[0], besar = r => Object.keys(r.data).filter(n => r.tanda[n]);
+    await q('update kumpul set nilai = 91 where id = $1', [k.id]); assert.deepStrictEqual(besar(await hemat(g, 'data', { semester: '2026-1' }, awal.tanda)), ['Kumpul|' + k.id_tugas]); await q('update kumpul set nilai = null where id = $1', [k.id]);
+    assert.deepStrictEqual((await hemat(g, 'data', { semester: '2026-1' }, { 'Kumpul|hilang': 'x' })).hapus, ['Kumpul|hilang']);
+    // hak akses tetap sama
+    await assert.rejects(hemat('salah', 'data'), /SESI_HABIS/); await assert.rejects(hemat(g2, 'foto', { kelas })); await assert.rejects(hemat(g2, 'game', { kelas })); await assert.rejects(hemat(w, 'foto', { kelas }), /ditolak/); await assert.rejects(hemat(w, 'online'), /ditolak/); await assert.rejects(hemat(w, 'bank'), /ditolak/); await assert.rejects(hemat(g, 'lain'), /tidak dikenal/);
+    // di aplikasi: foto dan siswa online, perubahan dari tempat lain terlihat, dan sesudah keluar tidak ada salinan yang tertinggal
+    await q("update siswa set foto = 'data:image/webp;base64,' || repeat('AAAA', 5000) where nis = '3000000101'"); await rpc('detak_siswa', { p_token: w });
+    const { p, galat, tutup } = await buka(...GURU), terima = []; p.on('response', async r => { if (/baca_hemat/.test(r.url())) terima.push((await r.body().catch(() => '')).length); });
+    assert.strictEqual(await p.evaluate(() => S.tanpaHemat), false); await p.evaluate(() => API.siswaOnline(S.user.token)); assert.deepStrictEqual(await p.evaluate(() => API.siswaOnline(S.user.token).then(l => l.map(x => [x.nama, x.kelas, x.online]))), [['Siswa Contoh 1-1', 'XI Contoh 1', true]]);
+    const foto = () => p.evaluate(k => API.fotoKelas(S.user.token, k).then(f => Object.values(f).map(x => x.length)), kelas); assert.deepStrictEqual(await foto(), [20023]); await tunggu(p, 300); terima.length = 0; assert.deepStrictEqual(await foto(), [20023]); await tunggu(p, 200); assert(terima[0] < 100, 'foto diunduh lagi: ' + terima);
+    await q("update siswa set foto = '' where nis = '3000000101'"); assert.deepStrictEqual(await foto(), []);
+    await q("update siswa set nama = 'Nama Baru' where nis = '3000000102'"); await ke(p, 'beranda'); assert(await p.evaluate(() => ST.rowsMentah('Siswa').some(x => x.nama === 'Nama Baru'))); await q("update siswa set nama = 'Siswa Contoh 1-2' where nis = '3000000102'");
+    await p.evaluate(() => keluar(true)); await tunggu(p, 500); assert.strictEqual(await p.evaluate(() => new Promise(ok => { const b = indexedDB.open('kelas-bu-eka', 1); b.onsuccess = () => { const x = b.result.transaction('data').objectStore('data').count(); x.onsuccess = () => ok(x.result); }; })), 0, 'salinan data tertinggal sesudah keluar');
+    assert.deepStrictEqual(galat, []); await tutup();
+    // aplikasi baru dengan database lama tetap berjalan
+    await q('alter function baca_hemat(text, text, jsonb, jsonb) rename to baca_hemat_x');
+    try { for (const a of [GURU, SISWA]) { const x = await buka(...a); await ke(x.p, 'nilai'); await ke(x.p, 'beranda'); assert.strictEqual(await x.p.evaluate(() => S.tanpaHemat), true); assert((await teks(x.p)).length > 100); assert.deepStrictEqual(x.galat.filter(y => !/status of 400/.test(y)), []); await x.tutup(); } }
+    finally { await q('alter function baca_hemat_x(text, text, jsonb, jsonb) rename to baca_hemat'); }
+  },
+
   async 'semua menu'() {
     await Promise.all([[GURU], [SISWA], [GURU, '2027-01-05T09:00:00+07:00']].map(async ([akun, jam]) => {
       const { p, galat, tutup } = await buka(...akun, jam), menu = await p.$$eval('#nav button[data-tab]', l => l.map(b => b.dataset.tab));
