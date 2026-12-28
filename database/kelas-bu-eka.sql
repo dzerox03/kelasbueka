@@ -167,6 +167,7 @@ create index if not exists pengumuman_kelas_idx on public.pengumuman(id_kelas);
 create index if not exists soal_tugas_idx      on public.soal(id_tugas);
 create index if not exists materi_guru_idx     on public.materi(id_guru);
 create index if not exists sikap_kelas_idx     on public.sikap(id_kelas);
+create index if not exists sesi_kadaluarsa_idx on public.sesi(kadaluarsa);
 
 -- ---------------------------------------------------------------------
 --  Keamanan: tabel TIDAK bisa dibaca/diubah langsung lewat API.
@@ -427,6 +428,7 @@ create table if not exists public.kuis_susulan (
 -- tutup = guru mengakhiri kuis untuk siswa ini; sampai = waktu ditutup, dan tidak ada izin susulan
 alter table public.kuis_susulan add column if not exists tutup boolean not null default false;
 -- [akhir: tutup]
+create index if not exists kuis_susulan_siswa_idx on public.kuis_susulan(id_siswa);
 alter table public.kuis_susulan enable row level security;
 revoke all on public.kuis_susulan from public, anon, authenticated;
 -- pengerjaan kuis mode ujian: waktu mulai, jawaban sementara, dan catatan keluar halaman
@@ -439,6 +441,7 @@ create table if not exists public.kuis_mulai (
   detik     int not null default 0,
   primary key (id_tugas, id_siswa)
 );
+create index if not exists kuis_mulai_siswa_idx on public.kuis_mulai(id_siswa);
 alter table public.bank_soal   enable row level security;
 alter table public.gambar_soal enable row level security;
 alter table public.kuis_mulai  enable row level security;
@@ -462,6 +465,7 @@ create table if not exists public.kirim_ulang (
   dikirim   timestamptz,
   primary key (id_tugas, id_siswa)
 );
+create index if not exists kirim_ulang_siswa_idx on public.kirim_ulang(id_siswa);
 alter table public.kirim_ulang enable row level security;
 revoke all on public.kirim_ulang from public, anon, authenticated;
 -- rekap kehadiran satu semester yang diketik guru: isi = {"<id siswa>": {"I": 1, "S": 2, "A": 0}}
@@ -534,7 +538,9 @@ declare g public.guru; s public.siswa; k public.kelas; t text; ok boolean := fal
         v_sidik text := public._sidik(p_perangkat);
         v_kunci text := coalesce(p_peran, '') || ':' || lower(trim(coalesce(p_user, '')));
 begin
+  -- sampah lama dibuang sambil lalu, supaya ruang database tidak habis
   delete from public.sesi where kadaluarsa < now();
+  delete from public.gagal_login where sampai < now();
   if p_peran = 'guru' then
     -- huruf besar dan kecil dianggap sama; ejaan yang persis didahulukan bila ada dua akun yang mirip
     select * into g from public.guru where lower(username) = lower(trim(coalesce(p_user, '')))
@@ -3257,12 +3263,12 @@ returns boolean language plpgsql security definer set search_path = public, exte
 declare s public.sesi := public._sesi(p_token, 'siswa');
 begin
   insert into public.aktif_siswa (id_siswa, terakhir) values (s.id_user, now())
-  on conflict (id_siswa) do update set terakhir = now();
+  on conflict (id_siswa) do update set terakhir = now() where aktif_siswa.terakhir < now() - interval '30 seconds'; -- tidak perlu ditulis lebih sering
   return true;
 end $$;
 
 -- guru: siswa di kelas miliknya yang pernah membuka aplikasi.
--- online = ada tanda aktif dalam 2 menit terakhir dan belum keluar
+-- online = ada tanda aktif dalam 3 menit terakhir dan belum keluar
 create or replace function public.siswa_online(p_token text)
 returns jsonb language plpgsql stable security definer set search_path = public, extensions as $$
 declare s public.sesi := public._sesi(p_token, 'guru');
@@ -3270,7 +3276,7 @@ begin
   return (select coalesce(jsonb_agg(jsonb_build_object('id', x.id, 'nama', x.nama, 'avatar', x.avatar,
             'idKelas', k.id, 'kelas', k.nama,
             'detik', greatest(0, floor(extract(epoch from now() - a.terakhir)))::bigint,
-            'online', a.terakhir > now() - interval '2 minutes'
+            'online', a.terakhir > now() - interval '3 minutes'
                       and exists (select 1 from public.sesi z where z.id_user = x.id and z.peran = 'siswa' and z.kadaluarsa > now()))
             order by k.nama, x.nama), '[]'::jsonb)
           from public.aktif_siswa a join public.siswa x on x.id = a.id_siswa
@@ -4021,6 +4027,75 @@ begin
       from public.catatan_siswa c join public.siswa x on x.id = c.id_siswa join public.kelas k on k.id = x.id_kelas where c.id_guru = g));
 end $$;
 
+-- =====================================================================
+--  Hemat kuota: hanya bagian yang berubah yang dikirim ke aplikasi
+-- =====================================================================
+-- p = data lengkap, p_tanda = { kunci: sidik } milik perangkat. Hasil: data dan tanda yang berubah, dan kunci yang sudah tidak ada.
+-- Isi yang sangat pendek selalu dikirim tanpa sidik, karena sidiknya tidak lebih pendek dari isinya.
+create or replace function public._beda(p jsonb, p_tanda jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  with b as materialized (select e.key k, e.value v, case when length(e.value::text) >= 40 then left(md5(e.value::text), 12) end h from jsonb_each(coalesce(p, '{}'::jsonb)) e)
+  select jsonb_build_object(
+    'data', (select coalesce(jsonb_object_agg(k, v), '{}'::jsonb) from b where h is null or h is distinct from p_tanda->>k),
+    'tanda', (select coalesce(jsonb_object_agg(k, h), '{}'::jsonb) from b where h is not null and h is distinct from p_tanda->>k),
+    'hapus', (select coalesce(jsonb_agg(z.k), '[]'::jsonb) from jsonb_object_keys(case when jsonb_typeof(p_tanda) = 'object' then p_tanda else '{}'::jsonb end) z(k) where not coalesce(p, '{}'::jsonb) ? z.k))
+$$;
+
+-- Daftar panjang dipecah per tugas atau per kelas ("Kumpul|<id tugas>"), supaya satu kiriman baru tidak mengirim ulang seluruh daftarnya.
+-- p_bagian = { nama daftar: kolom pemecah }. Aplikasi menyatukannya lagi (susun_).
+create or replace function public._pecah(p jsonb, p_bagian jsonb)
+returns jsonb language sql immutable set search_path = public as $$
+  select p || (select jsonb_object_agg(b.key, '[]'::jsonb) from jsonb_each_text(p_bagian) b)
+    || coalesce((select jsonb_object_agg(x.k, x.isi) from (
+         select b.key || '|' || (e.v->>b.value) k, jsonb_agg(e.v order by e.o) isi
+           from jsonb_each_text(p_bagian) b cross join lateral jsonb_array_elements(p->b.key) with ordinality e(v, o) group by 1) x), '{}'::jsonb)
+$$;
+
+-- Satu pintu untuk membaca data dengan hemat. Hak aksesnya diperiksa oleh fungsi data_... yang dipanggil di dalamnya.
+create or replace function public.baca_hemat(p_token text, p_apa text, p_data jsonb default '{}'::jsonb, p_tanda jsonb default '{}'::jsonb)
+returns jsonb language plpgsql security definer set search_path = public, extensions as $$
+declare s public.sesi := public._sesi(p_token); v jsonb; v_sem text := coalesce(p_data->>'semester', '');
+begin
+  case p_apa
+    when 'data' then
+      if s.peran = 'guru' then
+        if v_sem !~ '^(\d{4}-[12])?$' then raise exception 'Semester tidak valid.'; end if;
+        v := public._pecah(public._data_guru(s.id_user, v_sem), '{"Kumpul": "idTugas", "Soal": "idTugas", "Ujian": "idTugas", "Absen": "idKelas"}');
+      else
+        v := public._pecah(public.data_siswa(p_token), '{"Soal": "idTugas"}');
+      end if;
+      v := v || jsonb_build_object('Tanya', public.data_tanya(p_token), 'Susulan', public.data_susulan(p_token), 'RekapManual', public.data_rekap_manual(p_token));
+      -- pemeriksaan tugas baru di latar hanya memerlukan sebagian
+      if jsonb_typeof(p_data->'bagian') = 'array' then
+        select coalesce(jsonb_object_agg(e.key, e.value), '{}'::jsonb) into v from jsonb_each(v) e where p_data->'bagian' ? e.key;
+      end if;
+    when 'game' then v := public.data_game(p_token, (p_data->>'kelas')::uuid);
+    when 'foto' then v := public.foto_kelas(p_token, (p_data->>'kelas')::uuid);
+    when 'lab' then v := public.data_lab(p_token);
+    when 'wali' then v := public.data_wali(p_token);
+    when 'paket' then v := public.data_paket(p_token);
+    when 'ketik' then v := public.data_ketik(p_token);
+    when 'ketik_isi' then v := public.data_ketik_isi(p_token, (p_data->>'id')::uuid);
+    when 'bank' then v := jsonb_build_object('isi', public.data_bank(p_token));
+    when 'ajar' then v := jsonb_build_object('isi', public.data_ajar(p_token));
+    when 'kisi' then v := jsonb_build_object('isi', public.data_kisi(p_token));
+    when 'catatan' then v := jsonb_build_object('isi', public.data_catatan_siswa(p_token, (p_data->>'kelas')::uuid));
+    -- on = siswa yang sedang online, off = waktu terakhir (detik) siswa lain; nama dan avatarnya sudah ada di aplikasi
+    when 'online' then
+      if s.peran <> 'guru' then raise exception 'Akses ditolak.'; end if;
+      select jsonb_build_object('jam', floor(extract(epoch from now()))::bigint,
+               'on', coalesce(jsonb_agg(z.id order by z.id) filter (where z.ada), '[]'::jsonb),
+               'off', coalesce(jsonb_object_agg(z.id, floor(extract(epoch from z.terakhir))::bigint) filter (where not z.ada), '{}'::jsonb)) into v
+        from (select x.id, a.terakhir, a.terakhir > now() - interval '3 minutes'
+                     and exists (select 1 from public.sesi y where y.id_user = x.id and y.peran = 'siswa' and y.kadaluarsa > now()) ada
+                from public.aktif_siswa a join public.siswa x on x.id = a.id_siswa join public.kelas k on k.id = x.id_kelas where k.id_guru = s.id_user) z;
+    when 'pato' then
+      v := public.pato_sinkron(p_token, p_data->>'kode', (p_data->>'ronde')::int, (p_data->>'x')::real, (p_data->>'y')::real, (p_data->>'t')::int);
+    else raise exception 'Data tidak dikenal.';
+  end case;
+  return public._beda(v, p_tanda);
+end $$;
+
 -- ---------------------------------------------------------------------
 --  Akun guru pertama, hanya di database yang belum punya guru sama sekali.
 --  Sandinya acak dan ditampilkan sekali di hasil paling bawah.
@@ -4153,7 +4228,7 @@ begin
               'simpan_profil', 'data_diri', 'nomor_siswa', 'simpan_diri', 'ubah_profil_guru', 'wa_guru', 'simpan_wa_guru', 'foto_kelas', 'kirim_skor', 'data_game', 'data_lab', 'simpan_lab', 'data_lab_kelas', 'atur_lab', 'data_paket', 'atur_game', 'simpan_paket', 'hapus_paket', 'simpan_soal_game', 'atur_papan_skor',
               'data_deskripsi', 'simpan_deskripsi', 'data_wali', 'atur_wali', 'simpan_info_wali', 'simpan_biodata', 'simpan_harian_wali', 'hapus_harian_wali',
               'simpan_catatan_wali', 'hapus_catatan_wali', 'data_tanya', 'kirim_tanya', 'jawab_tanya', 'hapus_tanya', 'balas_tanya', 'ubah_balasan', 'hapus_balasan', 'minta_kirim_ulang', 'atur_kirim_ulang', 'detak_siswa', 'siswa_online', 'pato_buat', 'pato_gabung', 'pato_sinkron', 'pato_aksi', 'pato_guru',
-              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_catatan_siswa', 'simpan_catatan_siswa', 'hapus_catatan_siswa', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
+              'data_tukin', 'simpan_tukin', 'data_ajar', 'simpan_ajar', 'hapus_ajar', 'data_catatan_siswa', 'simpan_catatan_siswa', 'hapus_catatan_siswa', 'data_kisi', 'simpan_kisi', 'hapus_kisi', 'data_ketik', 'data_ketik_isi', 'simpan_ketik', 'simpan_gambar_materi', 'ambil_gambar_materi', 'cadangan_guru', 'baca_hemat', 'cadangan_tabel', 'cek_pulih', 'pulihkan_tabel', 'reset_data_demo', 'reset_demo',
               'ekspor_semua', 'izin_berkas', 'kumpul_file', 'kumpul_drive')) loop
     execute format('revoke all on function %s from public, anon, authenticated', f.sig);
     if f.proname in ('izin_berkas', 'kumpul_file', 'kumpul_drive', 'ekspor_semua') then

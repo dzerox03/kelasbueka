@@ -30,9 +30,18 @@ function dalamSel_(p){ const dx = (p.x - PETA_L / 2) / 945, dy = (p.y - PETA_T /
 
 /* ---------- Ruang dan server ---------- */
 const kunciRuang_ = () => 'pato_ruang_' + S.user.id;
-const rpcPato_ = (fn, d) => Promise.race([rpc(fn, Object.assign({ p_token: S.user.token }, d)), new Promise((_, x) => setTimeout(() => x(Object.assign(new Error('Tidak bisa terhubung ke server. Periksa koneksi internet.'), { luring: true })), 10000))]);
+const batasPato_ = p => Promise.race([p, new Promise((_, x) => setTimeout(() => x(Object.assign(new Error('Tidak bisa terhubung ke server. Periksa koneksi internet.'), { luring: true })), 10000))]);
+const rpcPato_ = (fn, d) => batasPato_(rpc(fn, Object.assign({ p_token: S.user.token }, d)));
 const srvPato_ = kode => ({
-  sinkron: G => rpcPato_('pato_sinkron', { p_kode: kode, p_ronde: G.st.ronde, p_x: G.p.x, p_y: G.p.y, p_t: tempatPato_(G.p.x, G.p.y) }),
+  // ruang tunggu dan rapat (isi chat): hanya bagian yang berubah yang dikirim server, G.dasar = keadaan lengkap dari sinkron sebelumnya.
+  // saat bermain hampir semuanya selalu berubah, jadi sidiknya hanya menambah ukuran
+  sinkron: async G => {
+    if (!S.tanpaHemat && G.st.fase !== 'main') try {
+      const minta = bedaMinta_(S.user.token, 'pato', { kode: kode, ronde: G.st.ronde, x: Math.round(G.p.x), y: Math.round(G.p.y), t: tempatPato_(G.p.x, G.p.y) }, G.dasar);
+      G.dasar = await batasPato_(minta); return Object.assign({}, G.dasar.data);
+    } catch (e) { if (!tanpaFungsi_(e)) throw e; S.tanpaHemat = true; }
+    return rpcPato_('pato_sinkron', { p_kode: kode, p_ronde: G.st.ronde, p_x: G.p.x, p_y: G.p.y, p_t: tempatPato_(G.p.x, G.p.y) });
+  },
   aksi: (a, d) => rpcPato_('pato_aksi', { p_kode: kode, p_aksi: a, p_data: d || {} })
 });
 function galatPato_(e){
@@ -58,7 +67,7 @@ async function detakPato_(G){
   if (S.game !== G) return;
   try { const st = await G.srv.sinkron(G); if (S.game !== G) return; G.putus = 0; terimaPato_(G, st); }
   catch (e) { if (S.game !== G) return; if (e.luring) { G.putus = (G.putus || 0) + 1; sinyalPato_(G); } else { toast(galatPato_(e), true); if (S.game !== G) return; } }
-  setTimeout(() => detakPato_(G), G.lokal ? 200 : G.st.fase === 'main' ? 850 : 1400);
+  setTimeout(() => detakPato_(G), G.lokal ? 200 : document.hidden ? 3000 : G.st.fase === 'main' ? 1000 : 2000);
 }
 async function aksiPato_(a, d){
   const G = S.game; if (!G || G.jenis !== 'patogen') return false;
@@ -85,7 +94,7 @@ function terimaPato_(G, st){
   st.pemain.forEach(p => {
     if (p.x === undefined || p.x === null || p.k) { delete G.rupa[p.n]; return; }
     const r = G.rupa[p.n], jauh = r && Math.hypot(p.x - r.x, p.y - r.y);
-    if (!r || jauh > 700) G.rupa[p.n] = { x: p.x, y: p.y, tx: p.x, ty: p.y, v: 0, arah: 1 }; else { r.tx = p.x; r.ty = p.y; r.v = jauh / (G.lokal ? .22 : 1.05); }
+    if (!r || jauh > 700) G.rupa[p.n] = { x: p.x, y: p.y, tx: p.x, ty: p.y, v: 0, arah: 1 }; else { r.tx = p.x; r.ty = p.y; r.v = jauh / (G.lokal ? .22 : 1.2); }
   });
   if (ganti) return layarPato_(G, lama);
   if (st.fase === 'lobi') lobiPato_(G); else if (st.fase === 'rapat') segarRapat_(G); else if (st.fase === 'selesai') { if (lama.tuan !== st.tuan) layarPato_(G, lama); }

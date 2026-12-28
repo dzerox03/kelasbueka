@@ -1,6 +1,6 @@
 // Database contoh, server kecil pengganti Supabase, dan peramban untuk uji.js.
 const http = require('http'), fs = require('fs'), path = require('path'), { Client, Pool } = require('pg'), { chromium } = require('playwright');
-const AKAR = path.join(__dirname, '..'), PG = process.env.PG || 'postgres://postgres:postgres@127.0.0.1:5432/postgres', NAMA_DB = 'kbe_uji';
+const AKAR = path.join(__dirname, '..'), PG = process.env.PG || 'postgres://postgres:postgres@127.0.0.1:5432/postgres', NAMA_DB = process.env.NAMA_DB || 'kbe_uji';
 const HARI_INI = '2026-12-10T09:00:00+07:00', pustaka = f => fs.readFileSync(path.join(__dirname, 'node_modules', f), 'utf8');
 let pool, server, browser, asal;
 
