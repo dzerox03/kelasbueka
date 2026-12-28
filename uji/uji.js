@@ -171,6 +171,69 @@ const uji = {
     assert.deepStrictEqual([...tuan.galat, ...teman.galat], []); await tuan.tutup(); await teman.tutup();
   },
 
+  async 'game per kelas dan paket game'() {
+    const lebar = async (p, h) => assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth), h + ' melebar'), foto = async (p, n) => process.env.FOTO && p.screenshot({ path: process.env.FOTO + n + '.png' });
+    const gid = (await q("select id from guru where username = 'guru'"))[0].id, isi = (jenis, t, pilihan, kunci, jawab, gambar = '') => q("insert into bank_soal (id_guru, topik, jenis, pertanyaan, pilihan, kunci, jawab, gambar, tanda) values ($1, 'Bab Sel', $2, $3, $4, $5, $6, $7, md5($3))", [gid, jenis, t, JSON.stringify(pilihan), kunci, JSON.stringify(jawab), gambar]);
+    for (const [t, ...p] of [['Organel tempat respirasi sel?', 'Mitokondria', 'Ribosom', 'Vakuola', 'Lisosom'], ['Organel pembuat protein?', 'Ribosom', 'Lisosom', 'Vakuola', 'Semua jawaban benar'], ['Pusat pengatur kegiatan sel?', 'Nukleus', 'Membran', 'Vakuola'], ['Organel pencerna zat sisa?', 'Lisosom', 'Ribosom', 'Sentriol'], ['Zat hijau pada daun?', 'Klorofil', 'Melanin', 'Karoten']]) await isi('pg', t, p, 0, []);
+    await isi('isian', 'Kumpulan sel sejenis disebut?', [], -1, ['Jaringan', 'jaringan']); await isi('bs', 'Sel hewan mempunyai dinding sel', ['Benar', 'Salah'], 1, []);
+    await isi('pg', 'Merujuk pilihan lain?', ['Satu', 'Dua', 'Semua benar'], 2, []); await isi('esai', 'Jelaskan sel', [], -1, ['x']); await isi('pg', 'Perhatikan gambar', ['A', 'B', 'C'], 0, [], 'abc');
+
+    // guru: paket dari bank soal, satu kumpulan soal untuk beberapa game
+    const g = await buka(...GURU), p = g.p; await ke(p, 'game'); await p.click('.seg button:has-text("Paket game")'); await p.click('text=+ Buat paket game'); await p.waitForSelector('#pgForm');
+    await p.click('text=Ambil dari bank soal'); await p.selectOption('#bkTopik', 'Bab Sel'); assert.strictEqual(await p.locator('.bank-b').count(), 7, 'soal yang tidak cocok ikut ditawarkan'); await p.click('text="Pilih semua"'); await p.click('.savebar .btn');
+    await p.waitForSelector('text=7 soal ditambahkan'); await p.fill('#pgNama', 'Paket Sel'); await p.click('#pgKelas label >> nth=0'); await foto(p, 'g-form');
+    const cocok = g => teks(p, `.gp-game:has(input[value=${g}])`);
+    assert(/6 soal cocok/.test(await cocok('tts')) && /5 soal cocok/.test(await cocok('lari')) && /6 soal cocok/.test(await cocok('kilat')) && /6 soal cocok/.test(await cocok('memori')), await teks(p, '#pgGame'));
+    await p.click('#pgSoal button:has-text("✕") >> nth=0'); await p.click('text=Ketik soal'); await p.fill('#pgTeks', 'Organ pemompa darah? = Jantung / Ginjal'); await p.click('#mOk'); await p.waitForSelector('text=Baris 1 belum sesuai');
+    await p.fill('#pgTeks', 'Organ pemompa darah? = Jantung / Ginjal / Hati\nVirus termasuk sel = Salah'); await p.click('#mOk'); await p.waitForSelector('text=2 soal ditambahkan'); await lebar(p, 'form paket');
+    await p.click('#pgSoal button:has-text("Ubah") >> nth=0'); assert.strictEqual(await p.locator('#peTanya').count(), 1); await p.click('#mBatal');
+    await p.click('text=Pilih yang cocok'); await p.click('.gp-game:has(input[value=organ])'); assert(/9 game dipilih/.test(await teks(p, '#pgInfo'))); await foto(p, 'g-game');
+    await p.click('text=Simpan paket'); await p.waitForSelector('.gp-paket >> text=Paket Sel'); await lebar(p, 'daftar paket'); await tunggu(p, 500); await foto(p, 'g-daftar');
+    const baris = (await q("select * from paket_game where nama = 'Paket Sel'"))[0]; assert.deepStrictEqual([baris.soal.length, baris.game.length, baris.kelas.length, baris.aktif], [8, 9, 1, true]);
+
+    // guru: hanya dua game yang tampil di kelas pertama
+    await p.click('.seg button:has-text("Atur per kelas")'); await p.click('.gp-kelas:has-text("XI Contoh 1")'); await p.click('#gpSemua'); for (const x of ['pilah', 'kata']) await p.click(`.gp-game:has(input[value=${x}])`);
+    await lebar(p, 'atur game'); await foto(p, 'g-atur'); await p.click('text="Simpan"'); await p.waitForSelector('text=2 dari 13 game tampil'); await foto(p, 'g-kelas');
+
+    // siswa: paket di atas, lalu hanya game pilihan guru
+    const w = await buka(...SISWA), s = w.p; await ke(s, 'game'); await s.waitForSelector('.gp-kartu'); assert.deepStrictEqual(await s.$$eval('.petak b', l => l.map(b => b.textContent)), ['Tebak Kata', 'Pilah Makhluk Hidup']); await lebar(s, 'daftar game siswa'); await foto(s, 's-daftar');
+    await s.evaluate(() => act.mainGame('labirin')); await s.waitForSelector('text=belum dibuka gurumu'); assert.strictEqual(await s.evaluate(() => S.game), null);
+    await s.click('.gp-kartu'); await s.waitForSelector('.petak'); assert.strictEqual(await s.locator('.petak').count(), 9); assert(!/\d+ soal/.test(await teks(s)), 'jumlah soal terlihat siswa'); await foto(s, 's-paket');
+    // tiap game langsung dimulai dengan soal paket
+    const soal = baris.soal.map(x => x[0]), dari = l => l.every(x => soal.includes(x)), main_ = async (g, siap) => { await s.evaluate(g => act.mainGame(g), g); await s.waitForSelector(siap); await tunggu(s, 300); await lebar(s, g); await foto(s, 's-' + g); };
+    await main_('tts', '#ttsPapan'); assert(dari(await s.evaluate(() => S.game.kata.map(k => k.pet))));
+    await main_('kata', '.tebak-kata'); assert(dari(await s.evaluate(() => S.game.m.soal.map(k => k[1]))));
+    await main_('memori', '#mmPapan'); assert(dari(await s.evaluate(() => S.game.pasangan.map(k => k[1]))));
+    await main_('lari', '.lr-avatar'); await s.evaluate(() => act.lariMain(materiLari_()[0].id)); await s.waitForSelector('#lrKanvas'); assert(dari(await s.evaluate(() => { const G = S.game; return antreLari_(G.materi).map(x => x[0]); })));
+    await main_('kebun', '.kebun-pilih button'); await s.click('.kebun-pilih button >> nth=0'); await s.click('.kebun-tombol button >> nth=0'); assert(dari(await s.evaluate(() => [S.game.q.t])));
+    await main_('pertahanan', '.im-level'); assert(dari(await s.evaluate(() => antreImun_().map(x => x[0])))); await main_('ikan', '.im-level'); assert(dari(await s.evaluate(() => antreIkan_(PERAIRAN[0].id).map(x => x[0]))));
+    // keluar dari game kembali ke paket, bukan ke daftar game
+    await s.click('.g-kepala button >> nth=0'); await s.waitForSelector('.petak'); assert.strictEqual(await s.locator('.petak').count(), 9);
+    await main_('kilat', '#klKartu'); for (let i = 0; i < 12; i++) { const x = await s.evaluate(() => [S.game.q, S.game.betul, S.game.tampil]); assert(soal.includes(x[0][0])); if (x[0].length === 3) { assert.strictEqual(x[1], x[0][1] === 'Benar'); assert.strictEqual(x[2], ''); } await s.evaluate(b => act.kilatJawab(b), x[1]); }
+    await s.evaluate(() => { S.game.akhir = Date.now() - 1; }); await s.waitForSelector('text=Waktu habis!'); await foto(s, 's-hasil'); assert(/Lanjut: Kebun Mini/.test(await teks(s)), await teks(s)); await s.click('text="Kembali ke paket"');
+    await s.waitForSelector('.gp-usai'); assert.strictEqual(await s.locator('.gp-usai').count(), 1); await s.click('#btnKembali'); await s.waitForSelector('.gp-kartu'); assert(/1 dari 9 game/.test(await teks(s, '.gp-kartu')));
+    // tombol kembali HP dari dalam game
+    await s.click('.gp-kartu'); await s.click('.petak:has-text("Kartu Memori")'); await s.waitForSelector('#mmPapan'); await s.goBack(); await s.waitForSelector('.petak'); assert.strictEqual(await s.locator('.petak').count(), 9); await s.goBack(); await s.waitForSelector('.gp-kartu');
+    // di luar paket, game kembali memakai materi bawaan
+    await s.click('.petak:has-text("Tebak Kata")'); await s.waitForSelector('.tts-materi button'); assert(await s.locator('.tts-materi button').count() > 5);
+
+    // paket disembunyikan, dan kelas lain tidak pernah melihatnya
+    await p.click('.seg button:has-text("Paket game")'); await p.click('text="Sembunyikan"'); await p.waitForSelector('.badge:has-text("Disembunyikan")');
+    const masuk = (r, u, x) => rpc('login', { p_peran: r, p_user: u, p_sandi: x }), t1 = await masuk('siswa', '3000000101', 'siswa123'), t2 = await masuk('siswa', '3000000201', 'siswa123'), g1 = await masuk('guru', 'guru', 'guru1234'), g2 = await masuk('guru', 'guru2', 'guru1234');
+    assert.deepStrictEqual((await rpc('data_game', { p_token: t1.token })).paket, []); await p.click('text="Tampilkan"'); await p.waitForSelector('.badge:has-text("Tampil")'); await tunggu(p, 500);
+    const d1 = await rpc('data_game', { p_token: t1.token }), d2 = await rpc('data_game', { p_token: t2.token }); assert.deepStrictEqual([d1.paket.length, d1.game, d2.paket, d2.game], [1, ['kata', 'pilah'], [], null]);
+    // guru lain dan siswa tidak bisa mengubahnya
+    const d = { nama: 'X', kelas: baris.kelas, game: ['tts'], soal: [] }; await assert.rejects(rpc('simpan_paket', { p_token: g2.token, p_id: null, p_data: d }), /Kelas tidak ditemukan/); await assert.rejects(rpc('simpan_paket', { p_token: g2.token, p_id: baris.id, p_data: { ...d, kelas: [] } }), /tidak ditemukan/);
+    await assert.rejects(rpc('hapus_paket', { p_token: g2.token, p_id: baris.id }), /tidak ditemukan/); await assert.rejects(rpc('atur_game', { p_token: g2.token, p_kelas: baris.kelas, p_game: [] }), /tidak ditemukan/); await assert.rejects(rpc('data_paket', { p_token: t1.token }));
+    await assert.rejects(rpc('simpan_paket', { p_token: g1.token, p_id: null, p_data: { ...d, soal: [['T', 'sama', 'Sama', 'x']] } }), /nomor 1/); assert.deepStrictEqual((await rpc('data_paket', { p_token: g2.token })).paket, []);
+    // semua game ditutup: tinggal paketnya
+    await rpc('atur_game', { p_token: g1.token, p_kelas: baris.kelas, p_game: [] }); await s.evaluate(() => { S.dgameW = 0; }); await ke(s, 'game'); assert.deepStrictEqual([await s.locator('.gp-kartu').count(), await s.locator('.petak').count()], [1, 0]);
+    // dari halaman bank soal
+    await p.evaluate(() => act.bukaBank()); await p.waitForSelector('#bkTopik'); await p.selectOption('#bkTopik', 'Bab Sel'); await p.click('text="Pilih semua"'); await lebar(p, 'bank soal'); await foto(p, 'g-bank'); await p.click('[aria-label="Jadikan paket game"]'); await p.waitForSelector('#pgForm'); assert(/7 soal/.test(await teks(p, '#pgJumlah')));
+    await p.click('#btnKembali'); await p.waitForSelector('text=belum disimpan'); await p.click('#mOk'); await p.waitForSelector('.gp-paket');
+    assert.deepStrictEqual([...g.galat, ...w.galat], []); await w.tutup(); await g.tutup(); await rpc('atur_game', { p_token: g1.token, p_kelas: baris.kelas, p_game: null }); await q("delete from bank_soal where topik = 'Bab Sel'");
+  },
+
   async 'konseling dan anekdot'() {
     const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
     await p.click('button.chip:has-text("Konseling")'); await p.waitForSelector('#ctIsi li button'); await p.click('#ctIsi li button >> nth=0');
