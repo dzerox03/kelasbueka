@@ -1104,6 +1104,7 @@ h2+.atur-baris>summary{border-top:0}
 .selesai .centang{animation:letup .5s both var(--pegas)}
 .rayakan{display:block;width:130px;height:auto;margin:-6px auto 10px;animation:sapa .6s both var(--pegas)}
 .savebar{background:var(--bg);border:0}
+.savebar.bk-bar{flex-wrap:wrap;gap:8px}.bk-bar #bkInfo{flex:1 0 100%}.bk-bar .btn{flex:1 1 auto;padding:10px 12px}
 #dlg .card{border-radius:26px;animation:letup .3s both var(--pegas)}
 #toast{border-radius:18px;padding:12px 18px;font-weight:700;background:var(--side);transform:translate(-50%,30px);transition:opacity .2s,transform .35s var(--pegas)}
 #toast.show{transform:translate(-50%,0)}
@@ -10317,7 +10318,7 @@ function renderBank(){
         <div class="dua-kol"><select id="bkTopik" aria-label="Topik" onchange="S.bank.topik=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua topik</option>${topik.map(t => `<option ${B.topik === t ? 'selected' : ''}>${esc(t)}</option>`).join('')}</select>
           <select aria-label="Jenis soal" onchange="S.bank.jenis=this.value;S.bank.batas=40;isiBank_()"><option value="">Semua jenis</option>${Object.keys(JENIS_SOAL).map(k => `<option value="${k}" ${B.jenis === k ? 'selected' : ''}>${JENIS_SOAL[k]}</option>`).join('')}</select></div></div>
       <div id="bkIsi"></div></div>
-    <div class="savebar"><span class="small muted" id="bkInfo"></span>${B.editor ? `<button class="btn" onclick="act.${B.paket ? 'pgPakaiBank' : 'bankPakai'}()">Tambahkan</button>`
+    <div class="savebar bk-bar"><span class="small muted" id="bkInfo"></span>${B.editor ? `<button class="btn" onclick="act.${B.paket ? 'pgPakaiBank' : 'bankPakai'}()">Tambahkan</button>`
       : '<button class="btn" aria-label="Jadikan asesmen" onclick="act.bankAsesmen()">Asesmen</button><button class="btn" aria-label="Jadikan paket game" onclick="act.bankGame()">Game</button><button class="btn sec" aria-label="Ganti topik" onclick="act.bankTopik()">Topik</button><button class="btn danger" onclick="act.bankHapus()">Hapus</button>'}</div>`;
   isiBank_();
 }
