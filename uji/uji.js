@@ -289,6 +289,34 @@ const uji = {
     await assert.rejects(rpc('hapus_catatan_siswa', { p_token: g2.token, p_id: (await q('select id from catatan_siswa limit 1'))[0].id }), /tidak ditemukan/);
   },
 
+  async 'laporan kelas lengkap'() {
+    const id = (await q("select id from kelas where nama = 'XI Contoh 2'"))[0].id, sen = (await q("select id from siswa where nis = '3000000205'"))[0].id;
+    // satu nilai harian dan satu UH; PTS dan PAS tetap punya kolom walaupun kosong
+    for (const [j, k, n] of [['Latihan sel', 'Harian', 70], ['Ulangan sel', 'UH', 90]]) { const t = (await q("insert into tugas (id_kelas, judul, tenggat, jenis, kategori) values ($1, $2, '2026-09-01 20:00+07', 'kelas', $3) returning id", [id, j, k]))[0].id;
+      await q('insert into kumpul (id_tugas, id_siswa, nilai) select $1, id, $2 from siswa where id_kelas = $3', [t, n, id]); }
+    await q("insert into catatan_siswa (id_guru, id_siswa, jenis, tanggal, data) select id_guru, $1, 'konseling', '2026-11-03', '{\"bidang\": \"Pribadi\", \"masalah\": \"RAHASIA-KONSELING\"}' from kelas where id = $2", [sen, id]);
+    const { p, galat, tutup } = await buka(...GURU); await ke(p, 'kelas'); await p.click('.kartu-kls:has-text("XI Contoh 2")');
+    const unduh = async siap => { await p.click('text=Laporan kelas lengkap (Word)'); await p.waitForSelector('#lkKepala'); if (siap) await siap(); const [d] = await Promise.all([p.waitForEvent('download'), p.click('#mOk')]); await tunggu(p, 400);
+      if (process.env.SIMPAN) fs.copyFileSync(await d.path(), process.env.SIMPAN); return [d.suggestedFilename(), fs.readFileSync(await d.path(), 'utf8').match(/<w:document[\s\S]*<\/w:document>/)[0]]; };
+    const isi = x => x.split('</w:tr>').map(b => [...b.matchAll(/<w:tc>.*?<\/w:tc>/g)].map(c => [...c[0].matchAll(/<w:t[ >][^<]*/g)].map(t => t[0].replace(/^.*?>/, '')).join(' '))), baris = (x, nama) => isi(x).filter(b => b.includes(nama));
+    const [berkas, w] = await unduh(async () => { await p.fill('#lkKepala', 'Kepala Contoh'); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); });
+    assert.strictEqual(berkas, 'Laporan Kelas XI Contoh 2 Biologi Ganjil 2026-2027.docx');
+    for (const t of ['LAPORAN KELAS', 'Rekap Absen Siswa', 'Daftar Nilai', 'Catatan Perilaku Siswa', 'Rekap Jurnal Mengajar', 'Juli', 'Desember', 'Kepala Contoh', 'Guru Contoh', 'PTS', 'PAS', 'Contoh', 'Materi 3']) assert(w.includes(t), t + ' tidak ada');
+    assert(!w.includes('RAHASIA-KONSELING'), 'isi konseling ikut tercetak'); assert.strictEqual(w.split('Kepala Contoh').length, 3, 'tanda tangan harus di sampul dan di akhir');
+    // angka absen sama dengan database: tiap bulan dan totalnya
+    const db = await q("select to_char(tanggal, 'MM') b, count(*)::int n from absen where id_siswa = $1 and id_kelas = $2 group by 1", [sen, id]), a = baris(w, 'Siswa Contoh 2-5')[0], ada = (await q("select distinct to_char(tanggal, 'MM') b from pertemuan where id_kelas = $1", [id])).map(x => x.b);
+    ['07', '08', '09', '10', '11', '12'].forEach((b, i) => assert.strictEqual(a[3 + i * 3], ada.includes(b) ? String((db.find(x => x.b === b) || { n: 0 }).n) : '-', 'sakit bulan ' + b));
+    assert.deepStrictEqual(a.slice(21, 25), [String(db.reduce((x, y) => x + y.n, 0)), '0', '0', String(db.reduce((x, y) => x + y.n, 0))]);
+    const n = await p.evaluate(async id => (await call('rekapNilai', S.user.token, id)).siswa.find(s => s.nis === '3000000205').akhir, id); assert(baris(w, 'Siswa Contoh 2-5')[1].join('|').includes('70|') && baris(w, 'Siswa Contoh 2-5').some(b => b[b.length - 2] === String(n).replace('.', ',')), 'nilai akhir');
+    assert(!(await unduh(() => p.uncheck('#lkAnekdot')))[1].includes('Sikap'), 'anekdot tetap ikut');
+    // rekap manual: tanpa rincian bulan, kecuali guru memilih presensi harian
+    await p.evaluate(([k, s]) => call('simpanRekapManual', S.user.token, k, '2026-1', { pertemuan: 40, isi: { [s]: { S: 3, I: 2, A: 1 } } }), [id, sen]); await ke(p, 'kelas'); await p.click('.kartu-kls:has-text("XI Contoh 2")');
+    const m = (await unduh())[1]; assert(m.includes('diisi manual') && !m.includes('>Agustus<')); assert.deepStrictEqual(baris(m, 'Siswa Contoh 2-5')[0].slice(3), ['3', '2', '1', '6', '85%']);
+    const m2 = (await unduh(() => p.selectOption('#lkAbsen', '1')))[1]; assert(m2.includes('>Agustus<')); assert.deepStrictEqual(baris(m2, 'Siswa Contoh 2-5')[0], a);
+    assert.deepStrictEqual(galat, []); await tutup();
+    await q('delete from rekap_manual where id_kelas = $1', [id]); await q("delete from tugas where judul in ('Latihan sel', 'Ulangan sel') and id_kelas = $1", [id]); await q("delete from catatan_siswa where jenis = 'konseling' and id_siswa = $1", [sen]);
+  },
+
   async 'perangkat ajar: CP dan ATP'() {
     const { p, galat, tutup } = await buka(...GURU); await ke(p, 'ajar');
     await p.click('.chip:has-text("CP & ATP")'); await p.click('#main button:has-text("Buat CP dan ATP")');
