@@ -17,7 +17,9 @@ const KONFIG = {
   // Jika diisi, file tugas siswa & lampiran soal disimpan di Google Drive.
   DRIVE_URL: 'https://script.google.com/macros/s/AKfycbxyRoiG4lasowjKBsXxf4aasE9IqoCHens1UYwFQR7ftWd2MQ5e-6sGdkreRw88VhcvBQ/exec',
   NAMA_SEKOLAH: 'Madrasah Aliyah Negeri Kotawaringin Timur',
-  INSTANSI: ['Kementerian Agama Kabupaten Kotawaringin Timur', 'Provinsi Kalimantan Tengah'] // di bawah nama sekolah pada sampul laporan kelas
+  // tulisan di dasar sampul semua laporan
+  NAMA_SAMPUL: 'Madrasah Aliyah Negeri Kotawaringin Timur Plus Keterampilan',
+  INSTANSI: ['Kementerian Agama Kabupaten Kotawaringin Timur', 'Provinsi Kalimantan Tengah']
 };
 </script>
 <title>Kelas Bu Eka</title>
@@ -5815,8 +5817,8 @@ const sahWord_ = (d, jabatan, lebar) => tabelWord_(lebar, [[ttdWord_('Mengetahui
 const tabelJurnalWord_ = r => tabelWord_([600, 2900, 1000, 4300, 2700, 3070], [['No', 'Hari, tanggal', 'Jam ke', 'Materi', 'Siswa tidak hadir', 'Catatan'].map(t => pWord_(t, { tebal: true, rata: 'center' }))]
   .concat(r.pertemuan.map((p, i) => [pWord_(i + 1, { rata: 'center' }), pWord_(tglHari(p.tanggal)), pWord_(p.jamKe || '-', { rata: 'center' }), pWord_(p.materi || '-'),
     pWord_(p.tidakHadir.map(a => `${a.nama} (${UI_STATUS[a.status]})`).join('\n') || 'Nihil'), pWord_(p.catatan || '-')])), true);
-/** Rekap jurnal mengajar; tiap kelas mulai di halaman baru. rekap: hasil rekapJurnal. dok: hasil dokumenGuru_ */
-function dokumenJurnal_(rekap, periode, dok){
+/** Rekap jurnal mengajar; tiap kelas mulai di halaman baru. rekap: hasil rekapJurnal. dok: hasil dokumenGuru_; logo: hasil logoSampul_ */
+function dokumenJurnal_(rekap, periode, dok, logo){
   const sekolah = KONFIG.NAMA_SEKOLAH || '';
   const isi = rekap.map((r, n) => {
     const ident = [['Nama guru', S.user.nama], ...(dok.nip ? [['NIP', dok.nip]] : []), ['Mata pelajaran', r.kelas.mapel || '-'], ['Kelas', r.kelas.namaKelas], ['Periode', periode], ['Jumlah pertemuan', r.pertemuan.length]];
@@ -5826,7 +5828,9 @@ function dokumenJurnal_(rekap, periode, dok){
       tabelJurnalWord_(r) + pWord_('', { lengket: true }) +
       sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]);
   }).join('');
-  return dokumenWord_([{ isi: isi, mendatar: true }]);
+  const mapel = [...new Set(rekap.map(r => r.kelas.mapel).filter(Boolean))];
+  return dokumenWord_([sampulWord_({ judul: 'JURNAL MENGAJAR', ket: 'Rekap Jurnal Mengajar Guru', baris: ['Kelas ' + [...new Set(rekap.map(r => r.kelas.namaKelas))].join(', '), ...(mapel.length ? ['Mata Pelajaran ' + mapel.join(', ')] : []), periode],
+    oleh: 'Guru Mata Pelajaran', nama: S.user.nama, nip: dok.nip }, logo), { isi: isi, mendatar: true }]);
 }
 /** Tabel Word kecil dengan kepala bertingkat. kepala: baris judul yang berulang di tiap halaman; sel: teks atau { t, n (jumlah kolom), v ('restart' | 'continue', digabung ke bawah), rata, tebal, warna } */
 function tabelTingkat_(lebar, kepala, baris, ukuran){
@@ -5839,31 +5843,72 @@ function tabelTingkat_(lebar, kepala, baris, ukuran){
     `<w:tblLayout w:type="fixed"/><w:tblCellMar><w:top w:w="30" w:type="dxa"/><w:left w:w="40" w:type="dxa"/><w:bottom w:w="30" w:type="dxa"/><w:right w:w="40" w:type="dxa"/></w:tblCellMar></w:tblPr><w:tblGrid>${lebar.map(l => `<w:gridCol w:w="${l}"/>`).join('')}</w:tblGrid>` +
     kepala.concat(baris).map((b, i) => { let k = 0; return `<w:tr><w:trPr><w:cantSplit/>${i < kepala.length ? '<w:tblHeader/>' : ''}</w:trPr>${b.map(x => { const [n, isi] = sel(x, k, i < kepala.length); k += n; return isi; }).join('')}</w:tr>`; }).join('') + '</w:tbl>';
 }
-/** Laporan kelas lengkap satu mapel. d: { kelas, sem, hadir (rekapSemester), nilai (rekapNilai), perilaku: [{ idSiswa, tanggal, jenis, aspek, catatan, tindak }], jurnal (rekapJurnal), logo: { data (Uint8Array JPEG), l, t } }, dok: hasil dokumenGuru_ */
+/* --- Sampul semua laporan (Word dan Excel): judul, logo Kemenag di tengah, lalu nama madrasah dan instansi di dasar halaman --- */
+let logoSampulIsi_ = null;
+/** Logo Kemenag untuk sampul: { data (Uint8Array JPEG), l, t } */
+async function logoSampul_(){
+  if (logoSampulIsi_) return logoSampulIsi_;
+  try {
+    const r = await fetch('kemenag.jpg?v=1'); if (!r.ok) throw 0;
+    const b = await r.blob(), g = await createImageBitmap(b);
+    return logoSampulIsi_ = { data: new Uint8Array(await b.arrayBuffer()), l: g.width, t: g.height };
+  } catch(e){ throw new Error('Logo untuk sampul belum bisa dimuat. Periksa sinyal, lalu coba lagi.'); }
+}
+const LEBAR_LOGO = 1500000; // sekitar 4 cm, dalam EMU
+/** Tulisan sampul: [teks, ukuran (setengah poin), tebal, jarak sesudahnya (twip)]. o: { judul, ket, baris: [teks, yang pertama tebal], oleh, nama, nip, bawahNama, sekolah (bila bukan nama bawaan) } */
+function isiSampul_(o){
+  const lain = o.sekolah && o.sekolah !== KONFIG.NAMA_SEKOLAH, sekolah = lain ? o.sekolah : KONFIG.NAMA_SEKOLAH && (KONFIG.NAMA_SAMPUL || KONFIG.NAMA_SEKOLAH);
+  return { atas: [[o.judul, 52, 1, 160], [o.ket, 24, 0, 0]].filter(x => x[0]),
+    tengah: o.baris.map((t, i) => [t, i ? 28 : 36, i ? 0 : 1, i === o.baris.length - 1 ? 900 : i ? 80 : 120]).concat([[o.oleh, 24, 0, 60], [o.nama, 28, 1, 0], [o.nip && 'NIP. ' + o.nip, 24, 0, 0], [o.bawahNama, 24, 0, 0]]).filter(x => x[0]),
+    dasar: (sekolah ? [sekolah].concat(KONFIG.INSTANSI || []) : []).map((t, i) => [t, i ? 26 : 28, 1, 40]) };
+}
+/** Bagian pertama dokumenWord_. Dokumen yang diawali sampul ini isinya otomatis Times New Roman 12. */
+function sampulWord_(o, logo){
+  const x = isiSampul_(o), L = LEBAR_LOGO, T = Math.round(L * logo.t / logo.l), p = l => l.map(([t, ukuran, tebal, sesudah]) => pWord_(t, { ukuran: ukuran, tebal: tebal, sesudah: sesudah, rata: 'center' })).join('');
+  const gambar = `<w:p><w:pPr><w:spacing w:before="500" w:after="600"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${L}" cy="${T}"/><wp:docPr id="1" name="Logo" descr="Logo Kementerian Agama"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="g0.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdG0"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${L}" cy="${T}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+  // dua baris setinggi halaman supaya nama madrasah dan instansi selalu berada di dasar sampul
+  return { sampul: true, bingkai: true, media: logo.data, isi: petakWord_([9638], [{ tinggi: 13000, sel: [{ n: 1, isi: p(x.atas) + gambar + p(x.tengah) }] }, { tinggi: 1200, sel: [{ n: 1, isi: p(x.dasar) }] }]) };
+}
+/** Lembar sampul untuk berkas Excel yang ditulis langsung. gaya(ukuran poin, tebal): nomor gaya sel rata tengah; kertas: 9 (A4) atau 5 (legal). Hasil: { lembar, gambar (drawing), relGambar, akhir (baris terakhir) } */
+const GAYA_SAMPUL = [[26, 1], [18, 1], [14, 1], [14, 0], [13, 1], [12, 0]];
+function sampulExcel_(o, logo, gaya, kertas){
+  const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', REL = NS + 'officeDocument/2006/relationships', x = isiSampul_(o), T = Math.round(LEBAR_LOGO * logo.t / logo.l);
+  const baris = [], jarak = t => { while (t > 0) { baris.push([null, Math.min(400, t)]); t -= 400; } };
+  const tulis = l => l.forEach(([t, u, b, sesudah]) => { const uk = u / 2; baris.push([t, Math.ceil(String(t).length * uk * (uk > 20 ? .66 : .54) / 500) * uk * 1.3 + 3, gaya(uk, b)]); if (sesudah > 100) jarak(sesudah / 20); });
+  jarak(50); tulis(x.atas); jarak(25);
+  const barisLogo = baris.length; baris.push([null, Math.ceil(T / 12700) + 4]); jarak(30); tulis(x.tengah);
+  const dasar = x.dasar.length * 21 + 14, isi = baris.reduce((a, b) => a + b[1], 0);
+  jarak((kertas === 5 ? 945 : 870) - isi - dasar); tulis(x.dasar); jarak(14);
+  const n = baris.length, teks = baris.map((b, i) => [b, i + 1]).filter(([b]) => b[0] != null), bersih = v => esc(String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));
+  const lembar = `${X}<worksheet xmlns="${NS}spreadsheetml/2006/main" xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" tabSelected="1" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/><cols><col min="1" max="1" width="39" customWidth="1"/><col min="2" max="2" width="22.5" customWidth="1"/><col min="3" max="3" width="39" customWidth="1"/></cols>` +
+    `<sheetData>${baris.map((b, i) => `<row r="${i + 1}" ht="${b[1].toFixed(1)}" customHeight="1">${b[0] == null ? '' : `<c r="A${i + 1}" s="${b[2]}" t="inlineStr"><is><t xml:space="preserve">${bersih(b[0])}</t></is></c>`}</row>`).join('')}</sheetData><mergeCells count="${teks.length}">${teks.map(([, i]) => `<mergeCell ref="A${i}:C${i}"/>`).join('')}</mergeCells>` +
+    `<printOptions horizontalCentered="1" verticalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.5" bottom="0.5" header="0" footer="0"/><pageSetup paperSize="${kertas}" orientation="portrait" fitToWidth="1" fitToHeight="1"/><drawing r:id="rId1"/></worksheet>`;
+  const titik = (el, k, b, geser = 0) => `<xdr:${el}><xdr:col>${k}</xdr:col><xdr:colOff>${geser}</xdr:colOff><xdr:row>${b}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:${el}>`;
+  const gambar = `${X}<xdr:wsDr xmlns:xdr="${NS}drawingml/2006/spreadsheetDrawing" xmlns:a="${NS}drawingml/2006/main" xmlns:r="${REL}">` +
+    `<xdr:oneCellAnchor>${titik('from', 1, barisLogo, kertas === 5 ? 0 : 130000)}<xdr:ext cx="${LEBAR_LOGO}" cy="${T}"/><xdr:pic><xdr:nvPicPr><xdr:cNvPr id="2" name="Logo" descr="Logo Kementerian Agama"/><xdr:cNvPicPr><a:picLocks noChangeAspect="1"/></xdr:cNvPicPr></xdr:nvPicPr><xdr:blipFill><a:blip r:embed="rId1"/><a:stretch><a:fillRect/></a:stretch></xdr:blipFill><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${LEBAR_LOGO}" cy="${T}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></xdr:spPr></xdr:pic><xdr:clientData/></xdr:oneCellAnchor>` +
+    `<xdr:twoCellAnchor>${titik('from', 0, 0)}${titik('to', 3, n)}<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="3" name="Bingkai"/><xdr:cNvSpPr/></xdr:nvSpPr><xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="6600000" cy="9500000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="57150" cmpd="thinThick"><a:solidFill><a:srgbClr val="1F6B3A"/></a:solidFill></a:ln></xdr:spPr></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`;
+  return { lembar: lembar, gambar: gambar, akhir: n, relGambar: `${X}<Relationships xmlns="${NS}package/2006/relationships"><Relationship Id="rId1" Type="${REL}/image" Target="../media/logo.jpg"/></Relationships>` };
+}
+/** Laporan kelas lengkap satu mapel. d: { kelas, sem, hadir (rekapSemester), nilai (rekapNilai), perilaku: [{ idSiswa, tanggal, jenis, aspek, catatan, tindak }], jurnal (rekapJurnal), logo: hasil logoSampul_ }, dok: hasil dokumenGuru_ */
 function dokumenKelas_(d, dok){
-  const LEBAR = 14570, sekolah = KONFIG.NAMA_SEKOLAH || '', sem = namaSemester_(d.sem), h = d.hadir, r = d.nilai, tengah = { ukuran: 24, rata: 'center' };
+  const LEBAR = 14570, sem = namaSemester_(d.sem), h = d.hadir, r = d.nilai;
   const judul = (huruf, t) => pWord_(t, { gaya: 'Heading1', nomor: huruf + '.', sesudah: 120 }), ket = (t, o) => pWord_(t, Object.assign({ ukuran: 19, sesudah: 120 }, o));
   const kiri = t => ({ t: t, rata: 'left' }), gabung = t => ({ t: t, v: 'restart' }), sambung = { t: '', v: 'continue' }, angka1 = x => x == null ? '-' : angka2_(x), jumlah = a => a.reduce((x, y) => x + y, 0);
 
-  const L = 1500000, T = Math.round(L * d.logo.t / d.logo.l); // logo sekitar 4 cm, dalam EMU
-  const logo = `<w:p><w:pPr><w:spacing w:before="500" w:after="600"/><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing" distT="0" distB="0" distL="0" distR="0"><wp:extent cx="${L}" cy="${T}"/><wp:docPr id="1" name="Logo" descr="Logo Kementerian Agama"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="1" name="g0.jpg"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rIdG0"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${L}" cy="${T}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
-  // dua baris setinggi halaman supaya nama sekolah dan instansi selalu berada di dasar sampul
-  const sampul = petakWord_([9638], [{ tinggi: 12500, sel: [{ n: 1, isi: pWord_('LAPORAN KELAS', { tebal: true, ukuran: 52, rata: 'center', sesudah: 160 }) + pWord_('Rekap Absen, Daftar Nilai, Catatan Perilaku, dan Jurnal Mengajar', tengah) + logo +
-    pWord_('Kelas ' + d.kelas.namaKelas, { tebal: true, ukuran: 36, rata: 'center', sesudah: 120 }) + pWord_('Mata Pelajaran ' + (d.kelas.mapel || '-'), { ukuran: 28, rata: 'center', sesudah: 80 }) + pWord_('Semester ' + sem, { ukuran: 28, rata: 'center', sesudah: 900 }) +
-    pWord_('Guru Mata Pelajaran', Object.assign({}, tengah, { sesudah: 60 })) + pWord_(S.user.nama, { tebal: true, ukuran: 28, rata: 'center' }) + (dok.nip ? pWord_('NIP. ' + dok.nip, tengah) : '') }] },
-    { tinggi: 1700, sel: [{ n: 1, isi: [sekolah].concat(sekolah ? KONFIG.INSTANSI || [] : []).map((t, i) => pWord_(t, { tebal: true, ukuran: i ? 26 : 30, rata: 'center', sesudah: 40 })).join('') }] }]);
+  const sampul = sampulWord_({ judul: 'LAPORAN KELAS', ket: 'Rekap Absen, Daftar Nilai, Catatan Perilaku, dan Jurnal Mengajar', baris: ['Kelas ' + d.kelas.namaKelas, 'Mata Pelajaran ' + (d.kelas.mapel || '-'), 'Semester ' + sem],
+    oleh: 'Guru Mata Pelajaran', nama: S.user.nama, nip: dok.nip }, d.logo);
 
   /* A. absen: sakit, izin, alpa tiap bulan; rekap manual hanya punya jumlah satu semester */
   const SIA = ['S', 'I', 'A'], perBulan = !h.manual, bulan = perBulan ? h.bulan : [], total = s => s.S + s.I + s.A;
-  const ekor = perBulan ? [480, 480, 480, 800, 800] : [1300, 1300, 1300, 1700, 1700], lebarA = [480, 1200, 0].concat(bulan.flatMap(() => [390, 390, 390]), ekor);
+  const ekor = perBulan ? [450, 450, 450, 750, 750] : [1300, 1300, 1300, 1700, 1700], lebarA = [480, 1400, 0].concat(bulan.flatMap(() => [410, 410, 410]), ekor);
   lebarA[2] = LEBAR - jumlah(lebarA);
   const jmlPersen = h.siswa.filter(s => s.persen != null).map(s => s.persen);
-  /* daftar hadir tiap tanggal pertemuan, menurut presensi harian; lebih dari 21 tanggal dibagi ke beberapa tabel */
-  const PER = 21, WARNA_ISA = { S: 'FFF2CC', I: 'DDEBF7', A: 'F8CBAD' }, bagi = Array.from({ length: Math.ceil(h.tanggal.length / PER) }, (x, i) => h.tanggal.slice(i * PER, i * PER + PER));
+  /* daftar hadir tiap tanggal pertemuan, menurut presensi harian; lebih dari 14 tanggal dibagi ke beberapa tabel */
+  const PER = 14, WARNA_ISA = { S: 'FFF2CC', I: 'DDEBF7', A: 'F8CBAD' }, bagi = Array.from({ length: Math.ceil(h.tanggal.length / PER) }, (x, i) => h.tanggal.slice(i * PER, i * PER + PER));
   const sub = (n, t, baru) => pWord_(t, { tebal: true, ukuran: 24, nomor: n + '.', sesudah: 80, lengket: true, halamanBaru: baru });
   const harian = sub(1, 'Daftar Hadir per Tanggal') + (bagi.length ? ket(`H = Hadir, S = Sakit, I = Izin, A = Alpa. Tanggal ditulis hari/bulan, sesuai presensi yang diisi guru.${h.manual ? ' Jumlahnya bisa berbeda dari rekap di bawah karena rekap itu diisi manual.' : ''}`) : ket('Belum ada presensi harian yang diisi pada semester ini.')) +
     bagi.map((tgl, p) => {
-      const w = Math.min(760, Math.floor((LEBAR - 4380) / tgl.length)), lebar = [480, 1200, 0].concat(tgl.map(() => w)), grup = [];
+      const w = Math.min(760, Math.floor((LEBAR - 4880) / tgl.length)), lebar = [480, 1400, 0].concat(tgl.map(() => w)), grup = [];
       lebar[2] = Math.min(5500, LEBAR - jumlah(lebar));
       tgl.forEach(t => { const g = grup[grup.length - 1]; if (g && g.b === t.slice(0, 7)) g.n++; else grup.push({ b: t.slice(0, 7), n: 1 }); });
       return (bagi.length > 1 ? pWord_(`Bagian ${p + 1} dari ${bagi.length}`, { ukuran: 19, tebal: true, sesudah: 80, lengket: true, halamanBaru: p > 0 }) : '') +
@@ -5886,10 +5931,10 @@ function dokumenKelas_(d, dok){
     if (t.length > 1) kolom.push({ kat: c, label: 'Rt', isi: s => s.rata[c], tebal: true });
     if (!t.length && ['UH', 'PTS', 'PAS'].includes(c)) kolom.push({ kat: c, label: '-', isi: () => null });
   });
-  const MAKS = 17, potong = Array.from({ length: Math.ceil(kolom.length / MAKS) }, (x, i) => kolom.slice(i * MAKS, i * MAKS + MAKS));
+  const MAKS = 13, potong = Array.from({ length: Math.ceil(kolom.length / MAKS) }, (x, i) => kolom.slice(i * MAKS, i * MAKS + MAKS));
   const rataKelas = f => { const v = r.siswa.map(f).filter(x => x != null); return v.length ? angka1(bulat_(avg_(v))) : '-'; };
   const tabelNilai = potong.map((k, p) => {
-    const akhir = p === potong.length - 1, w = Math.min(1100, Math.floor((LEBAR - 4380 - (akhir ? 1680 : 0)) / k.length)), lebar = [480, 1200, 0].concat(k.map(() => w), akhir ? [800, 880] : []), grup = [];
+    const akhir = p === potong.length - 1, w = Math.min(1100, Math.floor((LEBAR - 4580 - (akhir ? 1800 : 0)) / k.length)), lebar = [480, 1400, 0].concat(k.map(() => w), akhir ? [800, 1000] : []), grup = [];
     lebar[2] = LEBAR - jumlah(lebar);
     k.forEach(x => { const g = grup[grup.length - 1]; if (g && g.kat === x.kat) g.n++; else grup.push({ kat: x.kat, n: 1 }); });
     return (potong.length > 1 ? ket(`Bagian ${p + 1} dari ${potong.length}`, { tebal: true, lengket: true }) : '') +
@@ -5905,15 +5950,17 @@ function dokumenKelas_(d, dok){
 
   const urut = {}; r.siswa.forEach((s, i) => { urut[s.id] = i; });
   const catat = d.perilaku.filter(x => urut[x.idSiswa] != null).sort((a, b) => urut[a.idSiswa] - urut[b.idSiswa] || a.tanggal.localeCompare(b.tanggal));
-  const perilaku = judul('C', 'Catatan Perilaku Siswa') + (catat.length ? tabelTingkat_([500, 1200, 2700, 1700, 1500, 1700, 3270, 2000], [['No', 'NISN', 'Nama siswa', 'Tanggal', 'Jenis', 'Aspek', 'Catatan', 'Tindak lanjut']],
+  const perilaku = judul('C', 'Catatan Perilaku Siswa') + (catat.length ? tabelTingkat_([500, 1400, 2600, 1700, 1500, 1700, 3170, 2000], [['No', 'NISN', 'Nama siswa', 'Tanggal', 'Jenis', 'Aspek', 'Catatan', 'Tindak lanjut']],
     catat.map((x, i) => { const s = r.siswa[urut[x.idSiswa]]; return [i + 1, s.nis, kiri(s.nama), tglHari(x.tanggal).replace(/^.*?, /, ''), x.jenis, x.aspek || '-', kiri(x.catatan || '-'), kiri(x.tindak || '-')]; }), 19) : ket('Belum ada catatan perilaku pada semester ini.'));
 
   const jurnal = judul('D', 'Rekap Jurnal Mengajar') + (d.jurnal.pertemuan.length ? ket(`Jumlah pertemuan tercatat: ${d.jurnal.pertemuan.length}.`) + tabelJurnalWord_(d.jurnal) : ket('Belum ada jurnal yang dicatat pada semester ini.')) +
     pWord_('', { lengket: true }) + sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]);
-  return dokumenWord_([{ isi: sampul, sampul: true, bingkai: true }].concat([absen, nilai, perilaku, jurnal].map(x => ({ isi: x, mendatar: true }))), [d.logo.data]);
+  return dokumenWord_([sampul].concat([absen, nilai, perilaku, jurnal].map(x => ({ isi: x, mendatar: true }))));
 }
-/** Membungkus isi menjadi berkas Word A4. bagian: [{ isi, mendatar, sampul (tanpa nomor halaman), bingkai (garis tepi halaman) }], tiap bagian mulai di halaman baru. gambar: [Uint8Array JPEG], dipanggil di isi sebagai rIdG0, rIdG1, ... */
+/** Membungkus isi menjadi berkas Word A4. bagian: [{ isi, mendatar, sampul (tanpa nomor halaman), bingkai (garis tepi halaman), media (gambar bagian itu) }], tiap bagian mulai di halaman baru. Bila bagian pertama sampul (laporan), semua tulisan sesudahnya berukuran 12. gambar: [Uint8Array JPEG], dipanggil di isi sebagai rIdG0, rIdG1, ... */
 function dokumenWord_(bagian, gambar = []){
+  const laporan = !!bagian[0].sampul, ukuran = laporan ? 24 : 22;
+  if (laporan) { gambar = [bagian[0].media]; bagian = bagian.map((b, i) => i ? Object.assign({}, b, { isi: b.isi.replace(/<w:sz w:val="\d+"\/>/g, '') }) : b); }
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', W = 'xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"';
   const REL = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships', PAKET = 'http://schemas.openxmlformats.org/package/2006', TIPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.';
   return zip_([
@@ -5921,7 +5968,7 @@ function dokumenWord_(bagian, gambar = []){
     ['_rels/.rels', `${X}<Relationships xmlns="${PAKET}/relationships"><Relationship Id="rId1" Type="${REL}/officeDocument" Target="word/document.xml"/></Relationships>`],
     ['word/_rels/document.xml.rels', `${X}<Relationships xmlns="${PAKET}/relationships"><Relationship Id="rId1" Type="${REL}/styles" Target="styles.xml"/><Relationship Id="rId2" Type="${REL}/footer" Target="footer1.xml"/>${gambar.map((_, i) => `<Relationship Id="rIdG${i}" Type="${REL}/image" Target="media/g${i}.jpg"/>`).join('')}</Relationships>`],
     ...gambar.map((d, i) => [`word/media/g${i}.jpg`, d]),
-    ['word/styles.xml', `${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="22"/><w:szCs w:val="22"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="26"/></w:rPr></w:style></w:styles>`],
+    ['word/styles.xml', `${X}<w:styles ${W}><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Times New Roman" w:hAnsi="Times New Roman" w:eastAsia="Times New Roman" w:cs="Times New Roman"/><w:sz w:val="${ukuran}"/><w:szCs w:val="${ukuran}"/><w:lang w:val="id-ID"/></w:rPr></w:rPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style><w:style w:type="paragraph" w:styleId="Heading1"><w:name w:val="heading 1"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/><w:pPr><w:keepNext/><w:outlineLvl w:val="0"/></w:pPr><w:rPr><w:b/><w:sz w:val="${laporan ? 24 : 26}"/></w:rPr></w:style></w:styles>`],
     ['word/footer1.xml', `${X}<w:ftr ${W}><w:p><w:pPr><w:jc w:val="right"/></w:pPr><w:r><w:t xml:space="preserve">Halaman </w:t></w:r><w:fldSimple w:instr=" PAGE "><w:r><w:t>1</w:t></w:r></w:fldSimple></w:p></w:ftr>`],
     ['word/document.xml', `${X}<w:document ${W} xmlns:r="${REL}"><w:body>${bagian.map((b, i) => {
       const jarak = '<w:spacing w:after="0" w:line="20" w:lineRule="exact"/>';
@@ -6025,24 +6072,26 @@ async function dokumenMateri_(m, html){
   };
   return dokumenWord_([{ isi: pWord_(m.judul, { tebal: true, ukuran: 36, sesudah: 160 }) + (m.deskripsi ? pWord_(m.deskripsi, { sesudah: 200 }) : '') + susun([...wadah.children]) }], media);
 }
-/* --- File Excel Laporan Tukin, mengikuti format laporan kinerja PPPK Kemenag (dua lembar, kertas legal) --- */
+/* --- File Excel Laporan Tukin, mengikuti format laporan kinerja PPPK Kemenag (sampul dan dua lembar, kertas legal) --- */
 /** a: hasil aturTukin_; r: hasil susunTukin_; tglTtd: "YYYY-MM-DD" */
-function dokumenTukin_(a, r, tglTtd){
+function dokumenTukin_(a, r, tglTtd, logo){
   const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', M = `xmlns="${NS}spreadsheetml/2006/main"`;
   const REL = NS + 'officeDocument/2006/relationships', PAKET = NS + 'package/2006', TIPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
   const seri = t => { const [y, m, d] = t.split('-').map(Number); return Date.UTC(y, m - 1, d) / 864e5 + 25569; };
   const bersih = v => esc(String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''));
   // gaya: [ukuran, tebal, mendatar, bungkus, garis, abu-abu, format angka]
-  const GAYA = { judul: [16, 1, 'center'], label: [14, 0, 'left'], isi: [14, 1, 'left'], kepala: [12, 1, 'center', 1, 1, 1], tengah: [12, 0, 'center', 1, 1], tgl: [12, 0, 'center', 0, 1, 0, 164], uraian: [12, 0, 'left', 1, 1],
-    ttd: [14, 0, 'left'], judul2: [14, 1, 'center'], label2: [11, 0, 'left'], isi2: [11, 1, 'left'], tengah2: [11, 0, 'center', 1, 1], uraian2: [11, 0, 'left', 1, 1] };
+  const GAYA = { judul: [12, 1, 'center'], label: [12, 0, 'left'], isi: [12, 1, 'left'], kepala: [12, 1, 'center', 1, 1, 1], tengah: [12, 0, 'center', 1, 1], tgl: [12, 0, 'center', 0, 1, 0, 164], uraian: [12, 0, 'left', 1, 1],
+    ttd: [12, 0, 'left'], judul2: [12, 1, 'center'], label2: [12, 0, 'left'], isi2: [12, 1, 'left'], tengah2: [12, 0, 'center', 1, 1], uraian2: [12, 0, 'left', 1, 1] };
+  GAYA_SAMPUL.forEach(([u, b]) => { GAYA['s' + u + b] = [u, b, 'center', 1]; });
   const nama = Object.keys(GAYA), g = Object.values(GAYA);
   const styles = `${X}<styleSheet ${M}><numFmts count="1"><numFmt numFmtId="164" formatCode="[$-421]d\\-mmm\\-yyyy;@"/></numFmts>` +
-    `<fonts count="${g.length + 1}"><font><sz val="11"/><name val="Arial"/><family val="2"/></font>${g.map(x => `<font>${x[1] ? '<b/>' : ''}<sz val="${x[0]}"/><name val="Arial"/><family val="2"/></font>`).join('')}</fonts>` +
+    `<fonts count="${g.length + 1}"><font><sz val="11"/><name val="Times New Roman"/><family val="1"/></font>${g.map(x => `<font>${x[1] ? '<b/>' : ''}<sz val="${x[0]}"/><name val="Times New Roman"/><family val="1"/></font>`).join('')}</fonts>` +
     '<fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FFBFBFBF"/><bgColor indexed="64"/></patternFill></fill></fills>' +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color auto="1"/></${s}>`).join('')}<diagonal/></border></borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
     `<cellXfs count="${g.length + 1}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${g.map((x, i) => `<xf numFmtId="${x[6] || 0}" fontId="${i + 1}" fillId="${x[5] ? 2 : 0}" borderId="${x[4] ? 1 : 0}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${x[2]}" vertical="center"${x[3] ? ' wrapText="1"' : ''}/></xf>`).join('')}</cellXfs>` +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const sampul = sampulExcel_({ judul: 'LAPORAN KINERJA BULANAN', ket: 'Laporan Kinerja Harian dan Capaian Kinerja Bulanan', baris: ['Bulan ' + namaBulan(r.bulan)], oleh: a.jabatan || 'Pegawai', nama: a.nama, nip: a.nip }, logo, (u, b) => nama.indexOf('s' + u + b) + 1, 5);
   const lembar = () => ({ baris: {}, tinggi: {}, gabung: [] });
   const isi = (l, alamat, nilai, gaya) => { const [, k, b] = alamat.match(/([A-Z]+)(\d+)/); (l.baris[b] = l.baris[b] || {})[k] = [nilai, nama.indexOf(gaya) + 1]; };
   const xml = (l, kolom, sifat, cetak) => `${X}<worksheet ${M} xmlns:r="${REL}"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView showGridLines="0" workbookViewId="0"/></sheetViews><sheetFormatPr defaultRowHeight="15"/>` +
@@ -6087,21 +6136,22 @@ function dokumenTukin_(a, r, tglTtd){
 
   // Kotak "Lampiran" di kanan atas: [kolom, geser, baris, geser] awal dan akhir
   const kotak = (dari, ke, rata, sz, atas, bawah) => { const titik = (el, p) => `<xdr:${el}><xdr:col>${p[0]}</xdr:col><xdr:colOff>${p[1]}</xdr:colOff><xdr:row>${p[2]}</xdr:row><xdr:rowOff>${p[3]}</xdr:rowOff></xdr:${el}>`;
-    const teks = (s, b) => `<a:p><a:pPr algn="${rata}"/><a:r><a:rPr lang="id-ID" sz="${sz}"${b ? ' b="1"' : ''}><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="Arial"/></a:rPr><a:t>${s}</a:t></a:r></a:p>`;
+    const teks = (s, b) => `<a:p><a:pPr algn="${rata}"/><a:r><a:rPr lang="id-ID" sz="${sz}"${b ? ' b="1"' : ''}><a:solidFill><a:srgbClr val="000000"/></a:solidFill><a:latin typeface="Times New Roman"/></a:rPr><a:t>${s}</a:t></a:r></a:p>`;
     return `${X}<xdr:wsDr xmlns:xdr="${NS}drawingml/2006/spreadsheetDrawing" xmlns:a="${NS}drawingml/2006/main"><xdr:twoCellAnchor>${titik('from', dari)}${titik('to', ke)}<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="2" name="Lampiran"/><xdr:cNvSpPr/></xdr:nvSpPr>` +
       `<xdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="2300000" cy="520000"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln w="3175"><a:solidFill><a:srgbClr val="000000"/></a:solidFill></a:ln></xdr:spPr><xdr:txBody><a:bodyPr anchor="ctr"/><a:lstStyle/>${teks(atas, 1)}${teks(bawah)}</xdr:txBody></xdr:sp><xdr:clientData/></xdr:twoCellAnchor></xdr:wsDr>`; };
   const margin = (k, r, a, b) => `<pageMargins left="${k}" right="${r}" top="${a}" bottom="${b}" header="0" footer="0.12"/>`;
   const relasi = daftar => `${X}<Relationships xmlns="${PAKET}/relationships">${daftar.map(([jenis, target], i) => `<Relationship Id="rId${i + 1}" Type="${REL}/${jenis}" Target="${target}"/>`).join('')}</Relationships>`;
   const L1 = 'Jurnal Harian', L2 = 'Lap CapaianKnja Bln';
   return new Blob([zip_([
-    ['[Content_Types].xml', `${X}<Types xmlns="${PAKET}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TIPE}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPE}styles+xml"/>` +
-      [1, 2].map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${TIPE}worksheet+xml"/><Override PartName="/xl/drawings/drawing${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') + '</Types>'],
+    ['[Content_Types].xml', `${X}<Types xmlns="${PAKET}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="${TIPE}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPE}styles+xml"/>` +
+      [0, 1, 2].map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${TIPE}worksheet+xml"/><Override PartName="/xl/drawings/drawing${i}.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/>`).join('') + '</Types>'],
     ['_rels/.rels', relasi([['officeDocument', 'xl/workbook.xml']])],
-    ['xl/workbook.xml', `${X}<workbook ${M} xmlns:r="${REL}"><sheets><sheet name="${L1}" sheetId="1" r:id="rId1"/><sheet name="${L2}" sheetId="2" r:id="rId2"/></sheets><definedNames>` +
-      `<definedName name="_xlnm.Print_Area" localSheetId="0">'${L1}'!$B$1:$H$${t + 8}</definedName><definedName name="_xlnm.Print_Area" localSheetId="1">'${L2}'!$B$1:$F$${u + 7}</definedName>` +
-      `<definedName name="_xlnm.Print_Titles" localSheetId="0">'${L1}'!$9:$9</definedName><definedName name="_xlnm.Print_Titles" localSheetId="1">'${L2}'!$9:$9</definedName></definedNames></workbook>`],
-    ['xl/_rels/workbook.xml.rels', relasi([['worksheet', 'worksheets/sheet1.xml'], ['worksheet', 'worksheets/sheet2.xml'], ['styles', 'styles.xml']])],
+    ['xl/workbook.xml', `${X}<workbook ${M} xmlns:r="${REL}"><sheets><sheet name="Sampul" sheetId="1" r:id="rId1"/><sheet name="${L1}" sheetId="2" r:id="rId2"/><sheet name="${L2}" sheetId="3" r:id="rId3"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">Sampul!$A$1:$C$${sampul.akhir}</definedName>` +
+      `<definedName name="_xlnm.Print_Area" localSheetId="1">'${L1}'!$B$1:$H$${t + 8}</definedName><definedName name="_xlnm.Print_Area" localSheetId="2">'${L2}'!$B$1:$F$${u + 7}</definedName>` +
+      `<definedName name="_xlnm.Print_Titles" localSheetId="1">'${L1}'!$9:$9</definedName><definedName name="_xlnm.Print_Titles" localSheetId="2">'${L2}'!$9:$9</definedName></definedNames></workbook>`],
+    ['xl/_rels/workbook.xml.rels', relasi([['worksheet', 'worksheets/sheet0.xml'], ['worksheet', 'worksheets/sheet1.xml'], ['worksheet', 'worksheets/sheet2.xml'], ['styles', 'styles.xml']])],
     ['xl/styles.xml', styles],
+    ['xl/worksheets/sheet0.xml', sampul.lembar], ['xl/worksheets/_rels/sheet0.xml.rels', relasi([['drawing', '../drawings/drawing0.xml']])], ['xl/drawings/drawing0.xml', sampul.gambar], ['xl/drawings/_rels/drawing0.xml.rels', sampul.relGambar], ['xl/media/logo.jpg', logo.data],
     ['xl/worksheets/sheet1.xml', xml(h, [1.8, 5.6, 9.1, 14.4, 78.8, 26.8, 14.1, 11], margin(.25, .25, .25, .4))],
     ['xl/worksheets/sheet2.xml', xml(c, [9.2, 5, 6.2, 41.8, 9.2, 29.5], margin(.87, .43, .79, .67))],
     ['xl/worksheets/_rels/sheet1.xml.rels', relasi([['drawing', '../drawings/drawing1.xml']])],
@@ -6367,7 +6417,7 @@ function tampilLuring_(){
 window.addEventListener('online', () => { S.cobaLagi = 0; if (S.user && $('#kGagal')) act.cobaLagi(); });
 
 /* ================= Lab Virtual ================= */
-const BERKAS_LAB = ['lab.js?v=6', 'lab-sma.js?v=3', 'lab-amati.js?v=1', 'lab-bedah.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_LAB = ['lab.js?v=7', 'lab-sma.js?v=3', 'lab-amati.js?v=1', 'lab-bedah.js?v=1']; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const LAB_TERMUAT = {};
 let prosesLab_ = null;
 const muatSkrip_ = (url, pesan) => LAB_TERMUAT[url] ? null : new Promise((ok, gagal) => {
@@ -7921,7 +7971,8 @@ function dataPeringkat_(w, o){
     baris: r.siswa.map((s, i) => [i + 1, s.nis, s.nama, s.jumlah == null ? '-' : s.jumlah, s.rata == null ? '-' : Math.round(s.rata * 100) / 100, s.ranking || '-']),
     ttd: [`${o.kota || '....................'}, ${o.tgl ? tglHari(o.tgl).replace(/^.*?, /, '') : '....................'}`, 'Wali Kelas ' + w.kelas.nama, S.user.nama, 'NIP. ' + (o.nip || '........................................')] };
 }
-function peringkatWord_(w, o){
+const isiSampulPeringkat_ = (w, o) => ({ judul: 'DAFTAR URUTAN PERINGKAT KELAS', baris: ['Kelas ' + w.kelas.nama, 'Semester ' + namaSemester_(SEMESTER_AKTIF)], oleh: 'Wali Kelas ' + w.kelas.nama, nama: S.user.nama, nip: o.nip, sekolah: o.sekolah });
+function peringkatWord_(w, o, logo){
   const d = dataPeringkat_(w, o), u = { ukuran: 22 }, tengah = { ukuran: 22, rata: 'center' }, teks = v => typeof v === 'number' ? String(v).replace('.', ',') : v;
   const lebar = [560, 1500, 4128, 1050, 1200, 1200];
   const halaman = [];
@@ -7930,19 +7981,20 @@ function peringkatWord_(w, o){
     tabelWord_([2100, 7100], d.info.map(([a, b]) => [pWord_(a, { tebal: true, ukuran: 22, sesudah: 20 }), pWord_(': ' + b, { tebal: true, ukuran: 22, sesudah: 20 })])) + pWord_('', { ukuran: 16 }) +
     tabelWord_(lebar, [d.kolom.map(k => pWord_(k, { tebal: true, ukuran: 22, rata: 'center' }))].concat(h.map(b => b.map((v, i) => pWord_(teks(v), i === d.nama ? u : tengah)))), true, 50, true)).join('');
   const ttd = ['', d.ttd[0], d.ttd[1], '', '', '', d.ttd[2]].map(t => pWord_(t, { kiri: 5900, lengket: true, ukuran: 22 })).join('') + pWord_(d.ttd[3], { kiri: 5900, ukuran: 22 });
-  return dokumenWord_([{ isi: isi + ttd }]);
+  return dokumenWord_([sampulWord_(isiSampulPeringkat_(w, o), logo), { isi: isi + ttd }]);
 }
-function peringkatExcel_(w, o){
+function peringkatExcel_(w, o, logo){
   const d = dataPeringkat_(w, o), X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n', NS = 'http://schemas.openxmlformats.org/', M = `xmlns="${NS}spreadsheetml/2006/main"`;
   const REL = NS + 'officeDocument/2006/relationships', PAKET = NS + 'package/2006', TIPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.';
   // gaya: 1 judul, 2 keterangan, 3 kepala, 4 sel tengah, 5 nama, 6 rata-rata, 7 tanda tangan
   const xf = (huruf, garis, rata, format) => `<xf numFmtId="${format || 0}" fontId="${huruf}" fillId="0" borderId="${garis}" xfId="0" applyNumberFormat="1" applyFont="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${rata}" vertical="center" wrapText="${garis}"/></xf>`;
-  const styles = `${X}<styleSheet ${M}><fonts count="3"><font><sz val="11"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="12"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="11"/><name val="Times New Roman"/><family val="1"/></font></fonts>` +
+  const styles = `${X}<styleSheet ${M}><fonts count="${3 + GAYA_SAMPUL.length}"><font><sz val="12"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="12"/><name val="Times New Roman"/><family val="1"/></font><font><b/><sz val="12"/><name val="Times New Roman"/><family val="1"/></font>${GAYA_SAMPUL.map(([u, b]) => `<font>${b ? '<b/>' : ''}<sz val="${u}"/><name val="Times New Roman"/><family val="1"/></font>`).join('')}</fonts>` +
     '<fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills>' +
     `<borders count="2"><border><left/><right/><top/><bottom/><diagonal/></border><border>${['left', 'right', 'top', 'bottom'].map(s => `<${s} style="thin"><color auto="1"/></${s}>`).join('')}<diagonal/></border></borders>` +
     '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
-    `<cellXfs count="8"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1, 0, 'center')}${xf(2, 0, 'left')}${xf(2, 1, 'center')}${xf(0, 1, 'center')}${xf(0, 1, 'left')}${xf(0, 1, 'center', 2)}${xf(0, 0, 'left')}</cellXfs>` +
+    `<cellXfs count="${8 + GAYA_SAMPUL.length}"><xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>${xf(1, 0, 'center')}${xf(2, 0, 'left')}${xf(2, 1, 'center')}${xf(0, 1, 'center')}${xf(0, 1, 'left')}${xf(0, 1, 'center', 2)}${xf(0, 0, 'left')}${GAYA_SAMPUL.map((x, i) => xf(3 + i, 0, 'center').replace('wrapText="0"', 'wrapText="1"')).join('')}</cellXfs>` +
     '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>';
+  const sampul = sampulExcel_(isiSampulPeringkat_(w, o), logo, (u, b) => 8 + GAYA_SAMPUL.findIndex(x => x[0] === u && x[1] === b), 9);
   const huruf = i => String.fromCharCode(65 + i), akhir = d.kolom.length - 1, KEPALA = 7, rows = [], gabung = [`A1:${huruf(akhir)}1`];
   const sel = (k, b, v, s) => v === '' ? `<c r="${huruf(k)}${b}" s="${s}"/>` : typeof v === 'number' ? `<c r="${huruf(k)}${b}" s="${s}"><v>${v}</v></c>`
     : `<c r="${huruf(k)}${b}" s="${s}" t="inlineStr"><is><t xml:space="preserve">${esc(String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f\ufffe\uffff]/g, ''))}</t></is></c>`;
@@ -7959,11 +8011,12 @@ function peringkatExcel_(w, o){
     '<printOptions horizontalCentered="1"/><pageMargins left="0.5" right="0.5" top="0.75" bottom="0.6" header="0.3" footer="0.3"/><pageSetup paperSize="9" orientation="portrait" fitToWidth="1" fitToHeight="0"/></worksheet>';
   const relasi = l => `${X}<Relationships xmlns="${PAKET}/relationships">${l.map(([jenis, target], i) => `<Relationship Id="rId${i + 1}" Type="${REL}/${jenis}" Target="${target}"/>`).join('')}</Relationships>`;
   return new Blob([zip_([
-    ['[Content_Types].xml', `${X}<Types xmlns="${PAKET}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="${TIPE}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPE}styles+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="${TIPE}worksheet+xml"/></Types>`],
+    ['[Content_Types].xml', `${X}<Types xmlns="${PAKET}/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="jpg" ContentType="image/jpeg"/><Override PartName="/xl/workbook.xml" ContentType="${TIPE}sheet.main+xml"/><Override PartName="/xl/styles.xml" ContentType="${TIPE}styles+xml"/>${[0, 1].map(i => `<Override PartName="/xl/worksheets/sheet${i}.xml" ContentType="${TIPE}worksheet+xml"/>`).join('')}<Override PartName="/xl/drawings/drawing0.xml" ContentType="application/vnd.openxmlformats-officedocument.drawing+xml"/></Types>`],
     ['_rels/.rels', relasi([['officeDocument', 'xl/workbook.xml']])],
-    ['xl/workbook.xml', `${X}<workbook ${M} xmlns:r="${REL}"><sheets><sheet name="Peringkat" sheetId="1" r:id="rId1"/></sheets><definedNames><definedName name="_xlnm.Print_Titles" localSheetId="0">Peringkat!$1:$${KEPALA}</definedName></definedNames></workbook>`],
-    ['xl/_rels/workbook.xml.rels', relasi([['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']])],
-    ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', lembar]
+    ['xl/workbook.xml', `${X}<workbook ${M} xmlns:r="${REL}"><sheets><sheet name="Sampul" sheetId="1" r:id="rId1"/><sheet name="Peringkat" sheetId="2" r:id="rId2"/></sheets><definedNames><definedName name="_xlnm.Print_Area" localSheetId="0">Sampul!$A$1:$C$${sampul.akhir}</definedName><definedName name="_xlnm.Print_Titles" localSheetId="1">Peringkat!$1:$${KEPALA}</definedName></definedNames></workbook>`],
+    ['xl/_rels/workbook.xml.rels', relasi([['worksheet', 'worksheets/sheet0.xml'], ['worksheet', 'worksheets/sheet1.xml'], ['styles', 'styles.xml']])],
+    ['xl/styles.xml', styles], ['xl/worksheets/sheet1.xml', lembar],
+    ['xl/worksheets/sheet0.xml', sampul.lembar], ['xl/worksheets/_rels/sheet0.xml.rels', relasi([['drawing', '../drawings/drawing0.xml']])], ['xl/drawings/drawing0.xml', sampul.gambar], ['xl/drawings/_rels/drawing0.xml.rels', sampul.relGambar], ['xl/media/logo.jpg', logo.data]
   ])], { type: TIPE + 'sheet' });
 }
 
@@ -8199,7 +8252,7 @@ function waliBarang_(w){
 }
 
 /* Laporan lengkap wali kelas (Word). dok: { nip, kota, kepala, nipKepala } */
-function laporanWali_(w, dok){
+function laporanWali_(w, dok, logo){
   const sekolah = KONFIG.NAMA_SEKOLAH || '', sem = namaSemester_(SEMESTER_AKTIF), info_ = w.d.info, kecil = { ukuran: 19 }, tengah = { ukuran: 19, rata: 'center' };
   const nama = id => (w.siswa.find(s => s.id === id) || {}).nama || '', tgl = t => t ? tglHari(t).replace(/^.*?, /, '') : '';
   /* penomoran: A. judul, 1. subjudul atau butir, a. butir di bawah subjudul */
@@ -8236,21 +8289,19 @@ function laporanWali_(w, dok){
     sub('Tujuan') + butir([`Mendokumentasikan data dan kegiatan ${kelasIni} selama Semester ${sem}.`, 'Mempertanggungjawabkan pelaksanaan tugas wali kelas kepada kepala ' + lembaga + '.', 'Menggambarkan kehadiran, pembinaan, dan prestasi siswa.', 'Menjadi bahan evaluasi dan perencanaan pembinaan kelas pada semester berikutnya.'], true) + pWord_('') +
     sub('Manfaat') + butir([`Bagi ${lembaga}, laporan ini menjadi bahan pemantauan dan pengambilan kebijakan pembinaan siswa.`, 'Bagi wali kelas, laporan ini menjadi arsip dan dasar tindak lanjut pembinaan.', 'Bagi guru mata pelajaran, laporan ini membantu memahami keadaan kelas.', `Bagi siswa dan orang tua, laporan ini mendukung kerja sama antara keluarga dan ${lembaga}.`], true);
 
-  const sampul = pWord_('', { sesudah: 2600 }) + pWord_('LAPORAN WALI KELAS', { tebal: true, ukuran: 44, rata: 'center', sesudah: 240 }) + pWord_('Kelas ' + w.kelas.nama, { tebal: true, ukuran: 32, rata: 'center', sesudah: 120 }) +
-    pWord_('Semester ' + sem, { ukuran: 28, rata: 'center', sesudah: 2400 }) + pWord_('Disusun oleh', { ukuran: 24, rata: 'center', sesudah: 80 }) + pWord_(S.user.nama, { tebal: true, ukuran: 28, rata: 'center' }) + (dok.nip ? pWord_('NIP. ' + dok.nip, { ukuran: 24, rata: 'center' }) : '') +
-    pWord_('Wali Kelas ' + w.kelas.nama, { ukuran: 24, rata: 'center', sesudah: 2400 }) + pWord_(sekolah, { tebal: true, ukuran: 28, rata: 'center' });
+  const sampul = sampulWord_({ judul: 'LAPORAN WALI KELAS', baris: ['Kelas ' + w.kelas.nama, 'Semester ' + sem], oleh: 'Disusun oleh', nama: S.user.nama, nip: dok.nip, bawahNama: 'Wali Kelas ' + w.kelas.nama }, logo);
 
   const identitas = judul('Identitas Kelas') + tabelWord_([380, 3000, 6258], ident.map(([a, b]) => [pWord_(''), pWord_(a, { sesudah: 60 }), pWord_(': ' + b, { sesudah: 60 })])) + pWord_('');
 
   const siswa = judul('Data Siswa') + sub('Biodata Siswa') +
-    tabel([['No', 560, 1], ['NISN', 1450, 1], ['Nama', 2800], ['L/P', 560, 1], ['Tempat, tanggal lahir', 2500], ['Alamat', 3300], ['HP siswa', 1500], ['Catatan khusus', 1900]],
+    tabel([['No', 560, 1], ['NISN', 1450, 1], ['Nama', 2800], ['L/P', 640, 1], ['Tempat, tanggal lahir', 2500], ['Alamat', 3020], ['HP siswa', 1700], ['Catatan khusus', 1900]],
       w.siswa.map((s, i) => [i + 1, s.nis, s.nama, s.bio.jk, [s.bio.tempatLahir, tgl(s.bio.tglLahir)].filter(Boolean).join(', '), s.bio.alamat, s.bio.hp, s.bio.catatan]), 'Belum ada siswa.') +
     sub('Orang Tua atau Wali Siswa') + tabel([['No', 560, 1], ['Nama siswa', 3200], ['Nama ayah', 2500], ['Nama ibu', 2500], ['Nama wali', 2100], ['Pekerjaan orang tua', 2010], ['HP/WA orang tua', 1700]],
       w.siswa.map((s, i) => [i + 1, s.nama, s.bio.ayah, s.bio.ibu, s.bio.wali, s.bio.kerjaOrtu, s.bio.hpOrtu]), 'Belum ada siswa.');
 
   const absen = w.hari.slice().sort().flatMap(t => Object.entries(w.d.harian[t] || {}).filter(x => nama(x[0]) && x[1].s !== 'H').map(x => [tglHari(t), nama(x[0]), UI_STATUS[x[1].s], x[1].k]));
   const hadir = judul('Kehadiran Siswa') + sub('Rekap Kehadiran') + pWord_(w.manual ? `Rekap satu semester, ${w.manual.n} hari sekolah.` : w.dariMapel ? 'Rekap diambil dari presensi mata pelajaran wali kelas karena presensi harian belum diisi.' : !w.hari.length ? 'Belum ada presensi yang dicatat pada semester ini.' : `Rekap diambil dari presensi harian, ${w.hari.length} hari tercatat.`, { kiri: 960, sesudah: 120 }) +
-    tabel([['No', 560, 1], ['NISN', 1500, 1], ['Nama', 3478], ['Hadir', 820, 1], ['Izin', 820, 1], ['Sakit', 820, 1], ['Alpa', 820, 1], ['% Hadir', 820, 1]],
+    tabel([['No', 560, 1], ['NISN', 1500, 1], ['Nama', 3278], ['Hadir', 860, 1], ['Izin', 860, 1], ['Sakit', 860, 1], ['Alpa', 860, 1], ['% Hadir', 860, 1]],
       w.siswa.map((s, i) => [i + 1, s.nis, s.nama, s.H, s.I, s.S, s.A, s.persen == null ? '-' : s.persen]), 'Belum ada siswa.') +
     (w.manual || w.dariMapel || !w.hari.length ? '' : sub('Rincian Ketidakhadiran') + tabel([['Hari, tanggal', 2700], ['Nama', 3000], ['Status', 1100, 1], ['Keterangan', 2838]], absen, 'Tidak ada siswa yang tidak hadir.'));
   const jurnal = judul('Jurnal Wali Kelas', true) + tabel([['No', 560, 1], ['Hari, tanggal', 2500], ['Kegiatan wali kelas', 3878], ['Keterangan', 2700]],
@@ -8301,14 +8352,19 @@ function laporanWali_(w, dok){
     judul('Komitmen Kelas') + (komitmen.length ? pWord_(`Kami, siswa ${kelasIni}, berkomitmen untuk:`, { kiri: 480, ukuran: 24, sesudah: 80, lengket: true }) + butir(komitmen) : kosongan('Komitmen kelas belum diisi.'));
 
   const inv = info_.inventaris || [];
-  const barang = judul('Inventaris Kelas') + tabel([['No', 560, 1], ['Nama barang', 3078], ['Jumlah', 900, 1], ['Baik', 800, 1], ['Rusak ringan', 900, 1], ['Rusak berat', 900, 1], ['Keterangan', 2500]],
+  const barang = judul('Inventaris Kelas') + tabel([['No', 560, 1], ['Nama barang', 2878], ['Jumlah', 1040, 1], ['Baik', 800, 1], ['Rusak ringan', 930, 1], ['Rusak berat', 930, 1], ['Keterangan', 2500]],
     inv.map((x, i) => [i + 1, x.nama, jumlahBarang_(x), x.baik, x.ringan, x.berat, x.ket]), 'Belum ada barang yang dicatat.');
-  /* rekap nilai mendatar: judul kolom memakai nama mapel bila muat, selain itu nomor mapelnya */
-  const rk = rankingKelas_(w), lebarMapel = Math.min(1500, Math.floor(9360 / (rk.mapel.length || 1))), muat = lebarMapel >= 1150, kecilNilai = { ukuran: rk.mapel.length > 14 ? 15 : 18, rata: 'center' };
+  /* rekap nilai mendatar: judul kolom memakai nama mapel bila muat, selain itu nomor mapelnya; lebih dari 14 mapel dibagi ke beberapa tabel */
+  const rk = rankingKelas_(w), MAPEL = 14, lebarMapel = Math.min(1550, Math.floor(9270 / Math.min(MAPEL, rk.mapel.length || 1))), muat = lebarMapel >= 1400, nilaiTengah = { rata: 'center' };
+  const bagiMapel = Array.from({ length: Math.ceil(rk.mapel.length / MAPEL) }, (x, i) => i * MAPEL);
   const nilai = judul('Nilai dan Ranking Siswa') + (rk.terisi ? sub('Mata Pelajaran') + tabel([['No', 700, 1], ['Mata pelajaran', 5200], ['Guru', 5200], ['Rata-rata kelas', 2200, 1]], rk.mapel.map((m, i) => [i + 1, m.mapel, m.guru, angka2_(m.rata)])) +
     sub('Rekap Nilai dan Ranking') + pWord_(`Diurutkan dari jumlah nilai tertinggi. Jumlah yang sama diurutkan menurut nama.${muat ? '' : ' Nomor pada judul kolom sesuai dengan nomor mata pelajaran di atas.'}${rk.kurang ? ` Ranking masih sementara karena ${rk.kurang} nilai belum diisi.` : ''}`, { kiri: 960, sesudah: 120, lengket: true }) +
-    tabelWord_([900, 2700].concat(rk.mapel.map(() => lebarMapel), 850, 750), [['Ranking', 'Nama'].concat(rk.mapel.map((m, i) => muat ? m.mapel : i + 1), 'Jumlah', 'Rata-rata').map(t => pWord_(t, { ukuran: 16, tebal: true, rata: 'center' }))]
-      .concat(rk.siswa.map(x => [pWord_(x.ranking || '-', { ukuran: 19, tebal: true, rata: 'center' }), pWord_(x.nama, { ukuran: 18, kiri: 60 })].concat(x.nilai.concat(x.jumlah, x.rata).map(n => pWord_(angka2_(n), kecilNilai))))), true, 25) + pWord_('')
+    bagiMapel.map((dari, p) => {
+      const m = rk.mapel.slice(dari, dari + MAPEL), akhir = p === bagiMapel.length - 1;
+      return (bagiMapel.length > 1 ? pWord_(`Bagian ${p + 1} dari ${bagiMapel.length}`, { tebal: true, sesudah: 80, lengket: true, halamanBaru: p > 0 }) : '') +
+        tabelWord_([1000, 2700].concat(m.map(() => lebarMapel), akhir ? [850, 750] : []), [['Ranking', 'Nama'].concat(m.map((x, i) => muat ? x.mapel : dari + i + 1), akhir ? ['Jumlah', 'Rata-rata'] : []).map(t => pWord_(t, { tebal: true, rata: 'center' }))]
+          .concat(rk.siswa.map(x => [pWord_(x.ranking || '-', { tebal: true, rata: 'center' }), pWord_(x.nama, { kiri: 60 })].concat(x.nilai.slice(dari, dari + MAPEL).concat(akhir ? [x.jumlah, x.rata] : []).map(n => pWord_(angka2_(n), nilaiTengah))))), true, 25);
+    }).join('') + pWord_('')
     : kosongan('Nilai rapor belum diisi pada semester ini.'));
   const apr = apresiasiKelas_(w).filter(x => x.siswa.length);
   const apresiasi = judul('Apresiasi Siswa') + (apr.length ? pWord_(`Sebagai bentuk penghargaan, wali kelas memberikan apresiasi kepada siswa ${kelasIni} berikut atas capaian dan sikapnya selama Semester ${sem}.`, { kiri: 480, rata: 'both', ukuran: 24, spasi: 320, sesudah: 120, lengket: true }) : '') +
@@ -8319,7 +8375,7 @@ function laporanWali_(w, dok){
     alinea(`Semoga laporan ini bermanfaat sebagai bahan evaluasi dan perencanaan pembinaan ${kelasIni} pada masa mendatang. Atas perhatian, dukungan, dan kerja sama semua pihak, kami mengucapkan terima kasih.`, 480);
   const sah = pWord_('', { lengket: true }) + sahWord_(dok, 'Wali Kelas ' + w.kelas.nama, [5638, 4000]);
 
-  return dokumenWord_([{ isi: sampul, sampul: true }, { isi: pengantar }, { isi: pendahuluan }, { isi: identitas }, { isi: siswa, mendatar: true }, { isi: hadir + jurnal }, { isi: bina, mendatar: true }, { isi: bagan + piket + jadwal, mendatar: true }, { isi: denah, mendatar: true }, { isi: tatib }, ...(rk.terisi ? [{ isi: barang }, { isi: nilai, mendatar: true }, { isi: apresiasi + penutup + sah }] : [{ isi: barang + nilai + apresiasi + penutup + sah }])]);
+  return dokumenWord_([sampul, { isi: pengantar }, { isi: pendahuluan }, { isi: identitas }, { isi: siswa, mendatar: true }, { isi: hadir + jurnal }, { isi: bina, mendatar: true }, { isi: bagan + piket + jadwal, mendatar: true }, { isi: denah, mendatar: true }, { isi: tatib }, ...(rk.terisi ? [{ isi: barang }, { isi: nilai, mendatar: true }, { isi: apresiasi + penutup + sah }] : [{ isi: barang + nilai + apresiasi + penutup + sah }])]);
 }
 
 async function dialogWali_(judul, isi, simpan, siap){
@@ -8554,7 +8610,7 @@ const aksiWali = {
     if (o.sekolah !== (c.sekolah || '') || o.kota !== (c.kota || '')) ubah.cetakPeringkat = { sekolah: o.sekolah, kota: o.kota };
     if (o.nip !== t.nip) await simpanDokumen_({ nip: o.nip });
     if (Object.keys(ubah).length){ await simpanWali_('simpanInfoWali', ubah); Object.assign(i, ubah); }
-    unduhBlob_(jenis === 'word' ? peringkatWord_(w, o) : peringkatExcel_(w, o), namaFileWali_('Daftar Peringkat') + (jenis === 'word' ? '.docx' : '.xlsx'));
+    unduhBlob_((jenis === 'word' ? peringkatWord_ : peringkatExcel_)(w, o, await logoSampul_()), namaFileWali_('Daftar Peringkat') + (jenis === 'word' ? '.docx' : '.xlsx'));
     toast('Daftar peringkat diunduh');
   }),
   unduhRanking: () => jalan(() => unduhXlsx(namaFileWali_('Nilai dan Ranking'), [{ nama: 'Nilai & ranking', rows: lembarWali_.nilai(S.w) }, { nama: 'Mapel', rows: lembarWali_.mapel(S.w) }])),
@@ -8626,7 +8682,7 @@ const aksiWali = {
       ${f('ltKepala', 'Nama ' + jabatanKepala_().toLowerCase(), t.kepala)}${f('ltNipKepala', 'NIP ' + jabatanKepala_().toLowerCase(), t.nipKepala, 'inputmode="numeric"')}${f('ltNip', 'NIP Anda', t.nip, 'inputmode="numeric"')}</div>`, 'Unduh Word')) return;
     const baru = { kepala: $('#ltKepala').value.trim(), nipKepala: $('#ltNipKepala').value.trim(), nip: $('#ltNip').value.trim() };
     if (Object.keys(baru).some(k => baru[k] !== t[k])) await simpanDokumen_(baru);
-    unduhBlob_(laporanWali_(S.w, Object.assign({}, t, baru)), namaFileWali_('Laporan Wali Kelas') + '.docx');
+    unduhBlob_(laporanWali_(S.w, Object.assign({}, t, baru), await logoSampul_()), namaFileWali_('Laporan Wali Kelas') + '.docx');
     toast('Laporan Word diunduh');
   }),
 
@@ -9999,7 +10055,7 @@ function renderLaporan(){
 
 /* ================= GURU: Perangkat Ajar ================= */
 const BERKAS_PULIH = 'pulih.js?v=3'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
-const BERKAS_PERANGKAT = 'perangkat.js?v=6'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_PERANGKAT = 'perangkat.js?v=7'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 const BERKAS_KISI_GURU = 'kisi-guru.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 /** Kisi-kisi guru memakai CP, tujuan, dan pembuat dokumen dari Perangkat Ajar. */
 let prosesKisi_;
@@ -10173,11 +10229,11 @@ const aksiTukin = {
     const kurang = [['nama', 'Nama'], ['nip', 'NIP'], ['jabatan', 'Jabatan'], ['atasan', 'Nama atasan'], ['nipAtasan', 'NIP atasan']].filter(x => !a[x[0]]).map(x => x[1]);
     const ok = await modal('Unduh Laporan Tukin', `<div class="form"><label>Tanggal tanda tangan<input type="date" id="tkTtd" value="${m.ttd || tglTtdTukin_(S.tkBulan)}"></label>
       ${kurang.length ? `<p class="small" style="margin:0;color:var(--bad)">Masih kosong: ${kurang.join(', ')}.</p>` : ''}
-      <p class="small muted" style="margin:0">Satu file Excel berisi Jurnal Harian dan Laporan Capaian Kinerja Bulanan.</p></div>`, 'Unduh Excel');
+      <p class="small muted" style="margin:0">Satu file Excel berisi sampul, Jurnal Harian, dan Laporan Capaian Kinerja Bulanan.</p></div>`, 'Unduh Excel');
     if (!ok) return;
     const ttd = $('#tkTtd').value;
     if (!ttd) throw new Error('Isi tanggal tanda tangan.');
-    unduhBlob_(dokumenTukin_(a, r, ttd), `Laporan Tukin ${namaBulan(S.tkBulan)} ${a.nama.replace(/,.*$/, '')}.xlsx`);
+    unduhBlob_(dokumenTukin_(a, r, ttd, await logoSampul_()), `Laporan Tukin ${namaBulan(S.tkBulan)} ${a.nama.replace(/,.*$/, '')}.xlsx`);
     toast('File Excel diunduh');
     // laporan yang diunduh saat bulan masih berjalan belum dianggap selesai
     await aksiTukin.simpanBulan(Object.assign({ ttd: ttd }, m.penuh || hariIni() >= r.akhir ? { unduh: true } : {}));
@@ -10669,15 +10725,15 @@ function isiAnalisis_(){
       ...['Baik sekali', 'Baik', 'Cukup', 'Jelek', 'Negatif'].map(x => ['Daya beda: ' + x.toLowerCase(), 'beda', x]), ['Valid', 'valid', true], ['Tidak valid', 'valid', false]]
       .map(x => { const b = h.butir.filter(y => y.ikut && y[x[1]] === x[2]); return [x[0], b.length, persen_(b.length, h.ikut) + '%', b.map(y => y.no).join(', ') || '-']; }) };
 }
-/** dok: hasil dokumenGuru_ */
-function dokumenAnalisis_(dok){
+/** dok: hasil dokumenGuru_; logo: hasil logoSampul_ */
+function dokumenAnalisis_(dok, logo){
   const x = isiAnalisis_(), h = x.h, sekolah = KONFIG.NAMA_SEKOLAH || '', k = { ukuran: 19 }, t = { ukuran: 19, rata: 'center' }, L = 14570;
   const kepala = a => a.map(s => pWord_(s, { ukuran: 19, tebal: true, rata: 'center' })), sub = s => pWord_(s, { tebal: true, ukuran: 24, sesudah: 80, lengket: true }), jeda = pWord_('');
   const urai = (lebar, isi) => tabelWord_(lebar, isi.map(([a, b]) => [pWord_(a), pWord_(': ' + b)]));
   const pilihan = h.butir.filter(b => b.opsi);
   const isi = pWord_('ANALISIS BUTIR SOAL', { tebal: true, ukuran: 28, rata: 'center', sesudah: sekolah ? 0 : 200 }) + (sekolah ? pWord_(sekolah, { tebal: true, ukuran: 24, rata: 'center', sesudah: 200 }) : '') +
     urai([3000, L - 3000], dok.nip ? [x.ident[0], ['NIP', dok.nip], ...x.ident.slice(1)] : x.ident) + jeda + sub('A. Ringkasan hasil') + urai([3900, L - 3900], x.ringkas) + jeda +
-    sub('B. Analisis tiap soal') + tabelWord_([560, 4000, 760, 1050, 760, 1150, 900, 1050, 1350, 2990], [kepala(['No', 'Soal', 'P', 'Kesukaran', 'D', 'Daya beda', 'r hitung', 'Validitas', 'Keputusan', 'Tindak lanjut'])]
+    sub('B. Analisis tiap soal') + tabelWord_([560, 3700, 700, 1300, 700, 1000, 850, 1150, 1350, 3260], [kepala(['No', 'Soal', 'P', 'Kesukaran', 'D', 'Daya beda', 'r hitung', 'Validitas', 'Keputusan', 'Tindak lanjut'])]
       .concat(h.butir.map(b => [pWord_(b.no, t), pWord_(b.q.pertanyaan, k)].concat((b.ikut ? [desimal_(b.p), b.sukar, desimal_(b.d), b.beda, desimal_(b.r, 3), b.valid ? 'Valid' : 'Tidak valid'] : ['-', '-', '-', '-', '-', '-']).concat(b.putus).map(s => pWord_(s, t)), pWord_(b.saran.join('\n'), k)))), true, 70) + jeda +
     sub('C. Rekap kualitas soal') + tabelWord_([3600, 1500, 1500, L - 6600], [kepala(['Kriteria', 'Jumlah soal', 'Persentase', 'Nomor soal'])].concat(x.rekap.map(r => [pWord_(r[0], k), pWord_(r[1], t), pWord_(r[2], t), pWord_(r[3], k)])), true) + jeda +
     (pilihan.length ? sub('D. Sebaran jawaban dan pengecoh') + tabelWord_([560, 950, 6260, 1200, 1200, 1300, 1300, 1800], [kepala(['No', 'Pilihan', 'Isi pilihan', 'Dipilih', 'Persen', `Atas (${h.nk})`, `Bawah (${h.nk})`, 'Keterangan'])]
@@ -10685,7 +10741,8 @@ function dokumenAnalisis_(dok){
     sub((pilihan.length ? 'E' : 'D') + '. Hasil siswa') + tabelWord_([700, 6070, 2200, 1700, 1700, 2200], [kepala(['No', 'Nama', 'Kelas', 'Skor', 'Nilai', 'Keterangan'])].concat(h.siswa.map((s, i) => [pWord_(i + 1, t), pWord_(s.nama, k)].concat([s.kelas, angka(s.skor), angka(s.nilai), s.tuntas ? 'Tuntas' : 'Belum tuntas'].map(v => pWord_(v, t))))), true) + jeda +
     sub('Keterangan') + kriteriaAnalisis_(h).map(r => pWord_(r[0] + ': ' + r[1], { ukuran: 19, sesudah: 40 })).join('') + pWord_('', { lengket: true }) +
     sahWord_(dok, 'Guru Mata Pelajaran', [9570, 5000]);
-  return dokumenWord_([{ isi: isi, mendatar: true }]);
+  const i = Object.fromEntries(x.ident);
+  return dokumenWord_([sampulWord_({ judul: 'ANALISIS BUTIR SOAL', ket: i.Judul, baris: ['Kelas ' + i.Kelas, 'Mata Pelajaran ' + i['Mata pelajaran'], i['Jenis penilaian'], 'Semester ' + i.Semester], oleh: 'Guru Mata Pelajaran', nama: S.user.nama, nip: dok.nip }, logo), { isi: isi, mendatar: true }]);
 }
 const ketOpsi_ = (b, o) => b.q.jenis === 'jodoh' ? 'Dijawab benar' : o.kunci ? 'Kunci' : b.q.jenis !== 'pg' ? '-' : o.fungsi ? 'Berfungsi' : 'Tidak berfungsi';
 function lembarAnalisis_(){
@@ -14547,7 +14604,7 @@ const act = {
     const nama = `Analisis Butir Soal ${S.an.mon[0].tugas.judul} ${S.an.pilih < 0 ? 'gabungan' : kelasAnalisis_()}`;
     if (jenis === 'excel') return unduhXlsx(nama, lembarAnalisis_());
     const d = await dokumenGuru_();
-    unduhBlob_(dokumenAnalisis_(d), nama + '.docx'); pesanUnduh_(d);
+    unduhBlob_(dokumenAnalisis_(d, await logoSampul_()), nama + '.docx'); pesanUnduh_(d);
   }),
   /* --- bank soal --- */
   bukaBank: () => jalan(async () => {
@@ -14995,7 +15052,7 @@ const act = {
     const rekap = (await Promise.all((semua ? S.g.kelas : [k]).map(x => call('rekapJurnal', S.user.token, x.id, periode)))).filter(r => r.pertemuan.length);
     if (!rekap.length) throw new Error('Belum ada jurnal tercatat pada ' + nama + '.');
     const d = await dokumenGuru_();
-    unduhBlob_(dokumenJurnal_(rekap, nama, d), 'Jurnal Mengajar ' + (semua ? 'Semua Kelas' : k.nama) + ' ' + nama + '.docx');
+    unduhBlob_(dokumenJurnal_(rekap, nama, d, await logoSampul_()), 'Jurnal Mengajar ' + (semua ? 'Semua Kelas' : k.nama) + ' ' + nama + '.docx');
     pesanUnduh_(d);
   }),
   ubahJurnal: tanggal => jalan(async () => {
@@ -15243,8 +15300,7 @@ const act = {
     const [hadir, nilai, jurnal, sikap] = await Promise.all([harian ? call('rekapSemester', tk, k.id, sem, true) : rekap[mapel.indexOf(k)], call('rekapNilai', tk, k.id), call('rekapJurnal', tk, k.id, sem), call('dataSikap', tk, utama)]);
     const perilaku = sikap.siswa.flatMap(s => s.catatan.map(c => ({ idSiswa: s.id, tanggal: c.tanggal, jenis: c.jenis === 'positif' ? 'Positif' : 'Perlu perhatian', aspek: c.aspek, catatan: c.catatan })))
       .concat(ikut ? anekdot.map(x => ({ idSiswa: x.idSiswa, tanggal: x.tanggal, jenis: { positif: 'Positif', netral: 'Netral', perlu: 'Perlu perhatian' }[x.data.nada] || '-', aspek: x.data.bidang, catatan: x.data.peristiwa, tindak: x.data.tindak })) : []);
-    const berkas = await fetch('kemenag.jpg?v=1').then(r => { if (!r.ok) throw 0; return r.blob(); }).catch(() => { throw new Error('Logo untuk sampul belum bisa dimuat. Periksa sinyal, lalu coba lagi.'); }), gbr = await createImageBitmap(berkas);
-    const dok = Object.assign({}, t, baru), logo = { data: new Uint8Array(await berkas.arrayBuffer()), l: gbr.width, t: gbr.height };
+    const dok = Object.assign({}, t, baru), logo = await logoSampul_();
     unduhBlob_(dokumenKelas_({ logo: logo, kelas: k, sem: sem, hadir: hadir, nilai: nilai, perilaku: perilaku, jurnal: jurnal }, dok), `Laporan Kelas ${k.namaKelas}${k.mapel ? ' ' + k.mapel : ''} ${namaSemester_(sem)}.docx`);
     pesanUnduh_(dok);
   }),

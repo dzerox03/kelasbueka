@@ -446,11 +446,11 @@ const pkHasil_ = L => `<div class="card" id="pkHasil" style="text-align:center">
   <p>${L.st.skor / 20} dari 5 pertanyaan benar${L.st.terbaik > L.st.skor ? `. Nilai terbaikmu ${L.st.terbaik}` : ''}</p>
   <button class="btn full" style="min-height:50px" onclick="act.pkWord()">Unduh laporan (Word)</button>
   <button class="btn sec full" style="min-height:48px;margin-top:10px" onclick="act.pkUlang()">Ulangi praktikum</button></div>`;
-function pkDokumen_(L){
+function pkDokumen_(L, logo){
   const E = L.E, st = L.st, t = E.tabel(st.data), H = s => pWord_(s, { tebal: true, ukuran: 24, sesudah: 60, lengket: true });
   const nomor = l => l.map((x, i) => pWord_(x, { nomor: (i + 1) + '.', sesudah: 40 })).join('');
   const lebar = t.kepala.map(() => Math.floor(9600 / t.kepala.length));
-  return dokumenWord_([{ isi: pWord_('LAPORAN PRAKTIKUM VIRTUAL', { tebal: true, ukuran: 28, rata: 'center' }) + pWord_(E.nama.toUpperCase(), { tebal: true, ukuran: 26, rata: 'center', sesudah: 200 }) +
+  return dokumenWord_([sampulWord_({ judul: 'LAPORAN PRAKTIKUM VIRTUAL', baris: [E.nama, 'Kelas ' + (S.user.kelas || '-'), tglHari(st.selesai)], oleh: 'Disusun oleh', nama: S.user.nama }, logo), { isi: pWord_('LAPORAN PRAKTIKUM VIRTUAL', { tebal: true, ukuran: 28, rata: 'center' }) + pWord_(E.nama.toUpperCase(), { tebal: true, ukuran: 26, rata: 'center', sesudah: 200 }) +
     tabelWord_([2000, 7600], [['Nama', S.user.nama], ['Kelas', S.user.kelas || '-'], ['Tanggal', tglHari(st.selesai)]].map(([a, b]) => [pWord_(a), pWord_(': ' + b)])) + pWord_('') +
     H('A. Tujuan') + pWord_(E.tujuan, { sesudah: 160 }) + H('B. Alat dan bahan') + nomor(E.alat) + pWord_('') + H('C. Langkah kerja') + nomor(E.langkah) + pWord_('') +
     H('D. Hasil percobaan') + tabelWord_(lebar, [t.kepala.map(k => pWord_(k, { tebal: true, rata: 'center' }))].concat(t.baris.map(b => b.map(s => pWord_(s)))), true) + pWord_('') +
@@ -783,7 +783,7 @@ Object.assign(act, {
     pkSimpan_(); pkKirim_(); API_LAB_(L.id, st.terbaik); renderLab_(); $('#pkHasil').scrollIntoView({ block: 'center' });
     if (st.skor >= 80) rayakan_();
   },
-  pkWord: () => jalan(async () => { const L = S.lab; if (L.st.simpul.trim().length < 20) throw new Error('Kesimpulannya masih kosong. Tulis dulu, lalu unduh.'); unduhBlob_(pkDokumen_(L), `Laporan ${L.E.nama} - ${S.user.nama}.docx`); toast('Laporan diunduh'); }),
+  pkWord: () => jalan(async () => { const L = S.lab; if (L.st.simpul.trim().length < 20) throw new Error('Kesimpulannya masih kosong. Tulis dulu, lalu unduh.'); unduhBlob_(pkDokumen_(L, await logoSampul_()), `Laporan ${L.E.nama} - ${S.user.nama}.docx`); toast('Laporan diunduh'); }),
   pkAtur(id, v, satuan){
     const u = S.lab.u, k = { pkF: 'f', pkC: 'c', pkJ: 'j', pkT: 't', pkG: 'c' }[id]; u[k] = v;
     if (satuan) $('#' + id + 'O').textContent = v + satuan;
