@@ -275,7 +275,8 @@ function ctDokInstrumen_(){
 }
 
 /* ================= Tombol ================= */
-const ctUnduh_ = async (bagian, nama) => { const d = await dokumenGuru_(); unduhBlob_(paWord_(bagian, d), nama + '.docx'); pesanUnduh_(d); };
+/** sampul: { judul, baris } untuk laporan; tanpa itu (kuesioner kosong) dokumennya tidak bersampul */
+const ctUnduh_ = async (bagian, nama, sampul) => { const d = await dokumenGuru_(); unduhBlob_(paWord_(bagian, d, sampul && sampulWord_(Object.assign({ ket: 'RAHASIA', oleh: 'Guru Mata Pelajaran', nama: S.user.nama, nip: d.nip }, sampul), await logoSampul_())), nama + '.docx'); pesanUnduh_(d); };
 /** Menanyakan apakah uraian konseling ikut dicetak, hanya bila memang ada. Hasil: null bila dibatalkan. */
 async function ctPilihan_(list){
   if (!list.some(x => x.jenis === 'konseling')) return { konseling: true };
@@ -325,8 +326,8 @@ const aksiCt = {
     const d = await dokumenGuru_(), s = ctSiswa_(S.ct.buka); paHalaman_('Laporan ' + s.nama);
     main.innerHTML = `<div class="card" id="ctLihat"><p class="small muted" style="margin-top:0">Geser untuk melihat seluruh halaman.</p><div class="row"><button class="btn" onclick="aksiCt.unduhSiswa()">Unduh Word</button><button class="btn sec" onclick="aksiCt.buka('${s.id}')">Kembali ke catatan</button></div></div><div class="pa-layar" tabindex="0" aria-label="Pratinjau dokumen">${paHtml_(ctDokSiswa_(s.id), d)}</div>`;
   }),
-  unduhSiswa: () => jalan(async () => { const s = ctSiswa_(S.ct.buka), o = await ctPilihan_(ctMilik_(s.id)); if (o) await ctUnduh_(ctDokSiswa_(s.id, o), `Catatan Konseling dan Anekdot ${s.nama}`); }),
-  unduhKelas: () => jalan(async () => { const o = await ctPilihan_(S.ct.list); if (o) await ctUnduh_(ctDokKelas_(o), `Buku Catatan Konseling dan Anekdot ${S.ct.kelas.nama} ${ctPeriode_()}`); }),
+  unduhSiswa: () => jalan(async () => { const s = ctSiswa_(S.ct.buka), o = await ctPilihan_(ctMilik_(s.id)); if (o) await ctUnduh_(ctDokSiswa_(s.id, o), `Catatan Konseling dan Anekdot ${s.nama}`, { judul: 'LAPORAN CATATAN KONSELING DAN ANEKDOT SISWA', baris: [s.nama, 'Kelas ' + S.ct.kelas.nama, ctPeriode_()] }); }),
+  unduhKelas: () => jalan(async () => { const o = await ctPilihan_(S.ct.list); if (o) await ctUnduh_(ctDokKelas_(o), `Buku Catatan Konseling dan Anekdot ${S.ct.kelas.nama} ${ctPeriode_()}`, { judul: 'BUKU CATATAN KONSELING DAN ANEKDOT SISWA', baris: ['Kelas ' + S.ct.kelas.nama, ctPeriode_()] }); }),
   unduhInstrumen: () => jalan(() => ctUnduh_(ctDokInstrumen_(), 'Instrumen Sikap, Perilaku, Minat, dan Kendala')),
   unduhExcel: () => jalan(async () => {
     const c = S.ct, o = await ctPilihan_(c.list); if (!o) return;

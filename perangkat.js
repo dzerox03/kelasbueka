@@ -485,8 +485,9 @@ function paTabelWord_(lebar, baris, o = {}){
       }).join('')}</w:tr>`; }).join('') + '</w:tbl>';
 }
 const paTempat_ = (dok, tanggal) => (dok.kota || '....................') + ', ' + tglPendekPa_(tanggal || hariIni());
-function paWord_(bagian, dok){
-  return dokumenWord_(bagian.map(b => { const L = b.mendatar ? 14570 : 9638;
+/** sampul: hasil sampulWord_, hanya untuk laporan */
+function paWord_(bagian, dok, sampul){
+  return dokumenWord_((sampul ? [sampul] : []).concat(bagian.map(b => { const L = b.mendatar ? 14570 : 9638;
     return { mendatar: b.mendatar, isi: b.isi.map(([jenis, x, y, z]) => ({
       judul: () => [x, y].filter(Boolean).map((t, i, a) => pWord_(t, { tebal: true, ukuran: i ? 24 : 28, rata: 'center', sesudah: i === a.length - 1 ? 200 : 0 })).join(''),
       h: () => pWord_('', { lengket: true }) + pWord_(x, { tebal: true, sesudah: 60, lengket: true }), p: () => pWord_(x, { sesudah: 80 }),
@@ -497,7 +498,7 @@ function paWord_(bagian, dok){
       kotak: () => petakWord_([L], [{ tinggi: x * 420, sel: [{ n: 1, garis: 'tblr' }] }]) + pWord_(''),
       ttd: () => pWord_('', { lengket: true }) + tabelWord_([Math.round(L * .58), L - Math.round(L * .58)], [[ttdWord_('Mengetahui,', jabatanKepala_(), dok.kepala, dok.nipKepala), ttdWord_(paTempat_(dok, x), 'Guru Mata Pelajaran', S.user.nama, dok.nip)]])
     })[jenis]()).join('') };
-  }));
+  })));
 }
 /* ---------- Blok menjadi pratinjau ---------- */
 function paHtml_(bagian, dok){
@@ -561,7 +562,7 @@ async function paHapus_(id){
 /* ================= Halaman ================= */
 const PA_TAB = [['atp', 'CP & ATP'], ['program', 'Program & Silabus'], ['modul', 'Modul Ajar'], ['lkpd', 'LKPD'], ['asesmen', 'Asesmen'], ['kalender', 'Kalender Akademik'], ['catatan', 'Konseling & Anekdot']];
 /* Buku catatan konseling dan anekdot siswa ada di berkas sendiri. */
-const BERKAS_CATATAN = 'catatan.js?v=1'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
+const BERKAS_CATATAN = 'catatan.js?v=2'; // naikkan nomornya (juga di sw.js) setiap kali berkasnya berubah
 async function bukaCatatan_(){
   await muatSkrip_(BERKAS_CATATAN, 'Buku catatan belum bisa dimuat. Periksa koneksi internet, lalu coba lagi.');
   if ($('#ctIsi')) await ctTampil_();

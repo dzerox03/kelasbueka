@@ -304,20 +304,53 @@ const uji = {
     for (const t of ['LAPORAN KELAS', 'Rekap Absen Siswa', 'Daftar Nilai', 'Catatan Perilaku Siswa', 'Rekap Jurnal Mengajar', 'Juli', 'Desember', 'Kepala Contoh', 'Guru Contoh', 'PTS', 'PAS', 'Contoh', 'Materi 3', 'rIdG0', 'Kementerian Agama Kabupaten Kotawaringin Timur', 'Provinsi Kalimantan Tengah']) assert(w.includes(t), t + ' tidak ada');
     assert(!w.includes('RAHASIA-KONSELING'), 'isi konseling ikut tercetak'); assert.strictEqual(w.split('Kepala Contoh').length, 2, 'tanda tangan hanya di akhir laporan'); assert(w.indexOf('Kepala Contoh') > w.indexOf('Rekap Jurnal Mengajar'));
     // angka absen sama dengan database: tiap bulan dan totalnya
-    const db = await q("select to_char(tanggal, 'MM') b, count(*)::int n from absen where id_siswa = $1 and id_kelas = $2 group by 1", [sen, id]), a = baris(w, 'Siswa Contoh 2-5')[1], ada = (await q("select distinct to_char(tanggal, 'MM') b from pertemuan where id_kelas = $1", [id])).map(x => x.b);
+    const db = await q("select to_char(tanggal, 'MM') b, count(*)::int n from absen where id_siswa = $1 and id_kelas = $2 group by 1", [sen, id]), a = baris(w, 'Siswa Contoh 2-5')[2], ada = (await q("select distinct to_char(tanggal, 'MM') b from pertemuan where id_kelas = $1", [id])).map(x => x.b);
     ['07', '08', '09', '10', '11', '12'].forEach((b, i) => assert.strictEqual(a[3 + i * 3], ada.includes(b) ? String((db.find(x => x.b === b) || { n: 0 }).n) : '-', 'sakit bulan ' + b));
     assert.deepStrictEqual(a.slice(21, 25), [String(db.reduce((x, y) => x + y.n, 0)), '0', '0', String(db.reduce((x, y) => x + y.n, 0))]);
-    // daftar hadir per tanggal: satu kolom tiap pertemuan, statusnya sama dengan database
+    // daftar hadir per tanggal: satu kolom tiap pertemuan (18 pertemuan = dua tabel), statusnya sama dengan database
     const tgl = (await q("select to_char(p.tanggal, 'DD/MM') t, coalesce(a.status, 'H') s from pertemuan p left join absen a on a.id_kelas = p.id_kelas and a.tanggal = p.tanggal and a.id_siswa = $1 where p.id_kelas = $2 order by p.tanggal", [sen, id]));
-    assert.deepStrictEqual(isi(w).find(b => /^\d\d\/\d\d$/.test(b[3])).slice(3), tgl.map(x => x.t)); assert.deepStrictEqual(baris(w, 'Siswa Contoh 2-5')[0].slice(3), tgl.map(x => x.s)); assert(tgl.some(x => x.s === 'S'));
-    const n = await p.evaluate(async id => (await call('rekapNilai', S.user.token, id)).siswa.find(s => s.nis === '3000000205').akhir, id); assert(baris(w, 'Siswa Contoh 2-5')[2].join('|').includes('70|') && baris(w, 'Siswa Contoh 2-5').some(b => b[b.length - 2] === String(n).replace('.', ',')), 'nilai akhir');
+    assert.deepStrictEqual(isi(w).filter(b => /^\d\d\/\d\d$/.test(b[3])).flatMap(b => b.slice(3)), tgl.map(x => x.t)); assert.deepStrictEqual(baris(w, 'Siswa Contoh 2-5').slice(0, 2).flatMap(b => b.slice(3)), tgl.map(x => x.s)); assert(tgl.some(x => x.s === 'S'));
+    const n = await p.evaluate(async id => (await call('rekapNilai', S.user.token, id)).siswa.find(s => s.nis === '3000000205').akhir, id); assert(baris(w, 'Siswa Contoh 2-5')[3].join('|').includes('70|') && baris(w, 'Siswa Contoh 2-5').some(b => b[b.length - 2] === String(n).replace('.', ',')), 'nilai akhir');
     assert(!(await unduh(() => p.uncheck('#lkAnekdot')))[1].includes('Sikap'), 'anekdot tetap ikut');
     // rekap manual: tanpa rincian bulan, kecuali guru memilih presensi harian
     await p.evaluate(([k, s]) => call('simpanRekapManual', S.user.token, k, '2026-1', { pertemuan: 40, isi: { [s]: { S: 3, I: 2, A: 1 } } }), [id, sen]); await ke(p, 'kelas'); await p.click('.kartu-kls:has-text("XI Contoh 2")');
-    const m = (await unduh())[1]; assert(m.includes('diisi manual') && !m.includes('>Agustus<')); assert.deepStrictEqual(baris(m, 'Siswa Contoh 2-5')[1].slice(3), ['3', '2', '1', '6', '85%']);
-    const m2 = (await unduh(() => p.selectOption('#lkAbsen', '1')))[1]; assert(m2.includes('>Agustus<')); assert.deepStrictEqual(baris(m2, 'Siswa Contoh 2-5')[1], a);
+    const m = (await unduh())[1]; assert(m.includes('diisi manual') && !m.includes('>Agustus<')); assert.deepStrictEqual(baris(m, 'Siswa Contoh 2-5')[2].slice(3), ['3', '2', '1', '6', '85%']);
+    const m2 = (await unduh(() => p.selectOption('#lkAbsen', '1')))[1]; assert(m2.includes('>Agustus<')); assert.deepStrictEqual(baris(m2, 'Siswa Contoh 2-5')[2], a);
     assert.deepStrictEqual(galat, []); await tutup();
     await q('delete from rekap_manual where id_kelas = $1', [id]); await q("delete from tugas where judul in ('Latihan sel', 'Ulangan sel') and id_kelas = $1", [id]); await q("delete from catatan_siswa where jenis = 'konseling' and id_siswa = $1", [sen]);
+  },
+
+  async 'sampul dan huruf semua laporan'() {
+    const xml = f => fs.readFileSync(f, 'utf8'), dasar = ['Madrasah Aliyah Negeri Kotawaringin Timur Plus Keterampilan', 'Kementerian Agama Kabupaten Kotawaringin Timur', 'Provinsi Kalimantan Tengah'], sudah = [];
+    // sampul: logo dan nama instansi berurutan di bagian pertama; sesudahnya semua tulisan Times New Roman 12
+    const periksa = async (p, nama, jalan, ok = true) => {
+      const [d] = await Promise.all([p.waitForEvent('download'), (async () => { await p.evaluate(jalan); if (ok) { await p.waitForSelector('#mOk'); await p.click('#mOk'); } })()]), f = await d.path(), x = xml(f), excel = /xlsx$/.test(d.suggestedFilename());
+      if (process.env.SIMPAN) { fs.mkdirSync(process.env.SIMPAN, { recursive: true }); fs.copyFileSync(f, path.join(process.env.SIMPAN, nama + (excel ? '.xlsx' : '.docx'))); }
+      const w = excel ? x.slice(x.indexOf('<sheetData>', x.indexOf('sheet0.xml'))) : x.match(/<w:document[\s\S]*<\/w:document>/)[0], letak = dasar.map(t => w.indexOf(t));
+      assert(letak.every((l, i) => l > (i ? letak[i - 1] : 0)), nama + ': tulisan dasar sampul ' + letak); assert(excel ? x.includes('xl/media/logo.jpg') : w.indexOf('rIdG0') > 0 && w.indexOf('rIdG0') < letak[0], nama + ': logo');
+      if (excel) { const wb = XLSX.readFile(f); assert.strictEqual(wb.SheetNames[0], 'Sampul'); assert(!/Arial/.test(x), nama + ': huruf'); }
+      else { const isi = w.slice(w.indexOf('</w:sectPr>')); assert(letak[2] < w.indexOf('</w:sectPr>'), nama + ': bukan di sampul'); assert(!/<w:sz /.test(isi) && /<w:docDefaults>.*Times New Roman.*?<w:sz w:val="24"\/>/.test(x) && !/w:ascii="(?!Times New Roman)/.test(x), nama + ': ukuran huruf'); }
+      await tunggu(p, 300); sudah.push(nama); return w;
+    };
+    const { p, galat, tutup } = await buka(...GURU);
+    await ke(p, 'presensi'); const jurnal = await periksa(p, 'jurnal', () => { act.unduhJurnal(); $('#uPeriode').value = SEMESTER_AKTIF; $('#uKelas').value = ''; }); assert.strictEqual(jurnal.split('JURNAL MENGAJAR').length, 4, 'satu sampul untuk semua kelas');
+    await ke(p, 'kelas'); await p.click('.kartu-kls:has-text("XI Contoh 2")'); await periksa(p, 'kelas', () => { act.laporanKelas(); return new Promise(r => setTimeout(r, 900)); });
+    await ke(p, 'ajar'); await p.click('button.chip:has-text("Konseling")'); await p.click('#ctIsi li button >> nth=0'); await p.waitForSelector('text=Unduh laporan');
+    await periksa(p, 'konseling-siswa', () => ctUnduh_(ctDokSiswa_(S.ct.buka), 'x', { judul: 'LAPORAN CATATAN KONSELING DAN ANEKDOT SISWA', baris: ['Siswa', 'Kelas'] }), false);
+    await periksa(p, 'konseling-kelas', () => { aksiCt.unduhKelas(); }, await p.evaluate(() => S.ct.list.some(x => x.jenis === 'konseling')));
+    await ke(p, 'tugas'); await p.evaluate(async () => { const m = (await Promise.all(S.g.tugas.filter(t => t.jenis === 'kuis').map(t => call('monitor', S.user.token, t.id))))[0];
+      m.siswa.forEach((s, i) => { s.jawaban = Object.fromEntries(m.soal.map((q, n) => [q.id, (i * 7 + n * 3) % 5 < 3 ? q.kunci : (q.kunci + 1) % 4])); }); S.an = { id: m.tugas.id, mon: [m], pilih: 0, saring: '' }; renderAnalisis(); });
+    await periksa(p, 'analisis', () => { act.unduhAnalisis('word'); }, false);
+    // wali kelas dengan 16 mapel: rekap nilainya dibagi dua tabel
+    await ke(p, 'wali'); await p.evaluate(() => { const i = S.w.d.info, m = ['Biologi', 'Matematika', 'Pendidikan Pancasila'].concat(Array.from({ length: 13 }, (x, n) => 'Mapel ' + (n + 4)));
+      i[kunciNilai_()] = m.map((x, n) => ({ id: 'm' + n, mapel: x, guru: 'Guru ' + n })); m.forEach((x, n) => { i[kunciNilai_('m' + n)] = Object.fromEntries(S.w.siswa.map((s, k) => [s.id, 70 + (k * 5 + n * 3) % 29 + .25])); }); });
+    const wali = await periksa(p, 'wali', () => { aksiWali.unduhLaporan(); return new Promise(r => setTimeout(r, 600)); }); assert(/Bagian 2 dari 2/.test(wali) && wali.includes('>16<'));
+    for (const j of ['word', 'excel']) await periksa(p, 'peringkat', new Function(`aksiWali.unduhPeringkat('${j}'); return new Promise(r => setTimeout(r, 600));`));
+    await ke(p, 'tukin'); await p.waitForTimeout(500); await periksa(p, 'tukin', () => { aksiTukin.unduh(); });
+    assert.deepStrictEqual(galat, []); await tutup();
+    const s = await buka(...SISWA); await ke(s.p, 'lab'); await s.p.waitForSelector('.petak');
+    await periksa(s.p, 'praktikum', () => { act.pkBuka('bedahkatak'); const L = S.lab; Object.assign(L.st, { jwb: L.E.soal.map(q => q[1][0]), simpul: 'Organ katak tersusun menjadi beberapa sistem organ.', selesai: hariIni() }); act.pkWord(); }, false);
+    assert.deepStrictEqual(s.galat, []); await s.tutup(); assert.strictEqual(sudah.length, 10);
   },
 
   async 'perangkat ajar: CP dan ATP'() {
