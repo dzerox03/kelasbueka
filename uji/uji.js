@@ -301,18 +301,21 @@ const uji = {
     const isi = x => x.split('</w:tr>').map(b => [...b.matchAll(/<w:tc>.*?<\/w:tc>/g)].map(c => [...c[0].matchAll(/<w:t[ >][^<]*/g)].map(t => t[0].replace(/^.*?>/, '')).join(' '))), baris = (x, nama) => isi(x).filter(b => b.includes(nama));
     const [berkas, w] = await unduh(async () => { await p.fill('#lkKepala', 'Kepala Contoh'); assert(await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth)); });
     assert.strictEqual(berkas, 'Laporan Kelas XI Contoh 2 Biologi Ganjil 2026-2027.docx');
-    for (const t of ['LAPORAN KELAS', 'Rekap Absen Siswa', 'Daftar Nilai', 'Catatan Perilaku Siswa', 'Rekap Jurnal Mengajar', 'Juli', 'Desember', 'Kepala Contoh', 'Guru Contoh', 'PTS', 'PAS', 'Contoh', 'Materi 3']) assert(w.includes(t), t + ' tidak ada');
-    assert(!w.includes('RAHASIA-KONSELING'), 'isi konseling ikut tercetak'); assert.strictEqual(w.split('Kepala Contoh').length, 3, 'tanda tangan harus di sampul dan di akhir');
+    for (const t of ['LAPORAN KELAS', 'Rekap Absen Siswa', 'Daftar Nilai', 'Catatan Perilaku Siswa', 'Rekap Jurnal Mengajar', 'Juli', 'Desember', 'Kepala Contoh', 'Guru Contoh', 'PTS', 'PAS', 'Contoh', 'Materi 3', 'rIdG0', 'Kementerian Agama Kabupaten Kotawaringin Timur', 'Provinsi Kalimantan Tengah']) assert(w.includes(t), t + ' tidak ada');
+    assert(!w.includes('RAHASIA-KONSELING'), 'isi konseling ikut tercetak'); assert.strictEqual(w.split('Kepala Contoh').length, 2, 'tanda tangan hanya di akhir laporan'); assert(w.indexOf('Kepala Contoh') > w.indexOf('Rekap Jurnal Mengajar'));
     // angka absen sama dengan database: tiap bulan dan totalnya
-    const db = await q("select to_char(tanggal, 'MM') b, count(*)::int n from absen where id_siswa = $1 and id_kelas = $2 group by 1", [sen, id]), a = baris(w, 'Siswa Contoh 2-5')[0], ada = (await q("select distinct to_char(tanggal, 'MM') b from pertemuan where id_kelas = $1", [id])).map(x => x.b);
+    const db = await q("select to_char(tanggal, 'MM') b, count(*)::int n from absen where id_siswa = $1 and id_kelas = $2 group by 1", [sen, id]), a = baris(w, 'Siswa Contoh 2-5')[1], ada = (await q("select distinct to_char(tanggal, 'MM') b from pertemuan where id_kelas = $1", [id])).map(x => x.b);
     ['07', '08', '09', '10', '11', '12'].forEach((b, i) => assert.strictEqual(a[3 + i * 3], ada.includes(b) ? String((db.find(x => x.b === b) || { n: 0 }).n) : '-', 'sakit bulan ' + b));
     assert.deepStrictEqual(a.slice(21, 25), [String(db.reduce((x, y) => x + y.n, 0)), '0', '0', String(db.reduce((x, y) => x + y.n, 0))]);
-    const n = await p.evaluate(async id => (await call('rekapNilai', S.user.token, id)).siswa.find(s => s.nis === '3000000205').akhir, id); assert(baris(w, 'Siswa Contoh 2-5')[1].join('|').includes('70|') && baris(w, 'Siswa Contoh 2-5').some(b => b[b.length - 2] === String(n).replace('.', ',')), 'nilai akhir');
+    // daftar hadir per tanggal: satu kolom tiap pertemuan, statusnya sama dengan database
+    const tgl = (await q("select to_char(p.tanggal, 'DD/MM') t, coalesce(a.status, 'H') s from pertemuan p left join absen a on a.id_kelas = p.id_kelas and a.tanggal = p.tanggal and a.id_siswa = $1 where p.id_kelas = $2 order by p.tanggal", [sen, id]));
+    assert.deepStrictEqual(isi(w).find(b => /^\d\d\/\d\d$/.test(b[3])).slice(3), tgl.map(x => x.t)); assert.deepStrictEqual(baris(w, 'Siswa Contoh 2-5')[0].slice(3), tgl.map(x => x.s)); assert(tgl.some(x => x.s === 'S'));
+    const n = await p.evaluate(async id => (await call('rekapNilai', S.user.token, id)).siswa.find(s => s.nis === '3000000205').akhir, id); assert(baris(w, 'Siswa Contoh 2-5')[2].join('|').includes('70|') && baris(w, 'Siswa Contoh 2-5').some(b => b[b.length - 2] === String(n).replace('.', ',')), 'nilai akhir');
     assert(!(await unduh(() => p.uncheck('#lkAnekdot')))[1].includes('Sikap'), 'anekdot tetap ikut');
     // rekap manual: tanpa rincian bulan, kecuali guru memilih presensi harian
     await p.evaluate(([k, s]) => call('simpanRekapManual', S.user.token, k, '2026-1', { pertemuan: 40, isi: { [s]: { S: 3, I: 2, A: 1 } } }), [id, sen]); await ke(p, 'kelas'); await p.click('.kartu-kls:has-text("XI Contoh 2")');
-    const m = (await unduh())[1]; assert(m.includes('diisi manual') && !m.includes('>Agustus<')); assert.deepStrictEqual(baris(m, 'Siswa Contoh 2-5')[0].slice(3), ['3', '2', '1', '6', '85%']);
-    const m2 = (await unduh(() => p.selectOption('#lkAbsen', '1')))[1]; assert(m2.includes('>Agustus<')); assert.deepStrictEqual(baris(m2, 'Siswa Contoh 2-5')[0], a);
+    const m = (await unduh())[1]; assert(m.includes('diisi manual') && !m.includes('>Agustus<')); assert.deepStrictEqual(baris(m, 'Siswa Contoh 2-5')[1].slice(3), ['3', '2', '1', '6', '85%']);
+    const m2 = (await unduh(() => p.selectOption('#lkAbsen', '1')))[1]; assert(m2.includes('>Agustus<')); assert.deepStrictEqual(baris(m2, 'Siswa Contoh 2-5')[1], a);
     assert.deepStrictEqual(galat, []); await tutup();
     await q('delete from rekap_manual where id_kelas = $1', [id]); await q("delete from tugas where judul in ('Latihan sel', 'Ulangan sel') and id_kelas = $1", [id]); await q("delete from catatan_siswa where jenis = 'konseling' and id_siswa = $1", [sen]);
   },
